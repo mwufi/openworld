@@ -17,6 +17,7 @@ export function createDoor() {
     dynamic = new Map()
   const door = {
     active: false,
+    paused: false,
     visible: false,
     pose: { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, fov: 62 },
     axes: still(),
@@ -25,7 +26,7 @@ export function createDoor() {
     player: null,
     bag: [],
     ready(info) {
-      identity = { ...info, type: 'ready', protocol }
+      identity = { engine: 'Web', ...info, type: 'ready', protocol }
       if (port) announce()
     },
     fail() {
@@ -109,7 +110,7 @@ export function createDoor() {
       waiting = false
       open.clear()
       door.axes = still()
-      door.active = door.visible = door.inspect = door.action = false
+      door.active = door.visible = door.inspect = door.action = door.paused = false
       door.bag = []
       door.player = null
       for (const { reject, timeout } of pending.values()) {
@@ -166,6 +167,7 @@ export function createDoor() {
       Object.assign(door.pose, { yaw, pitch, fov })
       door.axes = { forward, side, lift }
       door.inspect = m.inspect === true
+      door.paused = m.paused === true
       if (m.action) door.action = true
     }
   }
