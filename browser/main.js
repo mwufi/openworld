@@ -336,7 +336,10 @@ function trigger(id) {
     nav.pose.yaw += Math.PI
     nav.pose.pitch = 0
   }
-  if (id === 'inspect') nav.inspect = !nav.inspect
+  if (id === 'inspect') {
+    nav.inspect = !nav.inspect
+    if (nav.inspect) $('arrival').hidden = true
+  }
   if (id === 'reset') nav.go(peer.canonical, { reset: true, replace: true })
 }
 
