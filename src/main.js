@@ -99,6 +99,7 @@ function resize() {
   const w = Math.round(width * scale),
     h = Math.round(height * scale)
   world.resize(w, h)
+  lastScene = null
   frame.fov = Math.min(96, Math.max(62, (360 / Math.PI) * Math.atan((0.46 * h) / w)))
   world.camera.fov = frame.fov
   world.camera.aspect = w / h
@@ -268,13 +269,15 @@ function tick(now) {
   draw(now)
   requestAnimationFrame(tick)
 }
+let lastScene
 function draw(now) {
   const { x, y, z, yaw, pitch } = remotePose || frame
   const camera = world.camera
   camera.position.set(x, y, z)
   camera.rotation.set(pitch, yaw, 0, 'YXZ')
   camera.updateMatrixWorld()
-  const cut = ready ? aperture(camera) : null
+  const cut = ready || status === 'loading' ? aperture(camera) : null
+  sky.style.opacity = ready ? '1' : '0.02'
   const [near, far] = frame.inside ? [sky, street] : [street, sky]
   near.style.zIndex = '0'
   near.style.clipPath = 'none'
@@ -286,7 +289,13 @@ function draw(now) {
   if (frame.inside) {
     $('compass').firstElementChild.style.transform = 'rotate(' + (yaw + Math.atan2(-x, z)) + 'rad)'
   }
-  if (!frame.inside || cut) world.render(now / 1000)
+  // Allow the destination to compile shaders without queuing expensive
+  // coast draws while its camera is still. Never starve an embedded frame.
+  const sceneKey = [x, y, z, yaw, pitch, camera.fov, camera.aspect, world.blueprint].join(',')
+  if ((!frame.inside || cut) && (status !== 'loading' || lastScene !== sceneKey)) {
+    world.render(now / 1000)
+    lastScene = sceneKey
+  }
   exhibit.draw(camera, !frame.inside && inspecting)
   diagnostics()
 }
