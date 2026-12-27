@@ -148,7 +148,8 @@ function show(title, back) {
   panel.scrollTop = content.scrollTop = 0
   $('panelTitle').focus({ preventScroll: true })
 }
-function message(text) {
+function message(text, success = false) {
+  $('message').classList.toggle('success', success)
   $('message').textContent = text
   $('message').hidden = false
 }

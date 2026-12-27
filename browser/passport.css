@@ -297,7 +297,8 @@ dialog[data-view='player'][open] {
 .sharing-context p {
   margin-top: 12px;
 }
-#panelActions .primary:disabled {
+#panelActions .primary:disabled,
+#panelActions .danger:disabled {
   background: #3a3e52;
   color: #bec4d7;
   opacity: 1;
@@ -338,4 +339,131 @@ dialog[data-view='player'][open] {
     flex: 0 0 auto;
     padding-inline: 18px;
   }
+}
+
+.profile-editor {
+  gap: 16px;
+}
+.field {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 750;
+}
+.palette {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.palette legend {
+  font-weight: 750;
+  padding: 0;
+  margin-bottom: 6px;
+}
+.palette > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.swatch {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  max-width: 46px;
+  padding: 0;
+}
+.swatch::before {
+  content: '';
+  width: min(34px, 88%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--choice);
+}
+.swatch[aria-pressed='true']::before {
+  outline: 2px solid var(--choice);
+  outline-offset: 2px;
+}
+.swatch svg {
+  display: none;
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  color: #141526;
+  stroke-width: 3px;
+}
+.swatch[aria-pressed='true'] svg {
+  display: block;
+}
+.palette input[type='color'] {
+  cursor: pointer;
+  width: 42px;
+  height: 42px;
+  padding: 5px;
+  background: conic-gradient(#fb9, #eda, #bde, #dbf, #fb9);
+}
+.palette input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 1px;
+}
+.palette input[type='color']::-webkit-color-swatch {
+  border-radius: 6px;
+  border: 1px solid #1b1d3070;
+}
+.palette input[type='color']::-moz-color-swatch {
+  border-radius: 6px;
+  border: 1px solid #1b1d3070;
+}
+
+.provider-link {
+  border-top: 1px solid var(--divider);
+  border-radius: 0;
+  padding: 14px 0 0;
+  font-size: 13px;
+  text-align: left;
+}
+.provider-link > span:first-child {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.provider-link small {
+  font-weight: 750;
+  color: var(--ink);
+}
+.provider-link > svg {
+  width: 16px;
+}
+.provider-link:hover {
+  background: transparent;
+  color: var(--acid);
+}
+
+#passport.connected {
+  background-image: url('./art/traveler.svg');
+  background-size: cover;
+}
+#passport.connected svg {
+  display: none;
+}
+.settings-list > .row {
+  padding-inline: 5px;
+  border-radius: 0;
+  background: transparent;
+}
+.settings-list > .row svg:first-child {
+  color: var(--muted);
+  width: 21px;
+  height: 21px;
+}
+.settings-list > .row + .row {
+  border-top: 1px solid var(--divider);
+}
+.settings-list > button.row:hover {
+  color: var(--acid);
+}
+#message.success {
+  color: var(--acid);
 }

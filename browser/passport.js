@@ -1,6 +1,7 @@
 import { $, el, button, icon } from './icons.js'
 import { gameInfo, gameIcon, gameHeading } from './game-info.js'
 import { summary, choices, confirmation, accessOptions } from './access.js'
+import { profileFields } from './profile-fields.js'
 import './passport.css'
 
 const methods = {
@@ -46,178 +47,210 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     return run(async () => {
       const linking = !!player.identity
       await player.signin(method, name || player.profile.name, color || player.profile.color)
-      if (linking) account()
-      else close()
-      notify(linking ? 'Sign-in method added' : 'Signed in as ' + player.profile.name)
+      if (linking) {
+        security()
+        message(method === 'wallet' ? 'Wallet linked.' : 'Passkey added.', true)
+      } else {
+        close()
+        notify('Signed in as ' + player.profile.name)
+      }
     })
   }
-  function edit(create) {
+  function providerLink(back) {
+    const link = button('', () => service(back), 'provider-link')
+    const text = el('span')
+    text.append(el('small', '', 'Account provider'), el('code', '', player.provider.issuer))
+    link.append(text, el('span', '', 'Change'), icon('forward'))
+    return link
+  }
+  function edit(create, draft = player.profile) {
     screen(create ? 'Create account' : 'Edit profile', passport)
-    const form = el('form')
-    const line = el('div', 'line')
-    const name = el('input'),
-      color = el('input')
-    name.value = player.profile.name
-    name.maxLength = 24
-    name.required = true
-    name.autocomplete = 'nickname'
-    color.type = 'color'
-    color.value = player.profile.color
-    name.setAttribute('aria-label', 'Display name')
-    color.setAttribute('aria-label', 'Player color')
-    line.append(name, color)
-    if (create)
-      content.append(
-        el(
-          'p',
-          '',
-          'Choose a name and color. Your device will create a passkey so you can sign in with your screen lock. Guest saves stay in this browser.',
-        ),
-      )
+    const { form, name, color } = profileFields(draft)
+    const note = create
+      ? 'Create a passkey to sign in with your fingerprint, face or screen lock. Your guest saves stay in this browser.'
+      : 'Games can see your name and color only if you share your profile.'
+    form.append(el('p', '', note), el('button', 'primary', create ? 'Create passkey' : 'Save changes'))
     form.onsubmit = (e) => {
       if (create) return auth('register', name.value.trim(), color.value)(e)
       return run(async () => {
         await player.edit(name.value, color.value)
         passport()
-        message(player.identity ? 'Profile saved.' : 'Saved on this device.')
+        message(player.identity ? 'Profile saved.' : 'Saved on this device.', true)
       })(e)
     }
-    form.append(line, el('button', 'primary', create ? 'Create passkey' : 'Save changes'))
-    if (create) form.append(el('small', '', player.provider.issuer))
     content.append(form)
-    name.focus()
-    name.select()
+    if (create) content.append(providerLink(() => edit(true, { name: name.value, color: color.value })))
+    if (matchMedia('(pointer: fine)').matches) {
+      name.focus()
+      name.select()
+    }
   }
-  function service() {
-    screen('Account provider', signin)
+  function service(back) {
+    screen('Account provider', back)
     const form = el('form')
     const url = el('input')
     url.type = 'url'
     url.required = true
-    url.setAttribute('aria-label', 'Provider URL')
     url.value = player.provider.issuer
-    form.append(url, el('button', 'primary', 'Use this provider'))
+    url.spellcheck = false
+    url.autocomplete = 'off'
+    const label = el('label', 'field', 'Provider URL')
+    label.append(url)
+    form.append(label, el('button', 'primary', 'Use this provider'))
     form.onsubmit = run(async () => {
       await player.useProvider(url.value)
-      signin()
-      message('Provider changed. Your accounts stay separate.')
+      back()
+      message('Provider changed. Your accounts stay separate.', true)
     })
     content.append(
       el(
         'p',
         '',
-        'Choose a service you trust. It handles sign-in and stores the data you choose to sync. It must recognize this browser at ' +
-          location.origin +
-          '.',
+        'This service handles sign-in and stores your synced data. Switch only if you trust the new provider. Your data won’t move.',
       ),
       form,
-      button('Restore default', () => (url.value = player.defaultIssuer), 'subtle'),
+      button(
+        'Restore default',
+        () => {
+          url.value = player.defaultIssuer
+          url.focus()
+        },
+        'subtle',
+      ),
+      el('small', '', 'This provider needs to support ' + location.origin + '.'),
     )
   }
   function wallet() {
     const linked = !!player.identity
-    screen(linked ? 'Link a wallet' : 'Sign in with a wallet', linked ? account : signin)
+    screen(linked ? 'Link a wallet' : 'Sign in with a wallet', linked ? security : signin)
     content.append(
       el(
         'p',
         '',
         linked
-          ? 'This wallet will be able to sign in to your traveler.'
-          : 'Sign a message to create or open your traveler. There’s no transaction or gas fee.',
+          ? 'This Ethereum wallet will be able to sign in as ' + player.profile.name + '.'
+          : 'Sign a message to open or create your Door account. There’s no transaction or gas fee.',
       ),
       el(
         'p',
         '',
-        'Your provider will see the wallet address. Games receive a separate ID. Use an Ethereum account you control, including on Base.',
+        'Only use a wallet you control. Your provider will see the address. Games get a separate player ID when you grant access. Ethereum accounts on Base work too.',
       ),
+      el('h2', '', 'Account provider'),
       el('code', '', player.provider.issuer),
-      button('Continue to wallet', auth('wallet')),
     )
+    actions.append(button('Continue to wallet', auth('wallet')))
   }
   function erase() {
-    screen('Delete traveler', account)
+    screen('Delete account', data)
     content.append(
       el(
         'p',
         '',
-        'This permanently deletes ' +
+        'You’ll permanently lose the account for “' +
           player.profile.name +
-          ' and all their saves, scores, sign-ins and items from this provider. Games may keep data you shared.',
+          '” and its saves, scores, sign-in methods and keepsakes. Games may keep data you shared.',
       ),
       el('code', '', player.provider.issuer),
     )
     const field = el('input')
-    field.placeholder = 'Type DELETE to confirm'
-    field.setAttribute('aria-label', field.placeholder)
+    const label = el('label', 'field', 'Type DELETE to confirm')
+    field.autocomplete = 'off'
+    field.spellcheck = false
+    label.append(field)
     const submit = button(
-      'Permanently delete traveler',
+      'Delete account',
       run(async () => {
         if (field.value !== 'DELETE') return
         await player.signout(true)
         close()
-        notify('Traveler deleted')
+        notify('Account deleted')
       }),
-      'subtle warn',
+      'danger',
     )
     submit.disabled = true
     field.oninput = () => (submit.disabled = field.value !== 'DELETE')
-    content.append(field, submit)
+    content.append(label)
+    actions.append(button('Cancel', data, 'subtle'), submit)
   }
-  function account() {
-    screen('Account settings', passport)
-    content.append(el('code', '', player.provider.issuer), el('h2', '', 'Sign-in methods'))
-    for (const m of player.identity.methods) {
-      content.append(
-        row(
-          m.kind === 'wallet' ? 'Ethereum wallet' : 'Passkey',
-          'Added ' + new Date(m.created).toLocaleDateString(),
-          'key',
-        ),
-      )
-    }
-    const methods = el('div', 'line')
-    methods.append(button('Add passkey', auth('register'), 'subtle'), button('Link wallet', wallet, 'subtle'))
-    content.append(methods, el('h2', '', 'Your data'))
+  function signout() {
+    screen('Sign out of Door?', account)
     content.append(
-      row(
-        'Merge bookmarks',
-        'Combine local and saved links. History stays here.',
-        'bookmark',
-        run(async () => {
-          await player.syncBookmarks()
-          message('Bookmarks merged.')
-        }),
+      el(
+        'p',
+        '',
+        'You’ll return to your guest profile. Your online saves and sharing choices stay with your account.',
       ),
     )
-    content.append(
-      row(
-        'Download my data',
-        'Profile, permissions, keepsakes, saves and scores',
-        'share',
-        run(async () => {
-          const data = await player.provider.account('export')
-          const link = el('a')
-          link.download = 'door-player.json'
-          link.href = URL.createObjectURL(
-            new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-          )
-          link.click()
-          setTimeout(() => URL.revokeObjectURL(link.href), 5000)
-        }),
-      ),
-    )
-    content.append(
-      button('Delete traveler', erase, 'subtle warn'),
+    actions.append(
+      button('Stay signed in', account, 'subtle'),
       button(
         'Sign out',
         run(async () => {
           await player.signout()
           close()
-          notify('Signed out of Door')
         }),
-        'subtle',
       ),
     )
+  }
+  function security() {
+    screen('Sign-in methods', account)
+    const entries = el('div', 'settings-list')
+    for (const m of player.identity.methods) {
+      const isWallet = m.kind === 'wallet'
+      entries.append(
+        row(
+          isWallet ? 'Ethereum wallet' : 'Passkey',
+          'Added ' + new Date(m.created).toLocaleDateString(undefined, { dateStyle: 'medium' }),
+          isWallet ? 'wallet' : 'key',
+        ),
+      )
+    }
+    const add = el('div', 'line')
+    add.append(button('Add passkey', auth('register'), 'subtle'), button('Link wallet', wallet, 'subtle'))
+    content.append(entries, add, el('h2', '', 'Account provider'), el('code', '', player.provider.issuer))
+  }
+  function data() {
+    screen('Bookmarks and data', account)
+    const options = el('div', 'settings-list')
+    options.append(
+      row(
+        'Merge bookmarks',
+        'Combine local and online bookmarks. History stays in this browser.',
+        'bookmark',
+        run(async () => {
+          await player.syncBookmarks()
+          message('Bookmarks merged.', true)
+        }),
+      ),
+      row(
+        'Download my data',
+        'Get your profile, permissions, keepsakes, saves and scores.',
+        'download',
+        run(async () => {
+          const exportData = await player.provider.account('export')
+          const link = el('a')
+          link.download = 'door-player.json'
+          link.href = URL.createObjectURL(
+            new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' }),
+          )
+          link.click()
+          setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+          message('Download started.', true)
+        }),
+      ),
+    )
+    content.append(options, button('Delete account', erase, 'subtle warn'))
+  }
+  function account() {
+    screen('Account settings', passport)
+    const options = el('div', 'settings-list')
+    options.append(
+      row('Sign-in methods', 'Manage passkeys and wallets', 'key', security),
+      row('Bookmarks and data', 'Sync bookmarks, export data or delete your account', 'bookmark', data),
+    )
+    content.append(options)
+    actions.append(button('Sign out', signout, 'subtle'))
   }
   // A game can ask once, but only the player can choose and submit access.
   // Opening this screen from the profile has no pending game request.
@@ -319,21 +352,21 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
   function signin() {
     screen('Sign in to Door', passport)
     content.append(
-      el(
-        'p',
-        '',
-        'Use the same sign-in method you used to create your account. Guest progress stays in this browser.',
-      ),
+      el('p', '', 'Choose a sign-in method for your Door account. Your guest saves stay in this browser.'),
       button(methods.passkey, auth('passkey')),
       button(methods.wallet, wallet, 'subtle'),
-      row('Account provider', player.provider.issuer, 'globe', service),
+      providerLink(signin),
     )
   }
   function passport() {
     screen('Your profile')
     const who = el('div', 'profile')
     const info = el('div')
-    const status = player.identity ? 'Signed in to Door' : 'Guest on this device'
+    const status = !player.identity
+      ? 'Guest on this device'
+      : player.provider.issuer === player.defaultIssuer
+        ? 'Signed in to Door'
+        : 'Signed in via ' + new URL(player.provider.issuer).host
     info.append(el('b', '', player.profile.name), el('small', '', status))
     const editButton = button('Edit', () => edit(false), 'subtle')
     editButton.setAttribute('aria-label', 'Edit profile')
