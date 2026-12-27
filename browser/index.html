@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#171927" />
+    <title>Door · World browser</title>
+    <link rel="icon" href="./door.svg" />
+  </head>
+  <body>
+    <main id="worlds" aria-label="Game worlds"></main>
+    <div id="look" aria-label="Drag to look"></div>
+    <div id="party-layer"></div>
+    <header>
+      <div class="cluster">
+        <button id="home" title="Door home" aria-label="Door home">
+          <img src="./door.svg" alt="" />Door
+        </button>
+        <i class="rule"></i>
+        <button id="back" title="Back" aria-label="Back" data-icon="back"></button>
+        <button id="forward" title="Forward" aria-label="Forward" data-icon="forward"></button>
+      </div>
+      <div class="cluster address">
+        <button id="location" title="Visit another world (L)" aria-label="World address">
+          <i id="signal"></i><b id="title">Connecting</b><span id="origin"></span>
+        </button>
+        <button id="favorite" title="Bookmark this world" aria-label="Bookmark" data-icon="bookmark"></button>
+        <button id="share" title="Copy game link" aria-label="Copy game link" data-icon="share"></button>
+      </div>
+      <div class="cluster actions">
+        <button id="party" title="Travel together (M)" aria-label="Party" data-icon="party" hidden></button>
+        <button id="bag" title="Inventory (B)" aria-label="Inventory" data-icon="bag">
+          <span id="count">0</span>
+        </button>
+        <button
+          id="passport"
+          title="Player and permissions (P)"
+          aria-label="Player and permissions"
+          data-icon="person"
+        ></button>
+      </div>
+    </header>
+    <button id="destination" hidden></button>
+    <div id="arrival" aria-live="polite" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <div id="loading">
+      <img src="./door.svg" alt="" /><strong>Opening a world…</strong><small></small
+      ><button id="escapeLoad" hidden>Choose another world</button>
+    </div>
+    <div id="stick"><i></i></div>
+    <div id="flight">
+      <button aria-label="Fly up" data-key="Space" data-icon="up"></button>
+      <button aria-label="Descend" data-key="ShiftLeft" data-icon="down"></button>
+    </div>
+    <footer>
+      <div id="engineInfo"><strong id="engine"></strong><span id="stats"></span></div>
+      <div class="cluster guide">
+        <span class="movement"
+          ><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span id="movement">Walk</span></span
+        >
+        <span class="mouse" data-icon="mouse">Look</span>
+        <button id="turn"><kbd>T</kbd><span>Turn</span></button>
+        <button id="action"><kbd>E</kbd><span></span></button>
+        <button id="inspect" aria-label="Inspect" data-icon="inspect"></button>
+      </div>
+      <div class="cluster utilities">
+        <button id="reset" title="Restart here (R)" aria-label="Restart" data-icon="refresh"></button>
+        <button id="help" title="Controls (H)" aria-label="Help" data-icon="help"></button>
+        <button
+          id="fullscreen"
+          title="Full screen (F)"
+          aria-label="Full screen"
+          data-icon="fullscreen"
+        ></button>
+      </div>
+    </footer>
+    <dialog id="panel">
+      <div class="paneltop">
+        <h1 id="panelTitle"></h1>
+        <button id="close" aria-label="Close" data-icon="close"></button>
+      </div>
+      <section id="content"></section>
+      <p id="message" role="status" hidden></p>
+    </dialog>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

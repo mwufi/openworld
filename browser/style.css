@@ -1,0 +1,761 @@
+@import '../sdk/fonts.css';
+:root {
+  --ink: #f5f8ff;
+  --muted: #bec4d7;
+  --acid: #cbffa0;
+  --tint: #aeddfb;
+  --glass: rgba(18, 20, 37, 0.82);
+  --edge: rgba(245, 246, 255, 0.24);
+  --pad: clamp(14px, 2.2vi, 32px);
+  font:
+    600 14px/1.45 'Manrope Variable',
+    system-ui,
+    sans-serif;
+  background: #16172a;
+  color: var(--ink);
+  color-scheme: dark;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+select {
+  color: inherit;
+  font: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 12px;
+  padding: 0 10px;
+  min-width: 35px;
+  min-height: 36px;
+  font-weight: 750;
+  transition:
+    background 0.15s,
+    transform 0.15s,
+    color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+button:hover {
+  background: #ffffff1a;
+}
+button:active {
+  transform: scale(0.95);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: 1px;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+img {
+  display: block;
+}
+button svg {
+  pointer-events: none;
+}
+button[aria-pressed='true'] {
+  color: var(--acid);
+}
+#favorite[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+#worlds,
+#worlds iframe,
+#look,
+#party-layer,
+#loading {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  overflow: hidden;
+}
+#worlds {
+  isolation: isolate;
+}
+#worlds iframe {
+  pointer-events: none;
+}
+#look {
+  z-index: 10;
+  cursor: grab;
+  background: linear-gradient(#100e222e, transparent 18%, transparent 78%, #12102962);
+}
+#look:active {
+  cursor: grabbing;
+}
+#party-layer {
+  z-index: 11;
+  pointer-events: none;
+}
+header,
+footer {
+  z-index: 20;
+  position: fixed;
+  left: var(--pad);
+  right: var(--pad);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  gap: 12px;
+}
+header {
+  top: max(var(--pad), env(safe-area-inset-top));
+}
+footer {
+  bottom: max(var(--pad), env(safe-area-inset-bottom));
+}
+.cluster,
+#toast,
+#destination,
+#arrival,
+#flight button,
+#stick {
+  border: 1px solid var(--edge);
+  background: var(--glass);
+  border-radius: 19px;
+  box-shadow:
+    0 5px 20px #0e0e2328,
+    inset 0 1px #ffffff0d;
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+.cluster {
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  padding: 5px;
+  white-space: nowrap;
+}
+header > .cluster {
+  height: 51px;
+}
+.rule {
+  display: block;
+  width: 1px;
+  height: 23px;
+  background: #ffffff32;
+  margin: 0 4px;
+}
+#home {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  padding: 0 10px 0 5px;
+  gap: 6px;
+}
+#home img {
+  width: 28px;
+  height: 28px;
+}
+.address {
+  flex: 1;
+  max-width: 490px;
+  min-width: 0;
+  padding: 5px 8px;
+}
+#location {
+  justify-content: flex-start;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+  padding-left: 11px;
+}
+#signal {
+  display: block;
+  flex: none;
+  height: 10px;
+  width: 10px;
+  border-radius: 50%;
+  background: var(--tint);
+  box-shadow: 0 0 12px var(--tint);
+}
+#title,
+#origin,
+.truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#title {
+  font-weight: 800;
+  letter-spacing: -0.35px;
+  font-size: 16px;
+}
+#origin {
+  font:
+    500 11.5px 'IBM Plex Mono',
+    monospace;
+  color: #ced5e4;
+  min-width: 30px;
+}
+.actions {
+  gap: 2px;
+}
+#passport {
+  color: #1e2035;
+  background: var(--avatar, var(--acid));
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 14px;
+}
+#passport svg {
+  stroke-width: 2.2;
+}
+#count {
+  font:
+    500 13px 'IBM Plex Mono',
+    monospace;
+}
+#engineInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-shadow: 0 1px 3px #141428;
+  pointer-events: none;
+}
+#engine,
+#stats {
+  padding: 5px 10px;
+  background: #171b32bf;
+  border-radius: 9px;
+  font:
+    500 11.5px 'IBM Plex Mono',
+    monospace;
+}
+#engine:empty,
+#stats:empty {
+  display: none;
+}
+.guide {
+  gap: 8px;
+  padding: 5px 9px;
+  font-size: 13px;
+  font-weight: 700;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.guide span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.guide button {
+  padding: 0 6px;
+  min-width: 32px;
+}
+kbd {
+  font:
+    500 12px/22px 'IBM Plex Mono',
+    monospace;
+  min-width: 23px;
+  height: 24px;
+  padding: 0 4px;
+  text-align: center;
+  background: #ffffff17;
+  color: white;
+  border: 1px solid #ffffff63;
+  box-shadow: 0 1.4px #ffffff79;
+  border-radius: 6px;
+}
+.movement {
+  margin-left: 5px;
+}
+.mouse {
+  margin-left: 7px;
+}
+#action kbd {
+  color: #202034;
+  background: var(--acid);
+  border-color: var(--acid);
+}
+#inspect[aria-pressed='true'] {
+  background: #b6ff9c2e;
+}
+#destination,
+#toast,
+#arrival {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  z-index: 15;
+  text-align: center;
+  padding: 8px 17px;
+  font-size: 13px;
+  pointer-events: none;
+}
+#destination {
+  pointer-events: auto;
+  min-height: 30px;
+  top: calc(var(--pad) + 62px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 6px 13px;
+  border-radius: 14px;
+}
+#destination:active {
+  transform: translateX(-50%) scale(0.97);
+}
+#destination svg {
+  width: 16px;
+  height: 16px;
+}
+#arrival {
+  bottom: calc(var(--pad) + 69px);
+  color: #fff;
+}
+#toast {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #e2ffc6;
+  color: #192119;
+  bottom: calc(var(--pad) + 70px);
+  z-index: 21;
+  box-shadow: 0 5px 18px #16263430;
+  font-weight: 800;
+}
+
+body:has(#toast:not([hidden])) #arrival {
+  visibility: hidden;
+}
+#loading {
+  z-index: 18;
+  background: radial-gradient(ellipse at 50% 90%, #482c74, transparent 75%), #17192e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+#loading img {
+  width: 68px;
+  animation: breathe 1.6s infinite alternate;
+}
+#loading strong {
+  font-size: 25px;
+  letter-spacing: -1px;
+}
+#loading small {
+  font:
+    500 13px 'IBM Plex Mono',
+    monospace;
+  color: var(--muted);
+}
+@keyframes breathe {
+  to {
+    opacity: 0.52;
+    transform: translateY(-8px);
+  }
+}
+#stick,
+#flight {
+  display: none;
+  position: fixed;
+  z-index: 18;
+}
+dialog {
+  background: #1b1d30;
+  color: var(--ink);
+  padding: 22px;
+  border-radius: 25px;
+  width: min(448px, 94vw);
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+  border: 1px solid var(--edge);
+  box-shadow: 0 18px 70px #06071166;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+}
+dialog::backdrop {
+  background: #08071360;
+  backdrop-filter: blur(6px);
+}
+.paneltop,
+.line,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.paneltop {
+  margin-bottom: 16px;
+}
+h1 {
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.95px;
+}
+h2 {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+h3 {
+  font-size: 16px;
+  letter-spacing: -0.45px;
+}
+#content,
+form,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#content p,
+#message {
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#message {
+  color: #ffd18f;
+  margin-top: 12px;
+}
+a {
+  color: var(--acid);
+}
+#content code,
+small {
+  font:
+    500 11.5px/1.4 'IBM Plex Mono',
+    monospace;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+#content code {
+  user-select: text;
+  -webkit-user-select: text;
+}
+#close,
+.subtle {
+  background: #ffffff0c;
+}
+#close:hover,
+.subtle:hover {
+  background: #ffffff18;
+}
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #ffffff36;
+  background: #101225;
+  border-radius: 12px;
+  padding: 11px 13px;
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--acid);
+  flex: none;
+}
+input[type='color'] {
+  width: 52px;
+  height: 44px;
+  flex: none;
+  padding: 6px;
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.primary {
+  background: var(--acid);
+  color: #172222;
+  min-height: 43px;
+  padding: 0 17px;
+}
+.primary:hover {
+  background: #e0ffc4;
+}
+.subtle {
+  padding: 10px 14px;
+}
+.row {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  background: #ffffff09;
+  border-radius: 15px;
+  padding: 11px 13px;
+  min-height: 54px;
+}
+.row div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row small {
+  display: block;
+  margin-top: 2px;
+}
+.row svg:first-child {
+  width: 24px;
+  height: 24px;
+  color: var(--tint);
+}
+.row svg:last-child {
+  color: var(--muted);
+}
+.row button {
+  flex: none;
+}
+.line > * {
+  min-width: 0;
+}
+.line button {
+  flex: auto;
+}
+.warn {
+  color: #ffadbc;
+}
+.dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+  color: var(--muted);
+}
+@media (max-width: 950px) {
+  #origin {
+    display: none;
+  }
+  .guide {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .utilities {
+    padding: 4px;
+  }
+  .utilities button {
+    padding: 0 7px;
+    min-width: 32px;
+  }
+  #engine,
+  #stats {
+    font-size: 10px;
+  }
+}
+@media (max-width: 780px) {
+  #share,
+  .mouse[data-icon],
+  #forward {
+    display: none;
+  }
+  #home {
+    font-size: 0;
+    gap: 0;
+    padding: 1px 4px;
+  }
+  #home img {
+    width: 26px;
+  }
+  header {
+    gap: 7px;
+  }
+  .cluster {
+    border-radius: 16px;
+  }
+  .guide .mouse {
+    display: none;
+  }
+  #title {
+    font-size: 14px;
+  }
+  #location {
+    padding: 0 4px;
+    gap: 7px;
+  }
+  .guide {
+    padding: 4px;
+  }
+  #stats {
+    max-width: 110px;
+  }
+  .utilities button {
+    min-width: 30px;
+  }
+  #reset {
+    display: none;
+  }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  :root {
+    --pad: 12px;
+  }
+  header .cluster {
+    height: 44px;
+    padding: 3px;
+  }
+  header button {
+    min-width: 30px;
+    padding: 0 5px;
+  }
+  #home,
+  #favorite,
+  .rule,
+  #engineInfo #stats,
+  #fullscreen {
+    display: none;
+  }
+  .guide {
+    left: auto;
+    right: 0;
+    transform: none;
+    gap: 2px;
+  }
+  .guide .movement,
+  .guide .mouse,
+  .guide kbd {
+    display: none;
+  }
+  .guide button {
+    padding: 0 9px;
+  }
+  .guide #action {
+    background: var(--acid);
+    color: #1b2333;
+  }
+  .utilities {
+    margin-left: 8px;
+  }
+  footer {
+    justify-content: flex-start;
+  }
+  #engine {
+    font-size: 9px;
+    padding: 6px 7px;
+  }
+  #stick {
+    display: grid;
+    place-items: center;
+    width: 104px;
+    height: 104px;
+    left: 23px;
+    bottom: 88px;
+    border-radius: 50%;
+    background: #1519347d;
+  }
+  #stick i {
+    display: block;
+    border-radius: 50%;
+    width: 45%;
+    height: 45%;
+    background: #ffffffb5;
+    box-shadow: 0 4px 15px #13123255;
+  }
+  #flight {
+    right: 18px;
+    bottom: 88px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .flying #flight {
+    display: flex;
+  }
+  #flight button {
+    width: 51px;
+    height: 51px;
+    border-radius: 50%;
+  }
+  #destination {
+    top: 65px;
+  }
+  #arrival,
+  #toast {
+    bottom: 214px;
+    font-size: 12px;
+    max-width: 77vw;
+    width: max-content;
+  }
+}
+@media (max-width: 400px) {
+  .actions {
+    gap: 0;
+  }
+  header #bag {
+    gap: 3px;
+  }
+  #signal {
+    width: 7px;
+    height: 7px;
+  }
+  #title {
+    font-size: 12px;
+  }
+  #location {
+    gap: 5px;
+  }
+  .guide button {
+    padding: 0 5px;
+  }
+  #count {
+    font-size: 11px;
+  }
+  #passport {
+    min-width: 32px;
+    height: 32px;
+  }
+  .utilities {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

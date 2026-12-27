@@ -1,0 +1,294 @@
+import { address, discover, root } from './manifest.js'
+import { arrive, atExit, clamp, entrance, local, through, validPose, wrap } from '../sdk/geometry.js'
+import { aperture } from './projection.js'
+import { Peer } from './peer.js'
+
+const maxResidents = 4
+export function verticalFov(aspect) {
+  return clamp((360 / Math.PI) * Math.atan(0.46 / aspect), 62, 96)
+}
+export function resolvedDoors(doors, trail) {
+  const back = trail.at(-1)
+  return doors.map((d) => (back?.id === d.id ? { ...d, href: back.href, returning: true } : { ...d }))
+}
+// Keep browser-owned destinations, history and frames out of game messages.
+export function geometryOf(gates) {
+  return gates.map(({ id, x, y, z, yaw }) => ({ id, x, y, z, yaw }))
+}
+export function onward(trail, gate, here, destination) {
+  if (gate.returning) return trail.slice(0, -1)
+  return [...trail, { id: destination.id, href: here + '#' + gate.id }].slice(-32)
+}
+export class Navigation {
+  constructor({ stage, settings, player, controls, ui }) {
+    Object.assign(this, { stage, settings, player, controls, ui })
+    this.peers = new Map()
+    this.loading = new Map()
+    this.gates = []
+    this.trail = []
+    this.sequence = 0
+    this.index = 0
+    this.maxIndex = 0
+    this.action = false
+    this.inspect = false
+    this.fov = verticalFov(innerWidth / innerHeight)
+    addEventListener('resize', () => {
+      this.fov = verticalFov(innerWidth / innerHeight)
+    })
+    addEventListener('popstate', (e) => {
+      this.controls.release()
+      this.go(this.fromHash(), { restore: e.state?.door, replace: true })
+    })
+    addEventListener('visibilitychange', () => {
+      this.controls.release()
+      if (!document.hidden) for (const p of this.peers.values()) p.lastSeen = performance.now()
+    })
+    addEventListener('pagehide', () => this.snapshot())
+    this.last = performance.now()
+  }
+  start() {
+    requestAnimationFrame((now) => this.tick(now))
+    return this.go(this.fromHash(), { replace: true, restore: history.state?.door })
+  }
+  fromHash() {
+    const hash = location.hash.slice(1)
+    if (hash.startsWith('visit=')) {
+      try {
+        return decodeURIComponent(hash.slice(6))
+      } catch {
+        return this.settings.home
+      }
+    }
+    return this.settings.home + (hash ? '#' + hash : '')
+  }
+  async load(href) {
+    const key = root(href)
+    const url = new URL(key)
+    if (url.origin === location.origin && !(this.settings.site && key === this.settings.home))
+      throw Error('Enter a game URL on a separate origin.')
+    if (this.peers.has(key)) return this.peers.get(key).ready
+    if (!this.loading.has(key)) {
+      const promise = discover(key, AbortSignal.timeout(14000))
+        .then((info) => {
+          const peer = new Peer(info, this)
+          this.peers.set(key, peer)
+          return peer.ready
+        })
+        .finally(() => this.loading.delete(key))
+      this.loading.set(key, promise)
+    }
+    return this.loading.get(key)
+  }
+  async go(href, { restore, replace = false, reset = false } = {}) {
+    const sequence = ++this.sequence
+    this.busy = true
+    this.ui.loading(href)
+    try {
+      const url = address(href)
+      const peer = await this.load(url.href)
+      if (sequence !== this.sequence) return
+      const gate = url.hash && peer.doors.find((d) => d.id === url.hash.slice(1))
+      if (url.hash && !gate) throw Error('This world has no entrance named ' + url.hash.slice(1) + '.')
+      const pose = validPose(restore?.pose) ? restore.pose : gate ? entrance(gate, this.fov) : peer.start
+      if (!replace) this.snapshot()
+      if (restore) {
+        this.index = restore.index
+        this.maxIndex = Math.max(this.index, this.maxIndex)
+      }
+      this.activate(peer, pose, { href: url.href, trail: restore?.trail || [], replace, reset })
+    } catch (error) {
+      if (sequence === this.sequence) {
+        this.busy = false
+        this.ui.failure(href, error.message)
+        if (this.current) this.snapshot()
+      }
+    }
+  }
+  snapshot() {
+    if (!this.current) return
+    const { href, pose, index, trail } = this
+    this.savedAt = performance.now()
+    history.replaceState({ door: { href, pose: { ...pose }, index, trail } }, '', this.hash())
+  }
+  hash() {
+    if (this.href === this.settings.home) return location.pathname + location.search
+    return '#visit=' + encodeURIComponent(this.href)
+  }
+  activate(peer, pose, { href, trail, replace = false, reset = false, walking = false }) {
+    ++this.sequence
+    this.busy = false
+    this.inspect = false
+    this.action = false
+    for (const other of this.peers.values()) if (other !== peer) other.suspend()
+    this.current = peer
+    this.pose = { ...pose, fov: this.fov }
+    this.href = href
+    this.trail = trail
+    this.gates = resolvedDoors(peer.doors, trail)
+    this.announced = ''
+    if (!replace) {
+      this.maxIndex = ++this.index
+      history.pushState(null, '', this.hash())
+    }
+    this.snapshot()
+    this.stamp = performance.now()
+    peer.lastUse = this.stamp
+    peer.activate(this.pose, { ...this.player.view(peer), doors: geometryOf(this.gates), reset })
+    this.player.visit(peer, href)
+    this.ui.arrival(peer, walking)
+    this.trim()
+  }
+  changed(peer) {
+    if (peer !== this.current) return
+    this.gates = resolvedDoors(peer.doors, this.trail)
+    this.announced = null
+  }
+  present(peer, pose) {
+    if (peer !== this.current) return
+    Object.assign(this.pose, { x: pose.x, y: pose.y, z: pose.z })
+  }
+  async request(peer, { method, visit, id, args }) {
+    if (peer !== this.current || peer.phase !== 'active') return
+    const reply = (more) => {
+      if (peer === this.current && peer.visit === visit) peer.send({ type: 'response', id, ...more })
+    }
+    try {
+      const value = await this.player.request(peer, method, args)
+      reply({ value })
+    } catch (error) {
+      reply({ error: error.message || 'Service unavailable.' })
+    }
+  }
+  failed(peer, reason) {
+    this.peers.delete(peer.canonical)
+    for (const d of this.gates)
+      if (d.peer === peer) {
+        delete d.peer
+        d.error = reason
+      }
+    if (peer === this.current) {
+      this.current = null
+      this.controls.release()
+      this.ui.failure(this.href, reason)
+    }
+  }
+  cross(peer, { door, pose }) {
+    if (peer !== this.current) return
+    const gate = this.gates.find((d) => d.id === door)
+    if (
+      !gate?.peer?.painted ||
+      gate.peer.phase !== 'preview' ||
+      !atExit(pose, gate) ||
+      !this.moving ||
+      this.busy ||
+      Math.hypot(pose.x - this.pose.x, pose.z - this.pose.z) > 2.5
+    ) {
+      // The crossing raced a closed door or stale input. Resume on this side.
+      peer.activate(this.pose, { ...this.player.view(peer), doors: geometryOf(this.gates) })
+      this.announced = null
+      return
+    }
+    const next = gate.peer
+    const landing = arrive(pose, gate, gate.target)
+    const trail = onward(this.trail, gate, peer.canonical, gate.target)
+    this.snapshot()
+    this.activate(next, landing, { href: next.canonical + '#' + gate.target.id, trail, walking: true })
+  }
+  async prepare(gate) {
+    gate.pending = true
+    try {
+      const target = address(gate.href)
+      if (root(target.href) === this.current.canonical) throw Error('Use a local teleport inside one world.')
+      const peer = await this.load(target.href)
+      if (!this.gates.includes(gate)) return
+      const door = peer.doors.find((d) => d.id === (target.hash.slice(1) || peer.entrance))
+      if (!door) throw Error('Entrance not found.')
+      gate.target = door
+      gate.peer = peer
+    } catch (error) {
+      gate.error = error.message
+    } finally {
+      gate.pending = false
+    }
+  }
+  trim() {
+    if (this.peers.size <= maxResidents) return
+    const idle = [...this.peers.values()]
+      .filter((p) => p.phase === 'idle' && p !== this.current)
+      .sort((a, b) => (a.lastUse || 0) - (b.lastUse || 0))
+    while (this.peers.size > maxResidents && idle.length) {
+      const p = idle.shift()
+      p.close()
+      this.peers.delete(p.canonical)
+      for (const d of this.gates) if (d.peer === p) delete d.peer
+    }
+  }
+  compose(now) {
+    const aspect = innerWidth / innerHeight
+    const visible = new Set(),
+      open = []
+    let layer = 5
+    // The nearest openings get live previews first. Preload a nearby return
+    // door even if it is currently behind us, so backing out still works.
+    const nearby = this.gates
+      .filter((d) => d.href)
+      .map((d) => {
+        const p = local(this.pose, d)
+        return { d, distance: Math.hypot(p.x, p.y - 1.6, p.z), clip: aperture(this.pose, d, aspect) }
+      })
+      .filter(({ distance, clip }) => distance < 3 || (clip && distance < 28))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 2)
+    for (const { d, clip } of nearby) {
+      if (!d.peer && !d.pending && !d.error && this.loading.size < 3) this.prepare(d)
+      const p = d.peer
+      if (!p || p.phase === 'closed' || visible.has(p)) continue
+      visible.add(p)
+      p.lastUse = now
+      p.preview(through(this.pose, d, d.target))
+      if (p.painted) open.push(d.id)
+      p.show(!!(p.painted && clip), clip, layer--)
+    }
+    for (const p of this.peers.values()) {
+      if (p.phase === 'preview' && !visible.has(p)) p.suspend()
+      if (['preview', 'active'].includes(p.phase) && now - p.lastSeen > 20000)
+        p.fail(p.name + ' stopped responding.')
+    }
+    const announced = open.join(',')
+    if (this.current && announced !== this.announced) {
+      this.current.send({ type: 'doors', doors: geometryOf(this.gates), open })
+      this.announced = announced
+    }
+    this.near = nearby.find((g) => g.clip)?.d
+    if (!this.loading.size) this.trim()
+  }
+  tick(now) {
+    const dt = clamp((now - this.last) / 1000, 0, 0.1)
+    this.last = now
+    if (this.current && !document.hidden) {
+      const paused = this.busy || this.ui.paused()
+      const controls = this.controls.sample(dt, paused)
+      if (!paused && now - this.savedAt > 1500 && this.lastMotion > this.savedAt) this.snapshot()
+      this.pose.yaw = wrap(this.pose.yaw + controls.yaw)
+      this.pose.pitch = clamp(this.pose.pitch + controls.pitch, -1.36, 1.36)
+      this.pose.fov = this.fov
+      const { yaw, pitch, fov } = this.pose
+      if (controls.forward || controls.side) this.lastMotion = now
+      this.moving = !paused && now - this.lastMotion < 650
+      this.current.send({
+        type: 'input',
+        ...controls,
+        yaw,
+        pitch,
+        fov,
+        paused,
+        action: this.action,
+        inspect: this.inspect,
+      })
+      this.action = false
+      this.compose(now)
+      if (this.current) this.ui.update(this.current, this.near)
+    }
+    requestAnimationFrame((next) => this.tick(next))
+  }
+}
