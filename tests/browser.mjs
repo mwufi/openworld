@@ -10,6 +10,7 @@ const binary =
   process.env.CHROMIUM_PATH ||
   ['/usr/bin/chromium', '/usr/bin/google-chrome', chromium.executablePath()].find(existsSync)
 const local = process.env.OFFLINE
+const compose = process.env.TEST_COMPOSE
 test(
   (local ? 'Offline' : 'Two origins') + ' · see both renderers, cross the arch, fly and return',
   { timeout: 240000 },
@@ -21,7 +22,7 @@ test(
     t.after(() => browser.close())
     const page = await browser.newPage({
       viewport: local || !process.env.PREVIEWS ? { width: 680, height: 410 } : { width: 900, height: 600 },
-     })
+    })
     const errors = [],
       requests = []
     page.on('pageerror', (e) => {
@@ -56,6 +57,10 @@ test(
       // Open the downloaded document as a player would. Sending the whole
       // export over the browser automation channel can close the test page.
       await page.goto(new URL('dist/Doorway.html', root).href, { timeout: 70000 })
+    } else if (compose) {
+      app = { home: 'http://localhost:8080/', dest: 'http://localhost:8081/' }
+      // A fresh Compose deployment should open the arch with no URL entry.
+      await page.goto(app.home)
     } else {
       app = await hosts()
       t.after(() => app.close())
