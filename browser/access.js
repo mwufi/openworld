@@ -1,5 +1,7 @@
 import { el } from './icons.js'
 
+const listFormat = new Intl.ListFormat('en')
+
 // Keep summaries short enough for the game list. The review page spells
 // out the difference between keeping this game's rewards and reading all of them.
 export function summary(scopes) {
@@ -13,11 +15,11 @@ export function summary(scopes) {
   if (!shared.length) return 'No permissions granted'
   if (shared.length === 1 && has('identity')) return 'Player ID only'
   shared[0] = shared[0][0].toUpperCase() + shared[0].slice(1)
-  return new Intl.ListFormat('en', { style: 'long' }).format(shared)
+  return listFormat.format(shared)
 }
 
 const labels = {
-  identity: ['Recognize me here', 'Use the same player ID on my next visit.'],
+  identity: ['Sign in with Door', 'Use my player ID to sign in on this site.'],
   profile: ['Show my profile', 'Share my display name and color.'],
   saves: ['Save my progress online', 'Load and update this game’s cloud saves.'],
   souvenirs: ['Save this game’s keepsakes', 'Include items I found here as a guest.'],

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { account } from '../api/test/client.js'
 import { gameVerifier } from '../api/examples/verify.js'
-import { launch, visit, api, capture, games } from './web.mjs'
+import { launch, visit, api, capture, games, client } from './web.mjs'
 
 test(
   'passkey, linked wallet, scoped game services, session restore and revocation',
@@ -228,5 +228,107 @@ test(
       await shot('identity-error')
       throw error
     }
+  },
+)
+
+test(
+  'a mobile guest can review unfamiliar sites and choose an account provider',
+  { timeout: 90000 },
+  async (t) => {
+    const browser = await launch(t)
+    const page = await browser.newPage({
+      viewport: { width: 320, height: 568 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    page.setDefaultTimeout(18000)
+    const service = 'https://accounts.example'
+    const unlisted = 'https://' + 'longname'.repeat(6) + '.example'
+    const traffic = []
+    page.on('request', (r) => traffic.push(r.url()))
+    await page.route(games[1] + '.well-known/door.json', (route) =>
+      route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }),
+    )
+    await page.route(service + '/.well-known/door-provider.json', (route) =>
+      route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        json: { protocol: 'door-identity/1', issuer: service, client: new URL(client).origin },
+      }),
+    )
+
+    // Existing guest permissions can outlive the game in the history list.
+    // One self-declared name is deliberately the same as a built-in game.
+    await page.addInitScript(
+      ({ unlisted }) => {
+        if (window !== window.top) return
+        const history = [{ origin: unlisted, name: 'Neon Rally' }]
+        const grants = Array.from({ length: 20 }, (_, i) => ({
+          world: 'https://game' + i + '.example',
+          scopes: ['profile'],
+        }))
+        grants.push({ world: unlisted, scopes: ['profile'] })
+        localStorage.setItem(
+          'door.local.2:guest',
+          JSON.stringify({
+            name: 'W'.repeat(24),
+            color: '#88aaff',
+            bag: [],
+            history,
+            stars: [],
+            grants,
+          }),
+        )
+      },
+      { unlisted },
+    )
+    const dialog = page.getByRole('dialog')
+    const press = (name) => dialog.getByRole('button', { name, exact: true }).click()
+    const fit = async () => {
+      assert.ok(
+        await dialog.evaluate((el) =>
+          [...el.querySelectorAll('*')].every(
+            (node) =>
+              !node.clientWidth ||
+              node instanceof HTMLInputElement ||
+              node.scrollWidth <= node.clientWidth + 2,
+          ),
+        ),
+      )
+    }
+    await page.goto(visit(games[2]))
+    await page.locator('#title').getByText('Neon Rally').waitFor()
+    await page.locator('#passport').tap()
+    await fit()
+    await dialog.getByText('Connected games', { exact: true }).tap()
+    const search = dialog.getByRole('searchbox')
+    await search.fill('Neon Rally')
+    await dialog.getByText(new URL(unlisted).host, { exact: true }).waitFor()
+    assert.equal(await dialog.locator('.game-icon[data-scene]').count(), 0)
+    await fit()
+    await dialog.getByText('Neon Rally', { exact: true }).tap()
+    assert.equal(await dialog.locator('code').innerText(), unlisted)
+    await fit()
+    await press('Back')
+    assert.equal(await search.inputValue(), 'Neon Rally')
+    await search.fill('game19')
+    await dialog.getByText('game19.example', { exact: true }).waitFor()
+    await press('Back')
+    assert.ok(!traffic.some((url) => url.includes('.example') || url.startsWith(api)))
+    await press('Create account')
+    const display = dialog.getByLabel('Display name')
+    await display.fill('Juniper')
+    await press('Gold')
+    await fit()
+    await dialog.getByText('Change', { exact: true }).tap()
+    await dialog.getByLabel('Provider URL').fill(service)
+    await press('Use this provider')
+    await dialog.getByText(service, { exact: true }).waitFor()
+    assert.equal(await display.inputValue(), 'Juniper')
+    assert.equal(await dialog.getByLabel('Player color', { exact: true }).inputValue(), '#ffcf75')
+    assert.equal(await page.evaluate(() => localStorage.getItem('door.provider.1')), service)
+    await press('Back')
+    await press('Sign in')
+    await dialog.getByText(service, { exact: true }).waitFor()
+    assert.equal(traffic.filter((url) => url.includes('.example')).length, 1)
   },
 )

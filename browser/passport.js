@@ -252,10 +252,13 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     content.append(options)
     actions.append(button('Sign out', signout, 'subtle'))
   }
-  // A game can ask once, but only the player can choose and submit access.
+  function describe(peer) {
+    return gameInfo(settings.worlds, peer.origin, [peer, ...player.data.history, ...player.data.stars])
+  }
+  // Only the player can choose and submit access.
   // Opening this screen from the profile has no pending game request.
-  function permissions(peer, reply) {
-    const game = gameInfo(settings.worlds, peer.origin, [peer, ...player.data.history, ...player.data.stars])
+  function permissions(peer, reply, back = passport) {
+    const game = describe(peer)
     const allowed = player.permitted(game.origin)
     const signedIn = !!player.identity
     const scopes = choices(peer.permissions, allowed, signedIn)
@@ -273,11 +276,11 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     }
     const title = reply ? game.name + ' is asking for access' : 'What can ' + game.name + ' use?'
     function review() {
-      screen(reply ? 'Sharing request' : 'Game access', reply ? null : passport)
+      screen(reply ? 'Sharing request' : 'Game access', reply ? null : back)
       const context = el('div', 'sharing-context')
       context.append(gameHeading(game, title))
       content.append(context)
-      const cancel = button(reply ? 'Not now' : 'Cancel', reply ? close : passport, 'subtle')
+      const cancel = button(reply ? 'Not now' : 'Cancel', reply ? close : back, 'subtle')
       if (!scopes.length) {
         const signIn = !signedIn && choices(peer.permissions, allowed, true).length
         content.append(
@@ -337,10 +340,10 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     }
     review()
   }
-  function overviewGame(peer, current = false) {
-    const game = gameInfo(settings.worlds, peer.origin, [peer, ...player.data.history, ...player.data.stars])
+  function overviewGame(peer, current = false, back = passport, game = describe(peer)) {
     const scopes = player.permitted(peer.origin)
-    const line = button('', () => permissions(peer), current ? 'game-row playing' : 'game-row')
+    const line = button('', () => permissions(peer, null, back), current ? 'game-row playing' : 'game-row')
+    line.title = peer.origin
     const info = el('div', 'game-copy')
     info.append(el('b', '', game.name))
     if (game.showHost) info.append(el('code', '', game.host))
@@ -348,6 +351,31 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     if (current) info.append(el('span', 'manage', scopes.length ? 'Manage sharing' : 'Choose what to share'))
     line.append(gameIcon(game), info, icon('forward'))
     return line
+  }
+  function connected(query = '') {
+    screen('Connected games', passport)
+    const search = el('input')
+    search.type = 'search'
+    search.value = query
+    search.placeholder = 'Search by game or site'
+    search.setAttribute('aria-label', search.placeholder)
+    const list = el('div', 'game-list')
+    const entries = player.grants.map(({ world, scopes }) => {
+      const peer = nav.current?.origin === world ? nav.current : { origin: world, permissions: scopes }
+      const game = describe(peer)
+      const entry = overviewGame(peer, false, () => connected(search.value), game)
+      const terms = (game.name + ' ' + world).toLowerCase()
+      return { entry, terms }
+    })
+    function filter() {
+      const value = search.value.trim().toLowerCase()
+      const matches = entries.filter(({ terms }) => terms.includes(value))
+      list.replaceChildren(...matches.map(({ entry }) => entry))
+      if (!matches.length) list.append(el('p', '', 'No games match your search.'))
+    }
+    search.oninput = filter
+    filter()
+    content.append(search, list)
   }
   function signin() {
     screen('Sign in to Door', passport)
@@ -400,7 +428,13 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     const current = nav.current
     if (current) content.append(el('h2', '', 'Playing now'), overviewGame(current, true))
     const others = player.grants.filter((grant) => grant.world !== current?.origin)
-    if (others.length) {
+    if (others.length > 3) {
+      content.append(
+        row('Connected games', 'Review sharing for ' + player.grants.length + ' games', 'link', () =>
+          connected(),
+        ),
+      )
+    } else if (others.length) {
       const games = el('div', 'game-list')
       content.append(
         el(

@@ -467,3 +467,15 @@ dialog[data-view='player'][open] {
 #message.success {
   color: var(--acid);
 }
+
+[data-view='player'] #content input[type='search'] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+[data-view='player'] #content:has(input[type='search']) {
+  scroll-padding-top: 56px;
+}
+#toast {
+  overflow-wrap: anywhere;
+}
