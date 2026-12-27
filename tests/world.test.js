@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { address, parseManifest } from '../browser/manifest.js'
-import { aperture } from '../browser/projection.js'
+import { aperture, portalViews } from '../browser/projection.js'
 import { world, local, through, arrive, atExit, wrap } from '../sdk/geometry.js'
 const a = { x: 1, y: 0, z: 3, yaw: 0 },
   b = { x: 20, y: 2, z: 10, yaw: 1.28 }
@@ -77,4 +77,26 @@ test('plain links allow app fragments but still restrict schemes and destination
     'https://a:b@game.example/',
   ])
     assert.throws(() => parse(link))
+})
+
+test('static views reuse masks, ignore distant exits and still allow backing out', () => {
+  const views = portalViews()
+  const near = { ...a, href: 'https://near.example/' }
+  const far = { ...near, z: -40 }
+  const gates = [far, near, { ...near, z: 10, yaw: Math.PI }, { ...a, z: 2 }]
+  const camera = { ...pose, yaw: 0, pitch: 0 }
+  const first = views(camera, gates, 1.6)
+  assert.deepEqual(
+    first.map((v) => v.d),
+    [near],
+  )
+  assert.ok(first[0].clip)
+  assert.equal(views({ ...camera }, gates, 1.6), first)
+  assert.notEqual(views(camera, gates, 0.7), first)
+  camera.yaw = Math.PI
+  const turned = views(camera, gates, 0.7)
+  assert.equal(turned[0].d, near)
+  assert.equal(turned[0].clip, null)
+  assert.ok(turned[1].clip)
+  assert.deepEqual(views(camera, [], 0.7), [])
 })

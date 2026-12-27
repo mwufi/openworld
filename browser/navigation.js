@@ -1,6 +1,6 @@
 import { address, discover, root } from './manifest.js'
 import { arrive, atExit, clamp, entrance, local, through, validPose, world, wrap } from '../sdk/geometry.js'
-import { aperture } from './projection.js'
+import { portalViews } from './projection.js'
 import { Peer } from './peer.js'
 
 const maxResidents = 4
@@ -24,6 +24,7 @@ export function onward(trail, gate, here, destination) {
 export class Navigation {
   constructor({ stage, settings, player, controls, ui }) {
     Object.assign(this, { stage, settings, player, controls, ui })
+    this.views = portalViews()
     this.peers = new Map()
     this.loading = new Map()
     this.gates = []
@@ -251,18 +252,12 @@ export class Navigation {
     let layer = 5
     // Don't pay for a second renderer behind the camera. The one exception
     // is backing or strafing through an exit, which still needs a ready peer.
-    const nearby = this.gates
-      .filter((d) => d.href)
-      .map((d) => {
-        const p = local(this.pose, d)
-        return { d, distance: Math.hypot(p.x, p.y - 1.6, p.z), clip: aperture(this.pose, d, aspect) }
-      })
+    const nearby = this.views(this.pose, this.gates, aspect)
       .filter(({ d, distance, clip }) => {
-        if (clip) return distance < 28
+        if (clip) return true
         const angle = this.pose.yaw - d.yaw
         return distance < 3 && input.forward * Math.cos(angle) + input.side * Math.sin(angle) > 0.05
       })
-      .sort((a, b) => a.distance - b.distance)
       .slice(0, 2)
     for (const { d, clip } of nearby) {
       if (d.mode === 'link') {

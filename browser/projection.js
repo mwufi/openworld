@@ -62,3 +62,36 @@ export function aperture(pose, door, aspect) {
     ')'
   )
 }
+
+// A static camera may still look into a moving world. Keep drawing the
+// preview, but reuse its mask until the camera or door layout changes.
+export function portalViews() {
+  let previous, layout, ratio, views
+  return (pose, gates, aspect) => {
+    if (
+      layout === gates &&
+      aspect === ratio &&
+      previous &&
+      previous.x === pose.x &&
+      previous.y === pose.y &&
+      previous.z === pose.z &&
+      previous.yaw === pose.yaw &&
+      previous.pitch === pose.pitch &&
+      previous.fov === pose.fov
+    )
+      return views
+    layout = gates
+    ratio = aspect
+    previous = { ...pose }
+    views = []
+    for (const d of gates) {
+      if (!d.href) continue
+      const p = local(pose, d)
+      const distance = Math.hypot(p.x, p.y - 1.6, p.z)
+      if (distance >= 28) continue
+      const clip = aperture(pose, d, aspect)
+      if (clip || distance < 3) views.push({ d, distance, clip })
+    }
+    return views.sort((a, b) => a.distance - b.distance)
+  }
+}
