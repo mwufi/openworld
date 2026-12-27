@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createDoor } from '../sdk/door.js'
+
+function connect(t) {
+  const parent = {}
+  let onmessage
+  globalThis.window = {
+    parent,
+    addEventListener(_, fn) {
+      onmessage = fn
+    },
+    removeEventListener() {},
+  }
+  globalThis.document = { referrer: 'https://door.example/' }
+  t.after(() => {
+    delete globalThis.window
+    delete globalThis.document
+  })
+  const api = createDoor()
+  api.ready({ engine: 'Demo' })
+  const messages = []
+  const port = { postMessage: (m) => messages.push(structuredClone(m)) }
+  const hello = {
+    origin: 'https://door.example',
+    source: parent,
+    data: { type: 'connect', protocol: 'doorway/2' },
+    ports: [port],
+  }
+  onmessage({ ...hello, origin: 'https://wrong.example' })
+  onmessage({ ...hello, source: {} })
+  assert.equal(messages.length, 0)
+  onmessage(hello)
+  assert.equal(messages[0].type, 'ready')
+  return { api, messages, send: (type, visit, args) => port.onmessage({ data: { type, visit, ...args } }) }
+}
+const pose = { x: 0, y: 1.6, z: 4, yaw: 0, pitch: 0, fov: 62 }
+const arch = { id: 'door', x: 0, y: 0, z: 0, yaw: 0 }
+
+test('a preview cannot move, save or cross, and a closed door blocks an active crossing', async (t) => {
+  const { api, messages, send } = connect(t)
+  send('preview', 1, { pose: { ...pose } })
+  assert.ok(api.visible && !api.active)
+  await assert.rejects(api.save({}), /Enter/)
+  api.present({ ...pose, z: -0.5 })
+  assert.equal(messages.at(-1).type, 'frame')
+  send('activate', 2, { doors: [arch], pose: { ...pose } })
+  send('preview', 1, { pose })
+  assert.ok(api.active)
+  api.present({ ...pose, z: -0.1 })
+  assert.ok(api.pose.z > 0)
+  send('doors', 2, { doors: [arch], open: ['door'] })
+  api.present({ ...pose, z: -0.15 })
+  api.present({ ...pose, z: -0.26 })
+  assert.equal(messages.filter((m) => m.type === 'cross').length, 1)
+  assert.equal(messages.at(-1).door, 'door')
+  send('suspend', 3, {})
+  assert.ok(!api.active && !api.visible)
+})
+
+test('the SDK cancels outstanding operations on handoff and clears the old identity', async (t) => {
+  const { api, messages, send } = connect(t)
+  send('activate', 1, { pose, player: { name: 'Jae' } })
+  const save = api.save({ level: 2 })
+  const { method, id, args } = messages.at(-1)
+  assert.equal(method, 'save')
+  assert.deepEqual(args.data, { level: 2 })
+  send('response', 1, { id, value: { version: 1 } })
+  assert.deepEqual(await save, { version: 1 })
+  const ticket = api.ticket()
+  send('suspend', 2, {})
+  await assert.rejects(ticket, /Visit ended/)
+  assert.equal(api.player, null)
+})

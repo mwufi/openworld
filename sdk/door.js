@@ -1,0 +1,190 @@
+// Doorway v2, dependency-free adapter. Call ready() after the first frame can
+// be drawn. Send only your own simulation's camera through present().
+import { fits, local, validPose, world } from './geometry.js'
+
+const protocol = 'doorway/2'
+const still = () => ({ forward: 0, side: 0, lift: 0 })
+export function createDoor() {
+  let port,
+    identity,
+    visit = 0,
+    seq = 0,
+    waiting = false
+  let doors = [],
+    open = new Set()
+  const pending = new Map(),
+    listeners = new Map(),
+    dynamic = new Map()
+  const door = {
+    active: false,
+    visible: false,
+    pose: { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, fov: 62 },
+    axes: still(),
+    action: false,
+    inspect: false,
+    player: null,
+    bag: [],
+    ready(info) {
+      identity = { ...info, type: 'ready', protocol }
+      if (port) announce()
+    },
+    fail() {
+      send({ type: 'error' })
+    },
+    open(id) {
+      return open.has(id)
+    },
+    on(event, fn) {
+      if (!listeners.has(event)) listeners.set(event, new Set())
+      listeners.get(event).add(fn)
+      return () => listeners.get(event).delete(fn)
+    },
+    // Optional services. With no account, saves and souvenirs stay local.
+    connect: () => call('connect'),
+    ticket: () => call('ticket'),
+    load: (slot = 'main') => call('load', { slot }),
+    save: (data, slot = 'main', version) => call('save', { slot, data, version }),
+    collect: (item) => call('collect', item),
+    inventory: () => call('inventory'),
+    scores: (board = 'main') => call('scores', { board }),
+    submit: (score, board = 'main') => call('submit', { board, score }),
+    addDoor(spec) {
+      dynamic.set(spec.id, spec)
+      if (identity) send({ type: 'register', door: spec })
+    },
+    removeDoor(id) {
+      dynamic.delete(id)
+      if (identity) send({ type: 'remove', id })
+    },
+    // Useful with existing game triggers and simple link-only integrations.
+    cross(id) {
+      if (!door.active || waiting || !open.has(id)) return false
+      send({ type: 'cross', door: id, visit, pose: door.pose })
+      waiting = true
+      return true
+    },
+    present(pose, stats = '') {
+      if (!door.visible || waiting || !validPose(pose)) return
+      door.pose = pose
+      if (door.active) {
+        for (const d of doors) {
+          const p = local(pose, d)
+          if (p.z > 0 || p.z < -0.65 || !fits(p)) continue
+          if (door.cross(d.id)) return
+          // Never let a player walk out into a missing or loading world.
+          Object.assign(pose, world({ ...p, z: 0.04 }, d))
+        }
+      }
+      send({ type: 'frame', visit, pose, stats: String(stats).slice(0, 96), active: door.active })
+    },
+  }
+  function emit(event, value) {
+    for (const fn of listeners.get(event) || []) fn(value)
+  }
+  function send(payload) {
+    port?.postMessage(payload)
+  }
+  function announce() {
+    send(identity)
+    for (const spec of dynamic.values()) send({ type: 'register', door: spec })
+  }
+  function call(method, args = {}) {
+    if (!door.active) return Promise.reject(new Error('Enter the game first.'))
+    const id = ++seq
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        pending.delete(id)
+        reject(new Error('Door request timed out.'))
+      }, 30000)
+      pending.set(id, { resolve, reject, timeout })
+      send({ type: 'request', visit, method, id, args })
+    })
+  }
+  function receive({ data: m }) {
+    if (!m || !Number.isSafeInteger(m.visit) || m.visit < visit) return
+    if (m.visit > visit) {
+      const wasActive = door.active
+      if (!['activate', 'preview', 'suspend'].includes(m.type)) return
+      visit = m.visit
+      waiting = false
+      open.clear()
+      door.axes = still()
+      door.active = door.visible = door.inspect = door.action = false
+      door.bag = []
+      door.player = null
+      for (const { reject, timeout } of pending.values()) {
+        clearTimeout(timeout)
+        reject(new Error('Visit ended.'))
+      }
+      pending.clear()
+      if (wasActive) emit('leave')
+    }
+    if (m.type === 'suspend') {
+      door.visible = door.active = false
+      emit('suspend')
+      return
+    }
+    if (m.type === 'preview' && validPose(m.pose) && !door.active) {
+      door.visible = true
+      door.pose = m.pose
+      return
+    }
+    if (m.type === 'activate' && validPose(m.pose)) {
+      waiting = false
+      door.active = door.visible = true
+      door.pose = m.pose
+      doors = m.doors || []
+      open = new Set(m.open || [])
+      door.player = m.player ?? null
+      door.bag = m.bag || []
+      if (m.reset) emit('reset')
+      emit('enter', m)
+      return
+    }
+    if (!door.active) return
+    if (m.type === 'doors') {
+      doors = m.doors
+      open = new Set(m.open)
+    } else if (m.type === 'player') {
+      door.player = m.player
+      door.bag = m.bag
+      emit('player', door.player)
+    } else if (m.type === 'response') {
+      const task = pending.get(m.id)
+      if (!task) return
+      pending.delete(m.id)
+      clearTimeout(task.timeout)
+      if (m.error) task.reject(new Error(m.error))
+      else task.resolve(m.value)
+    } else if (m.type === 'input' && !waiting) {
+      const { forward, side, lift, yaw, pitch, fov } = m
+      if (
+        ![forward, side, lift, yaw, pitch, fov].every(Number.isFinite) ||
+        Math.max(Math.abs(forward), Math.abs(side), Math.abs(lift)) > 1
+      )
+        return
+      Object.assign(door.pose, { yaw, pitch, fov })
+      door.axes = { forward, side, lift }
+      door.inspect = m.inspect === true
+      if (m.action) door.action = true
+    }
+  }
+  function handshake(e) {
+    if (
+      port ||
+      window.parent === window ||
+      e.source !== window.parent ||
+      e.data?.protocol !== protocol ||
+      e.data?.type !== 'connect' ||
+      !e.ports[0]
+    )
+      return
+    if (!document.referrer || new URL(document.referrer).origin !== e.origin) return
+    port = e.ports[0]
+    port.onmessage = receive
+    window.removeEventListener('message', handshake)
+    if (identity) announce()
+  }
+  window.addEventListener('message', handshake)
+  return door
+}
