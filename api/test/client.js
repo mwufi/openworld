@@ -14,12 +14,13 @@ export async function launch(t, params = {}) {
     if (server.listening) await new Promise((resolve) => server.close(resolve))
   }
   t.after(close)
-  async function request(path, { method, body, token, from = client } = {}) {
+  async function request(path, { method, body, token, from = client, headers } = {}) {
     const res = await fetch(base + path, {
       method: method || (body ? 'POST' : 'GET'),
       headers: {
         'content-type': 'application/json',
         Origin: from,
+        ...headers,
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
