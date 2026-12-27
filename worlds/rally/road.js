@@ -10,11 +10,15 @@ export function road(canvas) {
   const display = canvas.getContext('2d', { alpha: false, willReadFrequently: true })
   const sunset = surface2d(),
     track = surface2d(),
-    tree = surface2d(true)
+    tree = surface2d(true),
+    glints = surface2d(true)
+  const overlay = glints.canvas
+  overlay.hidden = true
+  canvas.after(overlay)
   let ctx = display
   let skyKey = '',
     trackKey = '',
-    lastPaint = -Infinity
+    stillAt = Infinity
 
   let w, h, unit
   function resize() {
@@ -29,6 +33,7 @@ export function road(canvas) {
     }
     display.imageSmoothingEnabled = false
     skyKey = trackKey = ''
+    overlay.hidden = true
   }
   resize()
   addEventListener('resize', resize)
@@ -320,6 +325,35 @@ export function road(canvas) {
       surface(mint, arc(1.8, a), arc(1.87, a), arc(1.87, b), arc(1.8, b))
     }
   }
+  // Once the view settles, only the small band of gems needs animation.
+  // Isolating it avoids uploading the whole road for every twinkle.
+  function placeOverlay(game) {
+    let left = w,
+      right = 0,
+      top = h,
+      bottom = 0
+    for (const m of game.markers) {
+      if (m.used) continue
+      object(m.x, m.at, (x, y, r) => {
+        left = min(left, floor(x - r - 2))
+        right = max(right, Math.ceil(x + r + 2))
+        top = min(top, floor(y - 1.7 * r - 2))
+        bottom = max(bottom, Math.ceil(y + 2))
+      })
+    }
+    left = max(0, left)
+    top = max(0, top)
+    overlay.width = max(1, min(w, right) - left)
+    overlay.height = max(1, min(h, bottom) - top)
+    Object.assign(overlay.style, {
+      left: (100 * left) / w + '%',
+      top: (100 * top) / h + '%',
+      width: (100 * overlay.width) / w + '%',
+      height: (100 * overlay.height) / h + '%',
+    })
+    glints.translate(-left, -top)
+    overlay.hidden = false
+  }
   function pickups(game, t) {
     for (const m of game.markers) {
       if (m.used) continue
@@ -446,8 +480,18 @@ export function road(canvas) {
     const angles = [p.yaw, p.pitch, p.fov].join()
     const key = [angles, p.x, p.y, p.z].join()
     const sceneryChanged = key !== trackKey
-    if (!sceneryChanged && !door.active && t - lastPaint < 0.12) return
-    lastPaint = t
+    if (sceneryChanged || door.active) stillAt = t + 0.2
+    if (t > stillAt && !door.active) {
+      if (overlay.hidden) {
+        display.drawImage(track.canvas, 0, 0)
+        placeOverlay(game)
+      }
+      ctx = glints
+      glints.clearRect(0, 0, w, h)
+      pickups(game, t)
+      return
+    }
+    if (!overlay.hidden) overlay.hidden = true
     if (angles !== skyKey) {
       ctx = sunset
       sky(t)
