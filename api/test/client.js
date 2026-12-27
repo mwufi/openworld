@@ -40,3 +40,10 @@ export async function launch(t, params = {}) {
   }
   return { request, login, close, challenge, verify, base }
 }
+
+export async function permit({ request }, user, world, scopes = ['profile', 'saves']) {
+  const token = user.token
+  await request('/v1/grants', { token, method: 'PUT', body: { world, scopes } })
+  if (!scopes.length) return
+  return request('/v1/tickets', { token, body: { world } })
+}

@@ -1,3 +1,4 @@
+import { grants } from './grants.js'
 import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { origin, router, store as openStore } from './core.js'
@@ -14,7 +15,14 @@ export async function provider({
   const { route, handler } = router({ client, store })
   const app = { route, client, issuer, store }
   const auth = authentication(app)
-  const capabilities = { protocol: 'door-identity/1', issuer, client, methods: auth.methods }
+  const access = await grants(app)
+  const capabilities = {
+    protocol: 'door-identity/1',
+    issuer,
+    client,
+    methods: auth.methods,
+    ...access.capabilities,
+  }
   route('GET', '/health', 'public', () => ({ ok: true }))
   route('GET', '/.well-known/door-provider.json', 'public', () => capabilities)
   route('GET', '/', 'public', () => ({ name: 'Door', discovery: '/.well-known/door-provider.json' }))

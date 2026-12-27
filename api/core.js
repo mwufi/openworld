@@ -128,8 +128,9 @@ export function router({ client, store }) {
       res.writeHead(204).end()
       return
     }
-    const owner = access === 'account' ? session(store, bearer(req)) : null
+    // Authenticate after reading the body so an interrupted request cannot outlive a sign-out.
     const body = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) ? await read(req) : {}
+    const owner = access === 'account' ? session(store, bearer(req)) : null
     const result = await handler({ req, body, owner, query: url.searchParams })
     res.end(JSON.stringify(result ?? { ok: true }))
   }
