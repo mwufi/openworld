@@ -44,7 +44,7 @@ RUN node tools/build-sites.mjs garden
 FROM nginx:alpine AS web
 COPY --chmod=644 tools/site.conf /etc/nginx/conf.d/default.conf
 HEALTHCHECK --interval=5s --timeout=3s --retries=6 \
-    CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
+    CMD wget -Y off -q -O /dev/null http://127.0.0.1/ || exit 1
 
 FROM web AS browser
 COPY --from=browser-build --chown=nginx:nginx /app/dist/sites/browser/ /usr/share/nginx/html/
