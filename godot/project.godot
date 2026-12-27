@@ -19,4 +19,5 @@ driver/driver="Dummy"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+driver/depth_prepass/enable=false
 environment/defaults/default_clear_color=Color(0.46, 0.3, 0.78, 1)

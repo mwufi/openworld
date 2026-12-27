@@ -64,7 +64,7 @@ func _pick(colors: Array) -> Color:
 	return colors[rng.randi_range(0, colors.size() - 1)]
 
 
-# Bake each primitive family into one draw call. The shared shader paints
+# Group nearby shapes together for camera frustum culling. The shader paints
 # plum shadows and soft aerial perspective without a shadow map.
 func _bake(floating := false):
 	var material := ShaderMaterial.new()
@@ -86,30 +86,40 @@ void vertex() {
 }
 void fragment() { ALBEDO = paint; }
 """
+	var shapes := {"box": BoxMesh.new(), "gem": _facets(), "column": _facets(true), "bud": _bud()}
 	for shape in batches:
-		var list: Array = batches[shape]
-		var mesh := MultiMesh.new()
-		mesh.transform_format = MultiMesh.TRANSFORM_3D
-		mesh.use_colors = true
-		match shape:
-			"box":
-				mesh.mesh = BoxMesh.new()
-			"gem":
-				mesh.mesh = _facets()
-			"column":
-				mesh.mesh = _facets(true)
-		mesh.instance_count = list.size()
-		for i in list.size():
-			mesh.set_instance_transform(i, list[i][0])
-			mesh.set_instance_color(i, list[i][1])
-		var batch := MultiMeshInstance3D.new()
-		batch.multimesh = mesh
-		batch.material_override = material
-		if floating:
-			motes.add_child(batch)
-		else:
-			add_child(batch)
+		for list in batches[shape].values():
+			var mesh := MultiMesh.new()
+			mesh.transform_format = MultiMesh.TRANSFORM_3D
+			mesh.use_colors = true
+			mesh.mesh = shapes[shape]
+			mesh.instance_count = list.size()
+			for i in list.size():
+				mesh.set_instance_transform(i, list[i][0])
+				mesh.set_instance_color(i, list[i][1])
+			var batch := MultiMeshInstance3D.new()
+			batch.multimesh = mesh
+			batch.material_override = material
+			if floating:
+				motes.add_child(batch)
+			else:
+				add_child(batch)
 	batches.clear()
+
+
+# Grass, petals and motes are just a few pixels wide. Give them eight
+# facets each, keeping the 24-face silhouette for trees and large rocks.
+func _bud() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_smooth_group(-1)
+	for i in 4:
+		var b := _radial(i * TAU / 4.) * 1.22
+		var c := _radial((i + 1) * TAU / 4.) * 1.22
+		for p in [Vector3.DOWN, c, b, Vector3.UP, b, c]:
+			surface.add_vertex(p)
+	surface.generate_normals()
+	return surface.commit()
 
 
 func _facets(column := false) -> ArrayMesh:
@@ -134,10 +144,18 @@ func _facets(column := false) -> ArrayMesh:
 
 
 func _place(kind: String, p: Vector3, size: Vector3, color: Color, rot := Basis.IDENTITY):
+	if kind == "gem" and size.x < .1 and size.z < .1:
+		kind = "bud"
 	if not batches.has(kind):
-		batches[kind] = []
+		batches[kind] = {}
+	var span := 36.0 if p.length() > 55.0 else 10.0
+	if kind == "bud" and absf(p.x) < 5. and p.z > -11.:
+		span = 2.75
+	var cell := Vector3i(floori(p.x / span), int(span), floori(p.z / span))
+	if not batches[kind].has(cell):
+		batches[kind][cell] = []
 	var transform := Transform3D(rot * Basis.from_scale(size), p)
-	batches[kind].append([transform, color])
+	batches[kind][cell].append([transform, color])
 
 
 func _box(p: Vector3, size: Vector3, c: Color, a := 0.):
