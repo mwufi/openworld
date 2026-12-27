@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { SignJWT, exportJWK, generateKeyPair, importJWK, jwtVerify } from 'jose'
 import { bearer, check, origin, Problem, profile } from './core.js'
 
-const scopes = ['profile', 'saves', 'inventory', 'souvenirs', 'scores']
+const scopes = ['identity', 'profile', 'saves', 'inventory', 'souvenirs', 'scores']
 const algorithm = 'ES256'
 const typ = 'door+jwt'
 
@@ -77,11 +77,16 @@ export async function grants({ route, store, client, issuer }) {
     })
     return list(owner.player)
   })
-  route('POST', '/v1/tickets', 'account', async ({ owner, body }) => {
-    const world = origin(body.world)
+  async function issue(owner, world, only) {
     const grant = one('SELECT * FROM grants WHERE player=? AND world=?', owner.player, world)
     check(grant, 'This game needs permission.', 403)
-    const allowed = JSON.parse(grant.scopes)
+    const approved = JSON.parse(grant.scopes)
+    const allowed = only || approved
+    check(
+      allowed.length && allowed.every((scope) => approved.includes(scope)),
+      'This game needs permission.',
+      403,
+    )
     const id = randomUUID(),
       exp = Math.floor(Math.min(owner.expires, Date.now() + 300000) / 1000)
     run('DELETE FROM tickets WHERE expires<=?', Date.now())
@@ -98,7 +103,8 @@ export async function grants({ route, store, client, issuer }) {
       .setExpirationTime(exp)
       .sign(signer)
     return { token, expires: exp * 1000, scopes: allowed, subject: grant.subject, issuer, world }
-  })
+  }
+  route('POST', '/v1/tickets', 'account', ({ owner, body }) => issue(owner, origin(body.world)))
   async function principal(req, scope) {
     const token = bearer(req)
     let payload
@@ -107,7 +113,7 @@ export async function grants({ route, store, client, issuer }) {
         issuer,
         typ,
         algorithms: [algorithm],
-        requiredClaims: ['exp', 'aud', 'sub', 'jti'],
+        requiredClaims: ['exp', 'aud', 'sub', 'jti', 'scope'],
       }))
     } catch {
       throw new Problem(401, 'Invalid or expired game ticket.')
@@ -125,7 +131,9 @@ export async function grants({ route, store, client, issuer }) {
     check(grant, 'The player signed out or changed permissions.', 401)
     const from = req.headers.origin
     check(!from || from === client || from === grant.world, 'Wrong game origin.', 403)
-    const permitted = JSON.parse(grant.scopes)
+    const signed = new Set(payload.scope.split(' '))
+    const permitted = JSON.parse(grant.scopes).filter((scope) => signed.has(scope))
+    check(permitted.length, 'Permission expired.', 401)
     check(!scope || permitted.includes(scope), 'The player has not granted ' + scope + '.', 403)
     return { ...grant, scopes: permitted }
   }
@@ -141,5 +149,5 @@ export async function grants({ route, store, client, issuer }) {
     }
     return view
   })
-  return { game, principal, list, capabilities: { scopes, jwks, algorithm, ticketType: typ } }
+  return { game, principal, list, issue, capabilities: { scopes, jwks, algorithm, ticketType: typ } }
 }

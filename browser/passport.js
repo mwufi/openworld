@@ -1,6 +1,7 @@
 import { $, el, button } from './icons.js'
 
 const labels = {
+  identity: 'Recognize me with a player ID unique to this site',
   profile: 'Show my display name and color',
   saves: 'Save this game’s progress online',
   inventory: 'Read my keepsakes and where they came from',

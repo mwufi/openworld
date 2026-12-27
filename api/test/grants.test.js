@@ -46,3 +46,22 @@ test('changing consent or ending the browser session invalidates game API access
   await request('/v1/session', { method: 'DELETE', token: me.token })
   await assert.rejects(request('/v1/player', { token: fresh.token, from: a }), { status: 401 })
 })
+
+test('a studio can identify a returning player without any game data permissions', async (t) => {
+  const app = await launch(t)
+  const me = await app.login()
+  const from = a
+  const grant = await permit(app, me, from, ['identity'])
+  const ticket = { token: grant.token, from }
+  const profile = await app.request('/v1/player', ticket)
+  assert.deepEqual(profile, {
+    subject: grant.subject,
+    world: from,
+    issuer: grant.issuer,
+    scopes: ['identity'],
+  })
+  for (const route of ['save', 'inventory', 'scores'])
+    await assert.rejects(app.request('/v1/' + route, ticket), { status: 403 })
+  const next = await permit(app, me, from, ['identity'])
+  assert.equal(next.subject, grant.subject)
+})
