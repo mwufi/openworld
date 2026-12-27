@@ -29,6 +29,9 @@ export function webAddress(value, base) {
 }
 export function address(value, base) {
   const url = webAddress(value, base)
+  // The conventional manifest URL and its game directory name one world.
+  const description = '.well-known/door.json'
+  if (url.pathname.endsWith('/' + description)) url.pathname = url.pathname.slice(0, -description.length)
   if (url.hash && !isID(url.hash.slice(1))) throw Error('Invalid entrance name.')
   return url
 }

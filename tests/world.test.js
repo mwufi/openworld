@@ -100,3 +100,12 @@ test('static views reuse masks, ignore distant exits and still allow backing out
   assert.ok(turned[1].clip)
   assert.deepEqual(views(camera, [], 0.7), [])
 })
+
+test('pasting the well-known manifest still resolves the game runtime from the site root', () => {
+  const url = 'https://world.example/demo/.well-known/door.json#lobby'
+  assert.equal(address(url).href, 'https://world.example/demo/#lobby')
+  const info = parseManifest({ protocol: 'doorway/2', runtime: './play/', name: 'Club' }, url)
+  assert.equal(info.runtime, 'https://world.example/demo/play/')
+  assert.equal(info.canonical, 'https://world.example/demo/')
+  assert.equal(address('https://world.example/other.json').pathname, '/other.json')
+})
