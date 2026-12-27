@@ -92,7 +92,10 @@ for (const id of targets) {
   }
   parseManifest(manifest, sites[id])
   save(dir + '/.well-known/door.json', manifest)
-  if (api && id === 'rally') cpSync('examples/club', dir + '/club', { recursive: true })
+  if (api && id === 'rally') {
+    cpSync('examples/club', dir + '/club', { recursive: true })
+    copyFileSync('browser/art/rally.svg', dir + '/club/rally.svg')
+  }
   const play = dir + '/play'
   if (id === 'coast') await bundle('worlds/coast', play)
   else {

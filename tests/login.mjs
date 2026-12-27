@@ -76,6 +76,10 @@ test(
       await press('Allow sign-in')
       await atClub()
       await page.getByText(/You’re signed in/).waitFor()
+      assert.equal(await page.locator('code').isVisible(), false)
+      const play = page.getByRole('link', { name: 'Play Neon Rally in Door' })
+      assert.equal(await play.getAttribute('href'), client + '#visit=' + encodeURIComponent(games[2]))
+      await page.locator('summary').click()
       const subject = await page.locator('code').innerText()
       const verify = gameVerifier(new URL(api).origin, origin)
       const verified = await verify(tickets[0])
@@ -99,7 +103,9 @@ test(
       if (capture) await page.screenshot({ path: 'previews/standalone-mobile.png' })
       await press('Allow sign-in')
       await atClub()
+      await page.locator('summary').click()
       await page.getByText(subject, { exact: true }).waitFor()
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       assert.equal(tickets.length, 2)
       assert.ok(
         !traffic.some(
@@ -107,9 +113,15 @@ test(
             url.includes('/play/') || url.includes('access_token') || tickets.some((t) => url.includes(t)),
         ),
       )
+      await play.click()
+      await page.locator('#title').getByText('Neon Rally').waitFor()
+      await page.locator('#passport.connected').click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByText('Zen', { exact: true }).waitFor()
+      await dialog.getByText('Player ID only').waitFor()
       assert.deepEqual(errors, [])
       // Delete just the fresh virtual account created in this test.
-      await page.reload()
+      await page.goto(club)
       await go()
       await page.locator('#allow').waitFor()
       await page.evaluate(async () => {
