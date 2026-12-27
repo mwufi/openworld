@@ -46,6 +46,19 @@ export class Navigation {
     addEventListener('pagehide', () => this.snapshot())
     this.last = performance.now()
   }
+  // Reset every engine when changing users. A running game can retain
+  // private state even after its SDK has cleared the previous visitor.
+  disconnect() {
+    this.snapshot()
+    ++this.sequence
+    this.current = null
+    this.near = null
+    this.gates = []
+    this.controls.release()
+    for (const peer of this.peers.values()) peer.close()
+    this.peers.clear()
+    this.loading = new Map()
+  }
   start() {
     requestAnimationFrame((now) => this.tick(now))
     return this.go(this.fromHash(), { replace: true, restore: history.state?.door })
@@ -67,14 +80,16 @@ export class Navigation {
     if (url.origin === location.origin && !(this.settings.site && key === this.settings.home))
       throw Error('Enter a game URL on a separate origin.')
     if (this.peers.has(key)) return this.peers.get(key).ready
-    if (!this.loading.has(key)) {
+    const loading = this.loading
+    if (!loading.has(key)) {
       const promise = discover(key, AbortSignal.timeout(14000))
         .then((info) => {
+          if (loading !== this.loading) throw Error('Visit ended.')
           const peer = new Peer(info, this)
           this.peers.set(key, peer)
           return peer.ready
         })
-        .finally(() => this.loading.delete(key))
+        .finally(() => loading.delete(key))
       this.loading.set(key, promise)
     }
     return this.loading.get(key)

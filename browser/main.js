@@ -1,13 +1,14 @@
 import './style.css'
 import { Navigation } from './navigation.js'
 import { address } from './manifest.js'
-import { Player } from './player.js'
+import { Traveler } from './account.js'
+import { passportUI } from './passport.js'
 import { controls } from './controls.js'
 import { $, el, button, icon, symbols } from './icons.js'
 
 if (window !== window.top) throw Error('Open the browser directly.')
 const settings = await fetch('./client.json', { cache: 'no-store' }).then((r) => r.json())
-const player = new Player()
+const player = new Traveler(settings)
 const panel = $('panel'),
   content = $('content')
 const input = controls($('look'), $('stick'), trigger)
@@ -110,6 +111,7 @@ function row(title, subtitle, symbol, fn) {
 function refreshPlayer() {
   document.documentElement.style.setProperty('--avatar', player.profile.color)
   $('passport').title = player.profile.name + ' · Player and permissions (P)'
+  $('passport').classList.toggle('connected', !!player.identity)
   $('count').textContent = String(player.bag.length)
   $('favorite').setAttribute('aria-pressed', String(player.data.stars.some((b) => b.href === nav.href)))
   if (nav.current) nav.current.send({ type: 'player', ...player.view(nav.current) })
@@ -194,70 +196,7 @@ function inventory() {
   for (const i of [...player.bag].reverse())
     content.append(row(i.name, new URL(i.world).host + (i.verified ? ' · Verified by issuer' : ''), i.icon))
 }
-function passport() {
-  show('Your traveler')
-  const form = el('form')
-  const line = el('div', 'line')
-  const name = el('input'),
-    color = el('input')
-  name.value = player.profile.name
-  name.maxLength = 24
-  name.required = true
-  color.type = 'color'
-  color.value = player.profile.color
-  name.setAttribute('aria-label', 'Display name')
-  color.setAttribute('aria-label', 'Player color')
-  line.append(name, color)
-  form.onsubmit = (e) => {
-    e.preventDefault()
-    player.data.name = name.value.trim() || 'Traveler'
-    player.data.color = color.value
-    player.changes()
-    close()
-    notify('Traveler saved on this device')
-  }
-  form.append(line, el('button', 'primary', 'Save on this device'))
-  content.append(
-    form,
-    el('p', '', 'You’re exploring as a guest. Your keepsakes and bookmarks stay in this browser.'),
-  )
-  if (nav.current)
-    content.append(row('Game access', nav.current.origin, 'key', () => player.authorize(nav.current)))
-}
-const labels = {
-  profile: 'Display name and color',
-  saves: 'Save progress in this game',
-  inventory: 'Read items from other games',
-  souvenirs: 'Add keepsakes to your bag',
-  scores: 'Post and read high scores',
-}
-player.authorize = (peer) =>
-  new Promise((resolve) => {
-    show('Game access')
-    content.append(el('p', '', 'Only grant permissions to games you trust.'), el('code', '', peer.origin))
-    const allowed = player.permitted(peer.origin)
-    for (const s of peer.permissions) {
-      if (!Object.hasOwn(labels, s)) continue
-      const input = el('input')
-      input.type = 'checkbox'
-      input.checked = allowed.includes(s)
-      input.value = s
-      const label = el('label', 'row')
-      label.append(input, document.createTextNode(labels[s]))
-      content.append(label)
-    }
-    content.append(
-      button('Save permissions', () => {
-        player.setPermissions(
-          peer.origin,
-          [...content.querySelectorAll(':checked')].map((i) => i.value),
-        )
-        close()
-        resolve(player.view(peer))
-      }),
-    )
-    panel.addEventListener('close', () => resolve(null), { once: true })
-  })
+const passport = passportUI({ player, nav, settings, show, close, message, notify, row })
 function help() {
   show('How to travel')
   const grid = el('div', 'dl')
@@ -339,5 +278,9 @@ panel.onclick = (e) => {
   }
 }
 panel.onclose = () => document.activeElement?.blur()
+player.notice = notify
+await player.resume()
+player.beforeSwitch = () => nav.disconnect()
+player.afterSwitch = () => nav.go(nav.href || settings.home, { replace: true, restore: history.state?.door })
 refreshPlayer()
 nav.start()

@@ -759,3 +759,51 @@ label {
     transition: none !important;
   }
 }
+#passport.connected {
+  box-shadow:
+    0 0 0 2px #1c2035,
+    0 0 0 3px var(--acid);
+}
+.traveler {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--avatar) 18%, transparent), #ffffff08);
+  padding-block: 16px;
+}
+.traveler svg:first-child {
+  width: 42px;
+  height: 42px;
+  border-radius: 16px;
+  background: var(--avatar);
+  color: #1e2035;
+  padding: 9px;
+}
+.traveler b {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+}
+label.permission {
+  justify-content: flex-start;
+  cursor: pointer;
+  font-weight: 680;
+}
+label.permission:has(:checked) {
+  background: #c1ffa114;
+  box-shadow: inset 0 0 0 1px #beff9f47;
+}
+label.permission:hover {
+  background: #ffffff12;
+}
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  text-decoration: none;
+  font-weight: 800;
+}
+dialog[aria-busy='true'] #content {
+  opacity: 0.64;
+  cursor: progress;
+}
+dialog[aria-busy='true'] h1::after {
+  content: '…';
+}
