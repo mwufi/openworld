@@ -8,7 +8,7 @@ ARG VITE_DOOR_URL
 RUN npm run build:coast
 
 FROM debian:bookworm-slim AS garden-build
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libfontconfig1 unzip \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Keep the large template download cached when the garden changes.
