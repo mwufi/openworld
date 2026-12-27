@@ -71,7 +71,9 @@ func _process(delta: float) -> void:
 		# An idle game must still poll the bridge to wake up, but never
 		# draw a second 3D scene under the active world.
 		RenderingServer.render_loop_enabled = draw_mode != 0
-		Engine.max_fps = [12, 30, 0][draw_mode]
+		# Web exports share the browser's animation clock. A low FPS cap
+		# can sleep on that thread and stall other games sharing the site.
+		Engine.max_fps = 0 if frame.gardenStart else [4, 30, 0][draw_mode]
 	if draw_mode == 0:
 		return
 	var p := Vector3(frame.x, frame.y, frame.z)
