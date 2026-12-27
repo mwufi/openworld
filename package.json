@@ -11,7 +11,9 @@
     "build:coast": "vite build",
     "build:garden": "sh tools/export.sh",
     "preview": "python3 tools/serve.py",
-    "bundle": "npm run build && node tools/package.mjs"
+    "bundle": "npm run build && node tools/package.mjs",
+    "test:browser": "node --test tests/browser.mjs",
+    "test:offline": "OFFLINE=1 node --test tests/browser.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",
