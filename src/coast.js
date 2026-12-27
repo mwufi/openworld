@@ -35,7 +35,7 @@ function bake(group) {
   return new T.Mesh(geometry, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
 }
 
-export function coast(canvas) {
+export function coast(canvas, secondArch = false) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -283,6 +283,7 @@ export function coast(canvas) {
   box(0xff6551, lightX - 0.46, 11.62, lightZ, 0.9, 0.48, 0.045, far)
   buildVillage(staticSet)
   // The portal. Each voussoir is a wedge, right up to the circular seam.
+  const archStart = staticSet.children.length
   const cream = 0xffe1b8,
     gold = 0xd68a35,
     bronze = 0xa55725
@@ -365,6 +366,23 @@ export function coast(canvas) {
     new T.MeshBasicMaterial({ color: 0xfffee0 }),
   )
   scene.add(rim)
+  if (secondArch) {
+    // The second exit faces the opposite end of the promenade.
+    const up = new T.Vector3(0, 1, 0)
+    for (const stone of staticSet.children.slice(archStart)) {
+      const copy = stone.clone()
+      copy.position.set(-stone.position.x, stone.position.y, 12 - stone.position.z)
+      copy.rotateOnWorldAxis(up, Math.PI)
+      if (stone.material.color.getHex() === gold)
+        copy.material = new T.MeshLambertMaterial({ color: 0xbe5697 })
+      staticSet.add(copy)
+    }
+    const neon = rim.clone()
+    neon.rotation.y = Math.PI
+    neon.position.z = 12
+    neon.material = new T.MeshBasicMaterial({ color: 0xff80ca })
+    scene.add(neon)
+  }
 
   function cypress(x, z, h) {
     add('pole', 0x834332, x, h * 0.2, z, 0.14, h * 0.4, 0.14)

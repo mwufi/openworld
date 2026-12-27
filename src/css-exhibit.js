@@ -82,7 +82,7 @@ const postcard = `
     <label><small>Tint</small><input type="color" id="passColor" value="#00bed6"></label>
   </div>`
 
-export function createExhibit() {
+export function createExhibit(readOnly = false) {
   const renderer = new CSS3DRenderer()
   const layer = renderer.domElement
   const readout = document.getElementById('readout')
@@ -101,6 +101,10 @@ export function createExhibit() {
   element.style.userSelect = 'text'
   const signature = element.querySelector('#signature')
   const tint = element.querySelector('#passColor')
+  if (readOnly) {
+    element.querySelector('p').textContent = 'Visitor on the coast'
+    signature.readOnly = tint.disabled = true
+  }
   const recolor = () => element.style.setProperty('--tint', tint.value)
   recolor()
   tint.addEventListener('input', recolor)
@@ -163,5 +167,10 @@ export function createExhibit() {
     recolor()
   }
 
-  return { draw, clear }
+  function personalize(player) {
+    signature.value = player?.name || 'Explorer'
+    tint.value = player?.color || '#00bed6'
+    recolor()
+  }
+  return { draw, clear, personalize }
 }

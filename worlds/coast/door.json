@@ -1,0 +1,12 @@
+{
+  "protocol": "doorway/2",
+  "name": "Azure Coast",
+  "runtime": "./play/",
+  "color": "#70e6f3",
+  "permissions": ["profile", "saves", "souvenirs", "inventory"],
+  "start": { "z": 4, "yaw": 3.141592654, "pitch": 0.1 },
+  "doors": [
+    { "id": "garden", "name": "Garden gate", "href": "http://localhost:8081/#harbor" },
+    { "id": "sunset", "name": "Sunset gate", "z": 12, "yaw": 3.141592654, "href": "http://localhost:8083/#start" }
+  ]
+}
