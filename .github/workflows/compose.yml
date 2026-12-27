@@ -14,6 +14,7 @@ on:
       - tools/site.conf
       - tools/build-sites.mjs
       - tests/network.mjs
+      - tests/occlusion.mjs
       - tests/identity.mjs
       - tests/login.mjs
       - tests/party.mjs
@@ -73,6 +74,7 @@ jobs:
         run: |
           docker compose stop api
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:network
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:occlusion
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:links
           CHROMIUM_PATH=/usr/bin/google-chrome npm run bench
       - name: Check independent game sites with the browser stopped

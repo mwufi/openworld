@@ -17,6 +17,7 @@
     "tour": "node tools/tour.mjs",
     "build:sites": "npm run build:garden && node tools/build-sites.mjs",
     "preview:sites": "python3 tools/serve-sites.py",
+    "test:occlusion": "node --test tests/occlusion.mjs",
     "test:network": "node --test tests/network.mjs",
     "test:identity": "node --test tests/identity.mjs",
     "test:login": "node --test tests/login.mjs",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
     "vite": "^8.4.6"
   }
 }
