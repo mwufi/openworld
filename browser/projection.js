@@ -1,0 +1,56 @@
+import { clamp, local, spring, width, world } from '../sdk/geometry.js'
+
+const contour = [[width / 2, 0]]
+for (let i = 0; i <= 48; i++) {
+  const a = (i * Math.PI) / 48
+  contour.push([(width / 2) * Math.cos(a), spring + (width / 2) * Math.sin(a)])
+}
+contour.push([-width / 2, 0])
+const planes = [(p) => p.w - 0.00001, (p) => p.w + p.x, (p) => p.w - p.x, (p) => p.w + p.y, (p) => p.w - p.y]
+
+// The compositor only needs a camera pose and aspect ratio. No engine,
+// depth buffer, texture sharing or cross-origin pixel reads are involved.
+export function project(pose, aspect) {
+  const sy = Math.sin(pose.yaw),
+    cy = Math.cos(pose.yaw)
+  const sp = Math.sin(pose.pitch),
+    cp = Math.cos(pose.pitch)
+  const f = 1 / Math.tan((pose.fov * Math.PI) / 360)
+  return (point) => {
+    const dx = point.x - pose.x,
+      dy = point.y - pose.y,
+      dz = point.z - pose.z
+    const z = sy * dx + cy * dz
+    return { x: ((cy * dx - sy * dz) * f) / aspect, y: (dy * cp + z * sp) * f, w: sp * dy - cp * z }
+  }
+}
+export function aperture(pose, door, aspect) {
+  const depth = local(pose, door).z
+  if (depth < -0.0001) return null
+  const map = project(pose, aspect)
+  const z = Math.min(0, depth - 0.0001)
+  let points = contour.map(([x, y]) => map(world({ x, y, z }, door)))
+  // Clip before dividing by depth to handle a sideways look at the seam.
+  for (const plane of planes) {
+    const polygon = []
+    let a = points.at(-1)
+    for (const b of points) {
+      const d = plane(a),
+        e = plane(b)
+      if (d < 0 !== e < 0) {
+        const t = d / (d - e)
+        polygon.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t })
+      }
+      if (e >= 0) polygon.push(b)
+      a = b
+    }
+    if (polygon.length < 3) return null
+    points = polygon
+  }
+  const pct = (v) => clamp(v, 0, 100).toFixed(3) + '%'
+  return (
+    'polygon(' +
+    points.map((p) => pct(50 + (50 * p.x) / p.w) + ' ' + pct(50 - (50 * p.y) / p.w)).join(',') +
+    ')'
+  )
+}
