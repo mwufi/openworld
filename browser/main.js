@@ -135,13 +135,17 @@ function close() {
   if (panel.open) panel.close()
   input.release()
 }
-function show(title) {
+function show(title, back) {
   input.release()
+  delete panel.dataset.view
+  $('panelBack').hidden = !back
+  $('panelBack').onclick = back || null
   $('panelTitle').textContent = title
   content.replaceChildren()
   $('message').hidden = true
   if (!panel.open) panel.showModal()
-  panel.scrollTop = 0
+  panel.scrollTop = content.scrollTop = 0
+  $('panelTitle').focus({ preventScroll: true })
 }
 function message(text) {
   $('message').textContent = text
@@ -367,7 +371,6 @@ panel.onclick = (e) => {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close()
   }
 }
-panel.onclose = () => document.activeElement?.blur()
 player.notice = notify
 await player.resume()
 player.beforeProviderChange = party.clear

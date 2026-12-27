@@ -41,9 +41,6 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       }
     }
   }
-  function back() {
-    return button('Back', passport, 'subtle')
-  }
   function auth(method, name, color) {
     return run(async () => {
       const linking = !!player.identity
@@ -54,7 +51,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     })
   }
   function edit(create) {
-    show(create ? 'Create a traveler' : 'Edit traveler')
+    show(create ? 'Create a traveler' : 'Edit traveler', passport)
     const form = el('form')
     const line = el('div', 'line')
     const name = el('input'),
@@ -86,12 +83,12 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     }
     form.append(line, el('button', 'primary', create ? 'Create passkey' : 'Save changes'))
     if (create) form.append(el('small', '', player.provider.issuer))
-    content.append(form, back())
+    content.append(form)
     name.focus()
     name.select()
   }
   function service() {
-    show('Identity provider')
+    show('Identity provider', passport)
     const form = el('form')
     const url = el('input')
     url.type = 'url'
@@ -114,12 +111,11 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       ),
       form,
       button('Restore default', () => (url.value = player.defaultIssuer), 'subtle'),
-      back(),
     )
   }
   function wallet() {
     const linked = !!player.identity
-    show(linked ? 'Link a wallet' : 'Sign in with a wallet')
+    show(linked ? 'Link a wallet' : 'Sign in with a wallet', linked ? account : passport)
     content.append(
       el(
         'p',
@@ -135,11 +131,10 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       ),
       el('code', '', player.provider.issuer),
       button('Continue to wallet', auth('wallet')),
-      back(),
     )
   }
   function erase() {
-    show('Delete traveler')
+    show('Delete traveler', account)
     content.append(
       el(
         'p',
@@ -165,10 +160,10 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     )
     submit.disabled = true
     field.oninput = () => (submit.disabled = field.value !== 'DELETE')
-    content.append(field, submit, back())
+    content.append(field, submit)
   }
   function account() {
-    show('Account settings')
+    show('Account settings', passport)
     content.append(el('code', '', player.provider.issuer), el('h2', '', 'Sign-in methods'))
     for (const m of player.identity.methods) {
       content.append(
@@ -210,7 +205,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
         }),
       ),
     )
-    content.append(button('Delete traveler', erase, 'subtle warn'), back())
+    content.append(button('Delete traveler', erase, 'subtle warn'))
   }
   function permissions(peer) {
     return new Promise((resolve) => {

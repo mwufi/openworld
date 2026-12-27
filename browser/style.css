@@ -424,6 +424,20 @@ dialog::backdrop {
 .paneltop {
   margin-bottom: 16px;
 }
+#panelTitle {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+#panelBack,
+#close {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  flex: none;
+}
 h1 {
   font-weight: 800;
   font-size: 24px;
@@ -474,10 +488,12 @@ small {
   user-select: text;
   -webkit-user-select: text;
 }
+#panelBack,
 #close,
 .subtle {
   background: #ffffff0c;
 }
+#panelBack:hover,
 #close:hover,
 .subtle:hover {
   background: #ffffff18;
