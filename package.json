@@ -11,7 +11,7 @@
     "build:coast": "vite build",
     "build:garden": "sh tools/export.sh",
     "preview": "python3 tools/serve.py",
-    "bundle": "npm run build && node tools/package.mjs",
+    "bundle": "npm run build && DOOR_GUEST_ONLY=1 node tools/build-sites.mjs && node tools/package.mjs",
     "test:browser": "node --test tests/browser.mjs",
     "test:offline": "OFFLINE=1 node --test tests/browser.mjs",
     "tour": "node tools/tour.mjs",

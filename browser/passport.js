@@ -401,7 +401,15 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     editButton.prepend(icon('edit'))
     who.append(el('span', 'avatar'), info, editButton)
     content.append(who)
-    if (!player.provider) {
+    if (!settings.api) {
+      content.append(
+        el(
+          'p',
+          '',
+          'This is the guest edition. Your profile and progress stay in this browser on this site.',
+        ),
+      )
+    } else if (!player.provider) {
       const open = el('a', 'primary link', 'Open in Door')
       open.href = settings.client + '/#visit=' + encodeURIComponent(nav.href || settings.home)
       open.rel = 'noreferrer noopener'

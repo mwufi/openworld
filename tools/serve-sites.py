@@ -1,11 +1,14 @@
 """Local launch for built static sites. Identity is always optional."""
+import argparse
 from contextlib import ExitStack
+import errno
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 from threading import Event, Thread
 from urllib.parse import urlsplit
+import webbrowser
 
 
 class World(SimpleHTTPRequestHandler):
@@ -24,9 +27,13 @@ class World(SimpleHTTPRequestHandler):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--open", action="store_true", help="open Door in your default browser")
+    args = parser.parse_args()
     root = Path(__file__).resolve().parent
     if not (root / "browser").is_dir():
         root = root.parent / "dist" / "sites"
+    urls = []
     with ExitStack() as stack:
         for site in ("browser", "garden", "coast", "rally"):
             folder = root / site
@@ -34,11 +41,29 @@ def main():
                 continue
             setup = json.loads((folder / "client.json").read_text())
             url = setup["client"] if site == "browser" else setup["home"]
-            host = ThreadingHTTPServer(("127.0.0.1", urlsplit(url).port),partial(World,directory=str(folder)))
+            parsed = urlsplit(url)
+            if parsed.hostname not in ("localhost", "127.0.0.1") or not parsed.port:
+                raise SystemExit(f"{url} isn't a local build. Build again with localhost ports.")
+            try:
+                handler = partial(World, directory=str(folder))
+                host = ThreadingHTTPServer(("127.0.0.1", parsed.port), handler)
+            except OSError as error:
+                if error.errno != errno.EADDRINUSE:
+                    raise
+                raise SystemExit(
+                    f"Port {parsed.port} is in use. Stop the other server and try again. "
+                    "If you're already running Door in Docker, open that copy instead."
+                ) from None
             stack.enter_context(host)
             Thread(target=host.serve_forever, daemon=True).start()
             stack.callback(host.shutdown)
+            urls.append((site, url))
+        if not urls:
+            raise SystemExit("Build Door with npm run build:sites or extract the whole guest archive first.")
+        for site, url in urls:
             print(site.ljust(10), url, flush=True)
+        if args.open:
+            webbrowser.open(urls[0][1])
         Event().wait()
 
 

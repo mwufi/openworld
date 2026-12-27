@@ -35,9 +35,18 @@ jobs:
         with:
           name: OpenWorld
           path: |
+            dist/Door-sites.zip
             dist/Doorway.html
             dist/OpenWorld-sites.zip
           if-no-files-found: error
+      - name: Play through the extracted guest edition
+        run: |
+          unzip -q dist/Door-sites.zip -d "$RUNNER_TEMP/guest"
+          python3 "$RUNNER_TEMP/guest/serve-sites.py" &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 8 --retry-connrefused -fsS http://localhost:8080/client.json
+          DOOR_GUEST_ONLY=1 npm run test:network
       - run: PREVIEWS=1 npm run test:browser
       - run: npm run test:offline
       - name: Record the round trip

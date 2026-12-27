@@ -37,6 +37,14 @@ test('one continuous walk through three games on three separate origins', { time
     await see('Azure Coast')
     await page.waitForTimeout(850)
     await shot('sky')
+    if (process.env.DOOR_GUEST_ONLY === '1') {
+      await key.press('p')
+      const dialog = page.getByRole('dialog')
+      await dialog.getByText(/This is the guest edition/).waitFor()
+      assert.equal(await dialog.getByRole('button', { name: /Sign in|Create account/ }).count(), 0)
+      assert.ok(await page.locator('#party').isHidden())
+      await key.press('Escape')
+    }
     await key.down('w')
     await waitTitle('Azure Coast')
     await key.up('w')

@@ -16,7 +16,7 @@ export class Traveler extends Player {
   constructor(settings) {
     super()
     this.versions = new Map()
-    if (!settings.site && settings.client === location.origin && window === window.top) {
+    if (settings.api && !settings.site && settings.client === location.origin && window === window.top) {
       this.defaultIssuer = settings.api
       let saved
       try {

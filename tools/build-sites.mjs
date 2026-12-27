@@ -18,7 +18,7 @@ const url = (id, port) => {
   return value
 }
 const client = url('browser', 8080)
-const api = url('api', 8084)
+const api = env.DOOR_GUEST_ONLY === '1' ? null : url('api', 8084)
 const sites = Object.fromEntries(games.map((id, i) => [id, url(id, 8081 + i) + '/']))
 const chosen = process.argv.slice(2)
 const targets = chosen.length ? chosen : ['browser', ...games]
@@ -32,7 +32,7 @@ async function bundle(root, outDir) {
     logLevel: 'warn',
     build: {
       rolldownOptions:
-        root === 'browser' && targets.includes('browser')
+        api && root === 'browser' && targets.includes('browser')
           ? {
               input: ['index', 'authorize'].map((page) =>
                 fileURLToPath(new URL('../browser/' + page + '.html', import.meta.url)),
@@ -92,7 +92,7 @@ for (const id of targets) {
   }
   parseManifest(manifest, sites[id])
   save(dir + '/.well-known/door.json', manifest)
-  if (id === 'rally') cpSync('examples/club', dir + '/club', { recursive: true })
+  if (api && id === 'rally') cpSync('examples/club', dir + '/club', { recursive: true })
   const play = dir + '/play'
   if (id === 'coast') await bundle('worlds/coast', play)
   else {
