@@ -24,21 +24,10 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
-      - name: Install Godot 4.7.2 and its web export templates
-        working-directory: ${{ runner.temp }}
+      - name: Install Godot and its web export templates
         run: |
-          release=https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable
-          curl -fsSL --retry 3 "${release}_linux.x86_64.zip" -o editor.zip
-          curl -fsSL --retry 3 "${release}_export_templates.tpz" -o templates.zip
-          sha256sum -c <<'SUMS'
-          cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  editor.zip
-          f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.zip
-          SUMS
-          unzip -q editor.zip
-          echo "GODOT=$PWD/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
-          dest="$HOME/.local/share/godot/export_templates/4.7.2.stable"
-          mkdir -p "$dest"
-          unzip -qj templates.zip 'templates/web*.zip' 'templates/version.txt' -d "$dest"
+          sh tools/install-godot.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: npm run bundle
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
