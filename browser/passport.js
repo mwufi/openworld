@@ -1,16 +1,8 @@
 import { $, el, button, icon } from './icons.js'
-import { gameInfo, gameIcon } from './game-info.js'
-import { summary } from './access.js'
+import { gameInfo, gameIcon, gameHeading } from './game-info.js'
+import { summary, choices, confirmation, accessOptions } from './access.js'
 import './passport.css'
 
-const labels = {
-  identity: 'Recognize me with a player ID unique to this site',
-  profile: 'Show my display name and color',
-  saves: 'Save this game’s progress online',
-  inventory: 'Read my keepsakes and where they came from',
-  souvenirs: 'Save this game’s keepsakes, including past finds',
-  scores: 'Post scores to this game’s leaderboard',
-}
 const methods = {
   passkey: 'Sign in with a passkey',
   wallet: 'Use an Ethereum wallet',
@@ -18,7 +10,8 @@ const methods = {
 
 export function passportUI({ player, nav, settings, show, close, row, message, notify }) {
   const panel = $('panel'),
-    content = $('content')
+    content = $('content'),
+    actions = $('panelActions')
   let busy = false
   function screen(title, back) {
     show(title, back)
@@ -30,7 +23,8 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       if (busy) return
       busy = true
       const area = content.firstChild
-      content.inert = true
+      $('panelBack').disabled = true
+      actions.inert = content.inert = true
       panel.setAttribute('aria-busy', 'true')
       $('message').hidden = true
       try {
@@ -42,7 +36,8 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
         else notify(text)
       } finally {
         busy = false
-        content.inert = false
+        $('panelBack').disabled = false
+        actions.inert = content.inert = false
         panel.removeAttribute('aria-busy')
       }
     }
@@ -224,72 +219,95 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       ),
     )
   }
-  function permissions(peer) {
-    return new Promise((resolve) => {
-      screen('Game access')
-      const allowed = player.permitted(peer.origin)
-      const requested = new Set([...peer.permissions, ...allowed])
-      content.append(el('b', '', peer.name || peer.origin), el('code', '', peer.origin))
-      content.append(
+  // A game can ask once, but only the player can choose and submit access.
+  // Opening this screen from the profile has no pending game request.
+  function permissions(peer, reply) {
+    const game = gameInfo(settings.worlds, peer.origin, [peer, ...player.data.history, ...player.data.stars])
+    const allowed = player.permitted(game.origin)
+    const signedIn = !!player.identity
+    const scopes = choices(peer.permissions, allowed, signedIn)
+    if (reply) panel.addEventListener('close', () => reply(null), { once: true })
+
+    const { list, selected } = accessOptions(scopes, allowed, player.profile.name)
+    function apply(values) {
+      return run(async () => {
+        const next = values()
+        await player.setPermissions(game.origin, next)
+        reply?.(next.length ? player.view(peer) : null)
+        close()
+        notify(confirmation(game.name, next))
+      })
+    }
+    const title = reply ? game.name + ' is asking for access' : 'What can ' + game.name + ' use?'
+    function review() {
+      screen(reply ? 'Sharing request' : 'Game access', reply ? null : passport)
+      const context = el('div', 'sharing-context')
+      context.append(gameHeading(game, title))
+      content.append(context)
+      const cancel = button(reply ? 'Not now' : 'Cancel', reply ? close : passport, 'subtle')
+      if (!scopes.length) {
+        const signIn = !signedIn && choices(peer.permissions, allowed, true).length
+        content.append(
+          el(
+            'p',
+            '',
+            signIn
+              ? 'This game needs a Door account for the features it requested. You can keep playing as a guest.'
+              : 'This game hasn’t requested any access.',
+          ),
+        )
+        actions.append(cancel)
+        if (signIn && player.provider)
+          actions.append(
+            button('Sign in to Door', () => {
+              reply?.(null)
+              signin()
+            }),
+          )
+        return
+      }
+      context.append(
         el(
           'p',
           '',
-          player.identity
-            ? 'Any access gives this site its own player ID. Choose what else it can use.'
-            : 'As a guest, you can share your local profile or keepsakes. Your progress stays on this device.',
+          signedIn
+            ? 'If you share anything, this site gets a player ID that only works here.'
+            : 'These choices apply to your guest profile in this browser.',
         ),
       )
-      let count = 0
-      for (const s of requested) {
-        if (!Object.hasOwn(labels, s) || (!player.identity && !['profile', 'inventory'].includes(s))) continue
-        const input = el('input')
-        input.type = 'checkbox'
-        input.checked = allowed.includes(s)
-        input.value = s
-        const label = el('label', 'row permission')
-        label.append(input, document.createTextNode(labels[s]))
-        content.append(label)
-        count++
+      content.append(list)
+      const save = button(reply ? 'Allow selected' : 'Save permissions', apply(selected))
+      function update() {
+        const next = selected()
+        const unchanged = allowed.length === next.length && next.every((s) => allowed.includes(s))
+        save.disabled = !next.length || (!reply && unchanged)
       }
-      if (player.identity && requested.has('scores'))
-        content.append(el('p', '', 'Scores appear under “Player” unless you share your display name too.'))
-      function apply(scopes) {
-        return run(async () => {
-          await player.setPermissions(peer.origin, scopes())
-          const hasAccess = !!player.permitted(peer.origin).length
-          resolve(hasAccess ? player.view(peer) : null)
-          close()
-          notify(hasAccess ? 'Game permissions saved' : 'Access removed')
-        })
-      }
-      if (count)
-        content.append(
-          button(
-            'Save permissions',
-            apply(() => [...content.querySelectorAll('input:checked')].map((i) => i.value)),
-          ),
-        )
-      else content.append(el('p', '', 'This game hasn’t asked for any available permissions.'))
-      if (allowed.length)
-        content.append(
-          button(
-            'Revoke access',
-            apply(() => []),
-            'subtle warn',
-          ),
-        )
-      content.append(button('Cancel', close, 'subtle'))
-      panel.addEventListener('close', () => resolve(null), { once: true })
-    })
+      list.onchange = update
+      update()
+      if (allowed.length && !reply) actions.append(button('Revoke access', revoke, 'subtle warn'))
+      else actions.append(cancel)
+      actions.append(save)
+    }
+    function revoke() {
+      const remove = apply(() => [])
+      if (!signedIn) return remove()
+      screen('Revoke access?', review)
+      content.append(
+        gameHeading(game, game.name),
+        el(
+          'p',
+          '',
+          'Your saves and keepsakes stay in Door. If you reconnect, this site will get a new player ID. It may keep data you already shared.',
+        ),
+      )
+      actions.append(button('Keep access', review, 'subtle'), button('Revoke access', remove, 'danger'))
+    }
+    review()
   }
   function overviewGame(peer, current = false) {
     const game = gameInfo(settings.worlds, peer.origin, [peer, ...player.data.history, ...player.data.stars])
     const scopes = player.permitted(peer.origin)
-    const line = button(
-      '',
-      () => permissions({ ...game, permissions: peer.permissions }),
-      current ? 'game-row playing' : 'game-row',
-    )
+    const line = button('', () => permissions(peer), current ? 'game-row playing' : 'game-row')
     const info = el('div', 'game-copy')
     info.append(el('b', '', game.name))
     if (game.showHost) info.append(el('code', '', game.host))
@@ -331,8 +349,8 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
         open,
       )
     } else if (!player.identity) {
-      const actions = el('div', 'line')
-      actions.append(
+      const welcome = el('div', 'line')
+      welcome.append(
         button('Create account', () => edit(true)),
         button('Sign in', signin, 'subtle'),
       )
@@ -342,7 +360,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
           '',
           'Your progress stays in this browser. With a Door account, you choose which games can save online.',
         ),
-        actions,
+        welcome,
       )
     }
 
@@ -373,7 +391,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     if (busy || panel.open || nav.busy || nextRequest > Date.now())
       throw Error('Open Game access from the player menu.')
     nextRequest = Date.now() + 30000
-    return permissions(peer)
+    return new Promise((resolve) => permissions(peer, resolve))
   }
   return passport
 }

@@ -791,18 +791,6 @@ label {
     0 0 0 2px #1c2035,
     0 0 0 3px var(--acid);
 }
-label.permission {
-  justify-content: flex-start;
-  cursor: pointer;
-  font-weight: 680;
-}
-label.permission:has(:checked) {
-  background: #c1ffa114;
-  box-shadow: inset 0 0 0 1px #beff9f47;
-}
-label.permission:hover {
-  background: #ffffff12;
-}
 .link {
   display: flex;
   align-items: center;

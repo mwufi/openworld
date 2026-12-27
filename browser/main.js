@@ -142,6 +142,7 @@ function show(title, back) {
   $('panelBack').onclick = back || null
   $('panelTitle').textContent = title
   content.replaceChildren()
+  $('panelActions').replaceChildren()
   $('message').hidden = true
   if (!panel.open) panel.showModal()
   panel.scrollTop = content.scrollTop = 0

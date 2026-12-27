@@ -22,3 +22,11 @@ export function gameIcon(game) {
   else mark.append(icon('globe'))
   return mark
 }
+
+export function gameHeading(game, title) {
+  const header = el('div', 'game-heading')
+  const text = el('div', 'game-copy')
+  text.append(el('b', '', title), el('code', '', game.origin))
+  header.append(gameIcon(game), text)
+  return header
+}

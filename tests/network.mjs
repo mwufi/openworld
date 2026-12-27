@@ -63,7 +63,7 @@ test('one continuous walk through three games on three separate origins', { time
         .click()
     }
     await permissions()
-    await page.getByLabel('Read my keepsakes', { exact: false }).check()
+    await page.getByLabel('See all my keepsakes', { exact: false }).check()
     await page.getByRole('button', { name: 'Save permissions' }).click()
     await paint.waitFor({ state: 'visible' })
     await shot('sun-star')
