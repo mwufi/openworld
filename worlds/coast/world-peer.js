@@ -14,7 +14,10 @@ function resize() {
 }
 resize()
 addEventListener('resize', resize)
-door.on('enter', () => pass.personalize(door.player))
+door.on('enter', () => {
+  previous = ''
+  pass.personalize(door.player)
+})
 door.on('player', () => pass.personalize(door.player))
 door.on('reset', () => {
   if (scene.blueprint) scene.toggleBlueprint()
@@ -53,7 +56,10 @@ function render(now) {
   camera.fov = fov
   camera.updateProjectionMatrix()
   const key = [x, y, z, yaw, pitch, fov, camera.aspect, scene.blueprint].join()
-  if (door.active || previous !== key || now - lastPreview > 180) {
+  // Birds and drifting specks live at the garden end. The sunset end
+  // and the blueprint are static when the player isn't moving.
+  const animated = !scene.blueprint && Math.cos(yaw) > -0.4 && !door.paused
+  if (previous !== key || (animated && now - lastPreview > (door.active ? 60 : 220))) {
     scene.render(now / 1000)
     previous = key
     lastPreview = now

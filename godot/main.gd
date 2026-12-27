@@ -68,7 +68,10 @@ func _process(delta: float) -> void:
 		pickup_radius = 1.55
 	if frame.drawMode != draw_mode:
 		draw_mode = frame.drawMode
-		Engine.max_fps = [4, 30, 0][draw_mode]
+		# An idle game must still poll the bridge to wake up, but never
+		# draw a second 3D scene under the active world.
+		RenderingServer.render_loop_enabled = draw_mode != 0
+		Engine.max_fps = [12, 30, 0][draw_mode]
 	if draw_mode == 0:
 		return
 	var p := Vector3(frame.x, frame.y, frame.z)

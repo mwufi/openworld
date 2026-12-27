@@ -242,20 +242,24 @@ export class Navigation {
       for (const d of this.gates) if (d.peer === p) delete d.peer
     }
   }
-  compose(now) {
+  compose(now, input) {
     const aspect = innerWidth / innerHeight
     const visible = new Set(),
       open = []
     let layer = 5
-    // The nearest openings get live previews first. Preload a nearby return
-    // door even if it is currently behind us, so backing out still works.
+    // Don't pay for a second renderer behind the camera. The one exception
+    // is backing or strafing through an exit, which still needs a ready peer.
     const nearby = this.gates
       .filter((d) => d.href)
       .map((d) => {
         const p = local(this.pose, d)
         return { d, distance: Math.hypot(p.x, p.y - 1.6, p.z), clip: aperture(this.pose, d, aspect) }
       })
-      .filter(({ distance, clip }) => distance < 3 || (clip && distance < 28))
+      .filter(({ d, distance, clip }) => {
+        if (clip) return distance < 28
+        const angle = this.pose.yaw - d.yaw
+        return distance < 3 && input.forward * Math.cos(angle) + input.side * Math.sin(angle) > 0.05
+      })
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 2)
     for (const { d, clip } of nearby) {
@@ -309,7 +313,7 @@ export class Navigation {
         inspect: this.inspect,
       })
       this.action = false
-      this.compose(now)
+      this.compose(now, controls)
       if (this.current) this.ui.update(this.current, this.near)
     }
     requestAnimationFrame((next) => this.tick(next))

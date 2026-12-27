@@ -4,7 +4,7 @@
   --muted: #bec4d7;
   --acid: #cbffa0;
   --tint: #aeddfb;
-  --glass: rgba(18, 20, 37, 0.82);
+  --glass: rgba(18, 20, 37, 0.89);
   --edge: rgba(245, 246, 255, 0.24);
   --pad: clamp(14px, 2.2vi, 32px);
   font:
@@ -153,8 +153,6 @@ footer {
   box-shadow:
     0 5px 20px #0e0e2328,
     inset 0 1px #ffffff0d;
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
 }
 .cluster {
   display: flex;

@@ -46,7 +46,7 @@ export class Peer {
     // An offscreen frame must still get its first animation frame to start.
     Object.assign(this.frame.style, {
       zIndex: String(layer),
-      opacity: on ? '1' : '0.001',
+      opacity: on ? '1' : '0',
       clipPath: clip || 'none',
     })
   }
