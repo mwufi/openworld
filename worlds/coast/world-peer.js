@@ -1,6 +1,7 @@
 import { createDoor } from '../../sdk/door.js'
 import { clamp } from '../../sdk/geometry.js'
 import { coast } from '../../src/coast.js'
+import { previewNear } from '../../src/visibility.js'
 import { createExhibit } from '../../src/css-exhibit.js'
 import '../../sdk/fonts.css'
 
@@ -87,6 +88,7 @@ function render(now) {
   camera.position.set(x, y, z)
   camera.rotation.set(pitch, yaw, 0, 'YXZ')
   camera.fov = fov
+  camera.near = door.active ? 0.015 : previewNear(z, fov, camera.aspect)
   camera.updateProjectionMatrix()
   const garden = door.hasView('garden'),
     sunset = door.hasView('sunset')

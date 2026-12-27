@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Plane, Box3, Vector3, BufferGeometry, Float32BufferAttribute, PerspectiveCamera } from 'three'
-import { behindArch, belowTerrace, visibility, viewCuller } from '../src/visibility.js'
+import { behindArch, belowTerrace, previewNear, visibility, viewCuller } from '../src/visibility.js'
 
 const box = (x, y, z, size = 0.25) =>
   new Box3(new Vector3(x - size, y - size, z - size), new Vector3(x + size, y + size, z + size))
@@ -81,4 +81,21 @@ test('a live preview rejects scenery between a virtual camera and the entrance',
   }
   testDirection(32, 0, -1, 12, 18, 7)
   testDirection(-14, Math.PI, 1, 0, -6, 3)
+})
+
+test('the closest preview corner always leaves the entrance visible', () => {
+  for (const aspect of [0.5, 1, 2.4]) {
+    for (const fov of [62, 96]) {
+      const half = Math.tan((fov * Math.PI) / 360)
+      const distance = 3
+      const near = previewNear(12 + distance, fov, aspect)
+      assert.ok(near > 0.5)
+      assert.equal(near, previewNear(-distance, fov, aspect))
+      for (const x of [-aspect, 0, aspect])
+        for (const y of [-1, 0, 1]) {
+          assert.ok(Math.hypot(x * near * half, y * near * half, near) <= distance + 1e-8)
+        }
+    }
+  }
+  assert.equal(previewNear(0, 62, 1), 0.015)
 })

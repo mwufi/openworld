@@ -1,5 +1,14 @@
 import * as T from 'three'
 
+// Even the corner ray can't reach the entrance in less than this
+// much camera-space depth. Reject nearby surfaces before rasterizing
+// them, especially when the virtual eye is on a wall of the terrace.
+export function previewNear(z, fov, aspect) {
+  const half = Math.tan((fov * Math.PI) / 360)
+  const distance = Math.max(-z, z - 12)
+  return Math.max(0.015, distance / Math.hypot(1, half, half * aspect))
+}
+
 // The two openings in the village are vertical, centered at x=0 and face
 // along Z. Cull a box only when its whole silhouette is inside an opaque
 // portal. The opening is convex, so its eight projected corners suffice.

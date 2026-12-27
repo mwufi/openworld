@@ -216,10 +216,25 @@ export function coast(canvas, secondArch = false) {
   }
 
   // Terrace and a path of hand-cut limestone.
-  box(0xcda279, -1, -1.1, 5, 20, 2, 20)
-  box(0x96b945, -1, -0.096, 5, 19.88, 0.17, 19.86)
+  // Divide long surfaces at both door planes. The culler can drop
+  // the section containing a preview camera before a vertex at w=0
+  // on the virtual eye plane spoils depth interpolation.
+  function terrace(color, x, y, z, w, h, length) {
+    const low = z - length / 2,
+      high = z + length / 2
+    if (!secondArch) return box(color, x, y, z, w, h, length)
+    for (const [start, end] of [
+      [low, 0],
+      [0, 12],
+      [12, high],
+    ]) {
+      box(color, x, y, (start + end) / 2, w, h, end - start)
+    }
+  }
+  terrace(0xcda279, -1, -1.1, 5, 20, 2, 20)
+  terrace(0x96b945, -1, -0.096, 5, 19.88, 0.17, 19.86)
   const stones = [0xf6d9af, 0xf9e1bc, 0xefd0a5, 0xf4d3a2, 0xf5dbb7, 0xffe5c3]
-  box(0xd9aa79, 0, -0.05, 7.1, 4.4, 0.111, 14.25)
+  terrace(0xd9aa79, 0, -0.05, 7.1, 4.4, 0.111, 14.25)
   for (let j = 0; j < 17; j++) {
     let x = -2.19
     while (x < 2.18) {
