@@ -77,8 +77,9 @@ test('measure the Rally doorway with all three games loaded', { timeout: 240000 
       .sort((a, b) => a - b)
     const ms = (times.at(-1) - times[0]) / durations.length
     const paints = await Promise.all(
-      games.slice(1).map(async (game) => {
+      games.map(async (game) => {
         const frame = page.frames().find((f) => f.url().startsWith(game + 'play/'))
+        if (!frame) return 0
         const count = await frame.evaluate(
           ([start, end]) => window.paints.filter((t) => t > start && t <= end).length,
           [times[0], times.at(-1)],
@@ -90,11 +91,21 @@ test('measure the Rally doorway with all three games loaded', { timeout: 240000 
       stage,
       frames: durations.length,
       'client fps': +(1000 / ms).toFixed(1),
-      'coast paints/s': paints[0],
-      'rally paints/s': paints[1],
+      'garden paints/s': paints[0],
+      'coast paints/s': paints[1],
+      'rally paints/s': paints[2],
       'mean ms': +ms.toFixed(1),
       'p95 ms': +durations[Math.floor(durations.length * 0.95)].toFixed(1),
     })
+    return paints
+  }
+  async function profile(stage) {
+    await page.keyboard.press('p')
+    await page.getByRole('heading', { name: /Your (profile|traveler)/i }).waitFor()
+    await page.waitForTimeout(1200)
+    const paints = await measure(stage, () => page.waitForTimeout(2300))
+    if (!process.env.BASELINE) assert.deepEqual(paints, [0, 0, 0], 'idle games redrew behind the profile')
+    await page.keyboard.press('Escape')
   }
   await page.goto(client)
   const ready = (name) =>
@@ -108,13 +119,16 @@ test('measure the Rally doorway with all three games loaded', { timeout: 240000 
     }
   }
   await ready('Azure Coast')
+  await profile('Profile in Garden')
   await walk('Azure Coast')
   await ready('Neon Rally')
   if (process.env.BLUEPRINT) await page.keyboard.press('e')
   await page.waitForTimeout(1000)
   await measure('At the door', () => page.waitForTimeout(3800))
+  await profile('Profile by Rally')
   await measure('Walking through', () => walk('Neon Rally'))
   await measure('At the start line', () => page.waitForTimeout(3700))
+  await profile('Profile in Rally')
   const parked = page.frames().filter((f) => games.slice(0, 2).some((g) => f.url().startsWith(g + 'play/')))
   assert.equal(parked.length, 2)
   for (const frame of parked) await frame.evaluate(() => (window.glCalls = 0))

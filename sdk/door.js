@@ -137,6 +137,7 @@ export function createDoor() {
     }
     if (m.type === 'preview' && validPose(m.pose) && !door.active) {
       door.visible = true
+      door.paused = m.paused === true
       const box = m.bounds
       door.bounds =
         Array.isArray(box) &&

@@ -244,7 +244,7 @@ export class Navigation {
       for (const d of this.gates) if (d.peer === p) delete d.peer
     }
   }
-  compose(now, input) {
+  compose(now, input, paused) {
     this.occluded = false
     const aspect = innerWidth / innerHeight
     const visible = new Set(),
@@ -270,7 +270,7 @@ export class Navigation {
       if (!p || p.phase === 'closed' || visible.has(p)) continue
       visible.add(p)
       p.lastUse = now
-      p.preview(through(this.pose, d, d.target), bounds)
+      p.preview(through(this.pose, d, d.target), bounds, paused)
       if (p.painted) open.push(d.id)
       // Keep the active game in front if it can render a transparent
       // opening with its own depth buffer. The browser still has to
@@ -323,7 +323,7 @@ export class Navigation {
         inspect: this.inspect,
       })
       this.action = false
-      this.compose(now, controls)
+      this.compose(now, controls, paused)
       if (this.current) this.ui.update(this.current, this.near, now)
     }
     requestAnimationFrame((next) => this.tick(next))

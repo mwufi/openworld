@@ -57,7 +57,7 @@ export class Peer {
     this.visit++
     this.send({ type: 'suspend' })
   }
-  preview(pose, bounds) {
+  preview(pose, bounds, paused) {
     if (this.phase === 'active' || this.phase === 'closed') return
     if (this.phase !== 'preview') {
       this.visit++
@@ -65,7 +65,7 @@ export class Peer {
       this.painted = false
       this.lastSeen = performance.now()
     }
-    this.send({ type: 'preview', pose, bounds })
+    this.send({ type: 'preview', pose, bounds, paused })
   }
   activate(pose, options) {
     this.phase = 'active'

@@ -102,7 +102,7 @@ On iframe load the browser sends `{ type: 'connect', protocol: 'doorway/2' }` vi
 | Direction | Message | Meaning |
 | --- | --- | --- |
 | Game → browser | `ready` | Include `protocol`, `engine` and optional capabilities above. Send `error` for startup failure. |
-| Browser → game | `preview` | Draw `pose` with optional `bounds`. No movement or player access. |
+| Browser → game | `preview` | Draw `pose` with optional `bounds`. While `paused`, reuse a still view and keep sending frames. No movement or player access. |
 | Browser → game | `activate` | Start at `pose` with `doors`, optional `reset`, `player` and `bag`. |
 | Browser → game | `input` | Read axes, yaw, pitch, FOV, `action`, `inspect`, `paused` and `occluded`. |
 | Browser → game | `doors` | Replace local geometry, traversable IDs in `open` and visible cutout IDs in `views`. |

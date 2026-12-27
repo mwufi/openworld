@@ -19,8 +19,10 @@ let scale = 1,
   slow = 0,
   movingAt = -Infinity,
   lastYaw,
-  lastPitch
+  lastPitch,
+  pausedView
 function resize() {
+  pausedView = null
   const ratio = Math.min(devicePixelRatio, 1.4, Math.sqrt(1440000 / (innerWidth * innerHeight))) * scale
   canvas.width = Math.round(innerWidth * ratio)
   canvas.height = Math.round(innerHeight * ratio)
@@ -64,6 +66,21 @@ window.doorway = {
     // Only skip the garden when there's nothing in front of the view.
     const skip = door.occluded && door.hasView('harbor') && !door.inspect && !crystals
     if (canvas.hidden !== skip) canvas.hidden = skip
+    // Hold the last painted view behind menus. The bridge keeps polling so
+    // a new doorway, a resize or closing the menu can wake the renderer.
+    const { x, y, z, yaw, pitch, fov } = door.pose
+    const key =
+      door.visible && door.paused && !skip
+        ? [x, y, z, yaw, pitch, fov, door.active, door.inspect, door.hasView('harbor'), collected].join()
+        : null
+    const held = key !== null && key === pausedView
+    pausedView = key
+    let drawMode = active
+    if (!loading) {
+      if (!door.visible) drawMode = idle
+      else if (skip || held) drawMode = occluded
+      else if (!door.active) drawMode = preview
+    }
     const frame = {
       ...door.pose,
       ...door.axes,
@@ -76,7 +93,7 @@ window.doorway = {
       action: door.action,
       inspect: door.active && door.inspect,
       gardenStart: true,
-      drawMode: loading ? active : skip ? occluded : door.active ? active : door.visible ? preview : idle,
+      drawMode,
     }
     reset = door.action = false
     return frame

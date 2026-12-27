@@ -16,6 +16,8 @@ Run `PREVIEWS=1 npm run test:occlusion` with all four sites up. The test restore
 
 Run `npm run bench` with the same browser, machine and viewport across builds. The test walks from the garden to the coast so the cost of an idle Godot instance is included. It measures time between animation ticks in the client and separately counts frames that actually paint in each game. The on-screen **I** counter reports the client rate.
 
+Opening a menu pauses input and tells both the game and its live preview to reuse their last image. They still report their poses. A resize, changed opening or return to the game triggers a repaint. The benchmark checks for zero game repaints behind an unchanged profile after a short settling period. In a 900 × 580 SwiftShader test, the client went from 8.1 to 60 fps with the Sky Garden profile open, and from 19.4 to 60 fps in Neon Rally.
+
 ```sh
 npm run bench
 VIEWPORT=1440x900 DPR=2 npm run bench

@@ -110,6 +110,13 @@ function hud() {
       : 'E  RACE AGAIN   ·   T  TURN BACK'
   }
 }
+let pausedView
+addEventListener('resize', () => {
+  pausedView = null
+})
+door.on('suspend', () => {
+  pausedView = null
+})
 function frame(now) {
   requestAnimationFrame(frame)
   const dt = Math.min(0.09, (now - last) / 1000)
@@ -130,7 +137,26 @@ function frame(now) {
   }
   const covered = door.occluded && door.hasView('start')
   if (canvas.hidden !== covered) canvas.hidden = covered
-  if (!covered) draw(door.pose, game, door, now / 1000, starTrim)
+  // Still send heartbeats when a menu covers the game or its preview.
+  const { x, y, z, pitch, yaw, fov } = door.pose
+  const key =
+    door.paused && !covered
+      ? [
+          x,
+          y,
+          z,
+          pitch,
+          yaw,
+          fov,
+          door.active,
+          door.hasView('start'),
+          door.player?.color,
+          starTrim,
+          door.bounds,
+        ].join()
+      : null
+  if (!covered && (key === null || key !== pausedView)) draw(door.pose, game, door, now / 1000, starTrim)
+  pausedView = key
   door.present(door.pose, game.elapsed > 0 ? game.elapsed.toFixed(1) + ' s · ' + game.gems + '/15 gems' : '')
 }
 door.ready({
