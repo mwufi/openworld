@@ -2,7 +2,7 @@ import './style.css'
 import { Navigation } from './navigation.js'
 import { address, webAddress } from './manifest.js'
 import { Traveler } from './account.js'
-import { gameInfo } from './game-info.js'
+import { keepsakes } from './keepsakes.js'
 import { partyUI } from './party.js'
 import { passportUI } from './passport.js'
 import { controls } from './controls.js'
@@ -170,7 +170,7 @@ function row(title, subtitle, symbol, fn) {
 }
 function refreshPlayer() {
   document.documentElement.style.setProperty('--avatar', player.profile.color)
-  $('passport').title = player.profile.name + ' · Player and permissions (P)'
+  $('passport').title = player.profile.name + ' · Profile and permissions (P)'
   $('passport').classList.toggle('connected', !!player.identity)
   $('count').textContent = String(player.bag.length)
   $('favorite').setAttribute('aria-pressed', String(player.data.stars.some((b) => b.href === nav.href)))
@@ -255,17 +255,9 @@ async function share() {
 }
 function inventory() {
   show('Your keepsakes')
-  if (!player.bag.length)
-    content.append(
-      el('p', '', 'Find the star in Sky Garden, try blueprint mode on the coast, or finish a race.'),
-    )
-  for (const i of [...player.bag].reverse()) {
-    const game = gameInfo(settings.worlds, i.world, player.data.history)
-    const source = game.name + (game.showHost ? ' · ' + game.host : '')
-    const entry = row(i.name, source + (i.verified ? ' · Verified by issuer' : ''), i.icon)
-    entry.title = i.world
-    content.append(entry)
-  }
+  panel.dataset.view = 'player'
+  const game = nav.current
+  content.append(keepsakes(player, settings.worlds, game, () => passport.review(game, inventory)))
 }
 const party = partyUI({ nav, player, show, close, message, notify, row })
 const passport = passportUI({ player, nav, settings, show, close, message, notify, row })
@@ -281,7 +273,7 @@ function help() {
     ['V', nav.current?.inspect || 'Inspect'],
     ['L / Esc', 'Explore worlds and bookmarks'],
     ['I', 'Toggle frame rate'],
-    ['B / P', 'Open inventory or profile'],
+    ['B / P', 'Open keepsakes or profile'],
     ...(party.open ? [['M', 'Travel together']] : []),
     ['R / F', 'Restart here or toggle full screen'],
   ]) {
@@ -322,7 +314,7 @@ function trigger(id) {
   if (id === 'help') return help()
   if (id === 'home') return nav.go(settings.home)
   if (id === 'location') return locationPanel()
-  if (id === 'passport') return passport()
+  if (id === 'passport') return passport.open()
   if (id === 'bag') return inventory()
   if (id === 'party') return party.open?.()
   if (id === 'back' && nav.index > 0) {

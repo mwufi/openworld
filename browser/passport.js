@@ -474,8 +474,12 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     nextRequest = Date.now() + 30000
     return new Promise((resolve) => permissions(peer, resolve))
   }
-  return () => {
-    if (busy) return notify('Your last request is still in progress', 'refresh')
-    passport()
+  function available() {
+    if (busy) notify('Your last request is still in progress', 'refresh')
+    return !busy
+  }
+  return {
+    open: () => available() && passport(),
+    review: (peer, back) => available() && permissions(peer, null, back),
   }
 }

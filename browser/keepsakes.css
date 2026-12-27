@@ -1,0 +1,44 @@
+.keepsakes {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.keepsakes li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 3px;
+}
+.keepsakes li + li {
+  border-top: 1px solid var(--divider);
+}
+.keepsake {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #ffdc83;
+  background: #ffdc8318;
+}
+.keepsake[data-kind='wave'] {
+  color: #80f2ff;
+  background: #80f2ff18;
+}
+.keepsake[data-kind='flag'] {
+  color: #ff9ec7;
+  background: #ff9ec718;
+}
+[data-view='player'] .storage {
+  font-size: 12px;
+}
+@media (max-width: 370px) {
+  .keepsakes li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    row-gap: 2px;
+  }
+  .keepsake {
+    grid-row: span 2;
+  }
+}

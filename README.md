@@ -28,7 +28,7 @@ If you only want to play as a guest, download **OpenWorld** from a [successful b
 
 ## Take something with you
 
-After picking up the garden star, open **B** to check your keepsakes. In Rally, press **P**, choose **Neon Rally**, check **See all my keepsakes** and save. The star appears on the car. Revoke access and it disappears. Rally decides what the star does. The player’s ability to fly stays in the garden.
+After picking up the garden star, open **B** to check your keepsakes. In Rally, press **B** and choose **Review sharing**. Check **See all my keepsakes** and save. The star appears on the car. Revoke access and it disappears. Rally decides what the star does. The player’s ability to fly stays in the garden.
 
 - Guest progress stays in that browser on that site. The [Door client](http://localhost:8080/) also lets you create an account with a passkey or sign in with an Ethereum wallet. A wallet on Base works without payment or an on-chain transaction.
 - **P** opens your profile. Under **Playing now**, choose what the game can use. Check the site address before granting access. Select a connected game to change or revoke access. Each connected game origin gets a different player ID. A game can use [Sign in with Door](http://localhost:8083/club/) on its own website.
