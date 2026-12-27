@@ -1,7 +1,8 @@
 // A dedicated top-level consent page. No game frames, previews or automatic approvals.
 import { Provider } from './provider.js'
 import { gameHeading, gameInfo } from './game-info.js'
-import { $ } from './icons.js'
+import { $, el } from './icons.js'
+import { profileFields } from './profile-fields.js'
 
 const title = document.querySelector('h1')
 const content = $('content')
@@ -13,18 +14,29 @@ function showError(error) {
     : error.message || 'Sign-in failed.'
   $('message').hidden = false
 }
-function action(fn) {
-  return async () => {
+function action(fn, progress) {
+  return async (event) => {
+    event.preventDefault()
     if (busy) return
+    const trigger = document.activeElement
     content.inert = busy = true
+    const pending =
+      progress &&
+      setTimeout(() => {
+        $('progress').textContent = progress
+        $('progress').hidden = false
+      }, 450)
     $('message').hidden = true
     try {
       await fn()
     } catch (error) {
       showError(error)
     } finally {
+      clearTimeout(pending)
+      $('progress').hidden = true
       content.inert = busy = false
       if ($('message').hidden) title.focus()
+      else trigger?.focus()
     }
   }
 }
@@ -55,26 +67,68 @@ async function start() {
   $('world').hidden = false
   $('cancel').hidden = false
   $('cancel').onclick = action(() => leave(cancel))
+  function step(id, heading, description) {
+    title.textContent = heading
+    $('description').textContent = description
+    for (const section of ['login', 'creation', 'ethereum', 'approve']) $(section).hidden = id !== section
+    $('allow').hidden = id !== 'approve'
+    $('back').hidden = id !== 'creation' && id !== 'ethereum'
+  }
   function consent(player) {
-    title.textContent = 'Allow sign-in?'
-    $('description').textContent =
-      'This site will get a unique player ID so it can recognize you when you return.'
+    step(
+      'approve',
+      'Allow sign-in?',
+      'This site will get a unique player ID so it can recognize you when you return.',
+    )
     $('name').textContent = player.name
-    document.querySelector('.avatar').style.setProperty('--avatar', player.color)
-    $('allow').hidden = false
-    $('login').hidden = true
-    $('approve').hidden = false
+    $('approve').querySelector('.avatar').style.setProperty('--avatar', player.color)
     $('allow').onclick = action(async () => {
       const reply = await provider.account('oauth/approve', 'POST', request)
       leave(reply.location)
     })
+    $('switch').onclick = action(() => {
+      // Presenting a credential with a session would link it to that account.
+      // Replace the saved session only after a successful sign-in.
+      const previous = provider
+      provider = new Provider(settings.api)
+      $('previous').hidden = false
+      $('previous').textContent = 'Back to ' + player.name
+      $('previous').onclick = action(() => {
+        provider = previous
+        consent(player)
+      })
+      login()
+    })
   }
-  $('switch').onclick = action(() => {
-    // A credential presented with a session would link it to that account.
-    // Start fresh and replace the saved session only on successful sign-in.
-    provider = new Provider(settings.api)
-    login()
-  })
+  const { form, name, color } = profileFields({ name: 'Traveler', color: '#55d5b2' })
+  form.append(el('button', 'primary', 'Create passkey'))
+  $('creation').append(form)
+  form.onsubmit = action(async () => {
+    consent(await provider.authenticate('register', name.value.trim(), color.value))
+  }, 'Finish creating your passkey on this device.')
+  $('register').onclick = action(() =>
+    step(
+      'creation',
+      'Create account',
+      'Choose your Door profile, then create a passkey with your fingerprint, face or screen lock. You’ll review access next.',
+    ),
+  )
+  $('wallet').onclick = action(() =>
+    step(
+      'ethereum',
+      'Sign in with a wallet',
+      'Use an Ethereum wallet to open or create your Door account. You’ll review access next.',
+    ),
+  )
+  $('continue').onclick = action(
+    async () => consent(await provider.authenticate('wallet', 'Traveler')),
+    'Check your wallet to finish signing in.',
+  )
+  $('back').onclick = action(login)
+  $('passkey').onclick = action(
+    async () => consent(await provider.authenticate('passkey')),
+    'Use your passkey to finish signing in.',
+  )
   if (provider.restore()) {
     try {
       return consent(await provider.account('me'))
@@ -85,14 +139,11 @@ async function start() {
   }
   login()
   function login() {
-    title.textContent = 'Sign in with Door'
-    $('description').textContent =
-      'Choose how to sign in. You’ll review the request before this game gets access.'
-    $('allow').hidden = $('approve').hidden = true
-    $('login').hidden = false
-    for (const method of ['passkey', 'register', 'wallet']) {
-      $(method).onclick = action(async () => consent(await provider.authenticate(method, 'Traveler')))
-    }
+    step(
+      'login',
+      'Sign in with Door',
+      'Choose how to sign in. You’ll review the request before this game gets access.',
+    )
   }
 }
 start().catch((error) => {

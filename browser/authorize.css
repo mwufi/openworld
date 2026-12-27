@@ -71,6 +71,17 @@ h1 {
   display: flex;
   gap: 9px;
 }
+#progress {
+  margin-top: 16px;
+  color: var(--acid);
+}
+#creation input {
+  font-size: 16px;
+}
+#previous {
+  overflow-wrap: anywhere;
+}
+#back,
 #cancel {
   flex: 1;
 }
@@ -82,7 +93,7 @@ h1 {
   margin-top: 16px;
 }
 @media (max-width: 380px) {
-  .profile {
+  #approve .profile {
     flex-wrap: wrap;
     gap: 8px;
   }
