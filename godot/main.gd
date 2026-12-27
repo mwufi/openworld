@@ -16,6 +16,7 @@ enum Draw { IDLE, PREVIEW, ACTIVE, OCCLUDED }
 var draw_mode := Draw.ACTIVE
 var pickup_radius := 1.22
 var masonry := {}
+var opening := MeshInstance3D.new()
 
 func _ready() -> void:
 	add_child(preload("res://sky_realm.gd").new())
@@ -25,6 +26,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.add_child(exhibit)
 	_build_door()
+	_build_opening()
 	_build_star()
 	add_child(shower)
 	if OS.has_feature("web"):
@@ -78,6 +80,9 @@ func _process(delta: float) -> void:
 		Engine.max_fps = 0 if frame.gardenStart else [4, 30, 0][draw_mode]
 	if draw_mode == Draw.IDLE:
 		return
+	opening.visible = frame.gardenStart and frame.inside and frame.view
+	if frame.gardenStart and not get_viewport().transparent_bg:
+		get_viewport().transparent_bg = true
 	var p := Vector3(frame.x, frame.y, frame.z)
 	collected = frame.hasStar
 	if frame.reset:
@@ -98,6 +103,9 @@ func _process(delta: float) -> void:
 			collected = true
 	star.visible = not collected
 	camera.position = p
+	if opening.visible:
+		# The eye can reach the threshold on the handoff frame.
+		camera.position.z = minf(p.z, -0.03)
 	camera.rotation = Vector3(frame.pitch, frame.yaw, 0)
 	camera.fov = frame.fov
 	exhibit.show_panel(frame.inspect)
@@ -159,6 +167,22 @@ func _build_door() -> void:
 		group.material_override = material
 		add_child(group)
 	masonry.clear()
+
+# This mesh writes zero RGBA only where it passes the normal depth test.
+# A nearer tree, pillar, crystal or pinball table stays in front.
+func _build_opening() -> void:
+	var shape := QuadMesh.new()
+	shape.size = Vector2(OPENING*2, SPRING+OPENING)
+	opening.mesh = shape
+	opening.position.y = shape.size.y/2
+	opening.visible = false
+	opening.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mask := ShaderMaterial.new()
+	mask.shader = preload("res://opening.gdshader")
+	mask.render_priority = -100
+	opening.material_override = mask
+	add_child(opening)
+
 
 func _build_star() -> void:
 	add_child(star)

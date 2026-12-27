@@ -24,13 +24,22 @@ var motes: Node3D
 
 func _ready():
 	rng.seed = 2471
-	var sky := Sky.new()
-	sky.sky_material = ShaderMaterial.new()
-	sky.sky_material.shader = preload("res://dusk.gdshader")
+	# A transparent viewport suppresses the default sky background.
+	# A far sphere keeps the procedural sky on all opaque pixels.
+	var sky := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 240.0
+	sphere.height = 480.0
+	sphere.radial_segments = 32
+	sphere.rings = 16
+	sky.mesh = sphere
+	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = preload("res://dusk.gdshader")
+	sky.material_override = sky_material
+	add_child(sky)
 	var world := WorldEnvironment.new()
 	world.environment = Environment.new()
-	world.environment.background_mode = Environment.BG_SKY
-	world.environment.sky = sky
 	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world.environment.ambient_light_color = Color("fff0fb")
 	add_child(world)

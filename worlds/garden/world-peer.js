@@ -7,7 +7,8 @@ const canvas = document.querySelector('canvas')
 let last = performance.now(),
   loading = true,
   collected = false,
-  reset = false
+  reset = false,
+  crystals = 0
 // Matches Draw in godot/main.gd. When a portal fills the whole screen,
 // keep simulating movement so the player can still cross.
 const idle = 0,
@@ -60,35 +61,33 @@ window.doorway = {
         resize()
       }
     } else slow = 0
+    // Only skip the garden when there's nothing in front of the view.
+    const skip = door.occluded && door.hasView('harbor') && !door.inspect && !crystals
+    if (canvas.hidden !== skip) canvas.hidden = skip
     const frame = {
       ...door.pose,
       ...door.axes,
       dt,
       inside: door.active,
       embedded: door.open('harbor'),
+      view: door.hasView('harbor'),
       hasStar: collected,
       reset,
       action: door.action,
       inspect: door.active && door.inspect,
       gardenStart: true,
-      drawMode: loading
-        ? active
-        : door.occluded
-          ? occluded
-          : door.active
-            ? active
-            : door.visible
-              ? preview
-              : idle,
+      drawMode: loading ? active : skip ? occluded : door.active ? active : door.visible ? preview : idle,
     }
     reset = door.action = false
     return frame
   },
   present(x, y, z, star, version, bodies, contacts, marbles) {
+    crystals = bodies
     if (loading) {
       loading = false
       door.ready({
         engine: 'Godot ' + version,
+        composite: 'cutout',
         action: 'Crystal rain',
         flight: true,
         inspect: 'Pinball',

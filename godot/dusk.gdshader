@@ -1,4 +1,12 @@
-shader_type sky;
+shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_never, fog_disabled;
+
+varying vec3 direction;
+void vertex() {
+    direction = VERTEX;
+    // Ignore camera translation so the sky follows the viewer.
+    POSITION = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * VERTEX, 1.0);
+}
 
 // Sky colours are in the Compatibility renderer's display space.
 vec3 starlight(vec3 ray) {
@@ -34,8 +42,8 @@ vec3 cloud_bands(vec2 p, float radius) {
     return mix(peach, vec3(1.0, 0.94, 0.71), 0.92 * smoothstep(0.92, 1.0, radius));
 }
 
-void sky() {
-    vec3 ray = EYEDIR;
+void fragment() {
+    vec3 ray = normalize(direction);
     vec3 dusk = mix(vec3(1.0, 0.68, 0.67), vec3(0.69, 0.45, 0.86),
         smoothstep(0.0, 0.22, ray.y));
     dusk = mix(dusk, vec3(0.32, 0.25, 0.70), smoothstep(0.12, 0.55, ray.y));
@@ -67,5 +75,5 @@ void sky() {
         dusk += gold * visible * 0.18 * exp(-6.5 * abs(ring - 1.69));
         dusk = mix(dusk, vec3(1.0, 0.96, 0.74), opacity);
     }
-    COLOR = dusk;
+    ALBEDO = dusk;
 }
