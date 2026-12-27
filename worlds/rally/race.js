@@ -111,7 +111,7 @@ function frame(now) {
     if (!done && game.done) finish()
     hud()
   }
-  draw(door.pose, game, door, now / 1000)
+  if (!door.occluded) draw(door.pose, game, door, now / 1000)
   door.present(door.pose, game.elapsed > 0 ? game.elapsed.toFixed(1) + ' s · ' + game.gems + '/15 gems' : '')
 }
 door.ready({

@@ -142,6 +142,7 @@ export class Navigation {
     this.href = href
     this.trail = trail
     this.gates = resolvedDoors(peer.doors, trail)
+    this.occluded = false
     this.announced = ''
     if (!replace) {
       this.maxIndex = ++this.index
@@ -243,6 +244,7 @@ export class Navigation {
     }
   }
   compose(now, input) {
+    this.occluded = false
     const aspect = innerWidth / innerHeight
     const visible = new Set(),
       open = []
@@ -274,7 +276,12 @@ export class Navigation {
       p.lastUse = now
       p.preview(through(this.pose, d, d.target))
       if (p.painted) open.push(d.id)
-      p.show(!!(p.painted && clip), clip, layer--)
+      const covers = clip === 'inset(0)'
+      p.show(!!(p.painted && clip), covers ? null : clip, layer--)
+      if (p.painted && covers) {
+        this.occluded = true
+        break
+      }
     }
     for (const p of this.peers.values()) {
       if (p.phase === 'preview' && !visible.has(p)) p.suspend()
@@ -309,12 +316,13 @@ export class Navigation {
         pitch,
         fov,
         paused,
+        occluded: this.occluded,
         action: this.action,
         inspect: this.inspect,
       })
       this.action = false
       this.compose(now, controls)
-      if (this.current) this.ui.update(this.current, this.near)
+      if (this.current) this.ui.update(this.current, this.near, now)
     }
     requestAnimationFrame((next) => this.tick(next))
   }

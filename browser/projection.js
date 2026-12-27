@@ -47,6 +47,14 @@ export function aperture(pose, door, aspect) {
     if (polygon.length < 3) return null
     points = polygon
   }
+  // After clipping, a convex opening that contains all four corners
+  // completely hides the active renderer. It needs no per-pixel CSS mask.
+  let corners = 0
+  for (const { x, y, w } of points) {
+    if (Math.abs(x / w) > 0.999999 && Math.abs(y / w) > 0.999999)
+      corners |= 1 << ((x > 0 ? 1 : 0) + (y > 0 ? 2 : 0))
+  }
+  if (corners === 15) return 'inset(0)'
   const pct = (v) => clamp(v, 0, 100).toFixed(3) + '%'
   return (
     'polygon(' +

@@ -18,6 +18,7 @@ export function createDoor() {
   const door = {
     active: false,
     paused: false,
+    occluded: false,
     visible: false,
     pose: { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, fov: 62 },
     axes: still(),
@@ -110,7 +111,7 @@ export function createDoor() {
       waiting = false
       open.clear()
       door.axes = still()
-      door.active = door.visible = door.inspect = door.action = door.paused = false
+      door.active = door.visible = door.inspect = door.action = door.paused = door.occluded = false
       door.bag = []
       door.player = null
       for (const { reject, timeout } of pending.values()) {
@@ -173,6 +174,7 @@ export function createDoor() {
       door.axes = { forward, side, lift }
       door.inspect = m.inspect === true
       door.paused = m.paused === true
+      door.occluded = m.occluded === true
       if (m.action) door.action = true
     }
   }

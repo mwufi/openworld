@@ -27,7 +27,7 @@ test('the browser clips a live opening from any angle, including at the threshol
     assert.match(aperture(p, d, 1.6), /^polygon/)
     assert.equal(aperture({ ...p, yaw: yaw + Math.PI }, d, 1.6), null)
     const cut = aperture({ ...p, x: d.x, z: d.z }, d, 1.6)
-    assert.match(cut, /100.000%/)
+    assert.equal(cut, 'inset(0)')
     assert.doesNotMatch(cut, /NaN|Infinity/)
   }
 })
