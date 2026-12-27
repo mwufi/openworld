@@ -47,6 +47,10 @@ export function coast(canvas, secondArch = false) {
     powerPreference: 'high-performance',
   })
   const scene = new T.Scene()
+  // For an incoming view the eye is still outside the village. Cut the
+  // scene at the entrance, even if the eye is inside a house or lighthouse.
+  const entrance = new T.Plane(new T.Vector3(0, 0, 1), 10000)
+  if (secondArch) renderer.clippingPlanes = [entrance]
   const camera = new T.PerspectiveCamera(62, 1, 0.015, 310)
   scene.fog = new T.FogExp2(0xfff5de, 0.013)
   let seed = 449
@@ -346,7 +350,8 @@ export function coast(canvas, secondArch = false) {
     ]) {
       box(c, x, y, d / 2, w, h, d)
     }
-    box(gold, s * 1.835, 1.55, 0.296, 0.07, 3.1, 0.6)
+    // Offset the gilding from the inner wall to prevent z-fighting at grazing angles.
+    box(gold, s * 1.83, 1.55, 0.296, 0.07, 3.1, 0.6)
     for (let i = 0; i < 4; i++) {
       const t = i * 0.14
       box(pick(stones), s * (2.9 + 0.54 * i), 1.2 - i * 0.21, -0.1, 0.55, 2.4 - i * 0.42, 0.62)
@@ -543,10 +548,13 @@ export function coast(canvas, secondArch = false) {
     resize(w, h) {
       renderer.setSize(w, h, false)
     },
-    render(t, portal = null, bounds = null) {
+    render(t, portal = null, bounds = null, preview = false) {
+      const near = preview ? (camera.position.z < 6 ? 0 : 12) : null
+      if (near === 12) entrance.setComponents(0, 0, -1, 11.999)
+      else entrance.setComponents(0, 0, 1, near === 0 ? -0.001 : 10000)
       // Build the static shadow map from every caster before view culling.
       if (filters && !renderer.shadowMap.needsUpdate)
-        cull(camera, portal, blueprint ? lineFilters : filters, bounds)
+        cull(camera, portal, blueprint ? lineFilters : filters, bounds, near === null ? null : entrance)
       if (blueprint) {
         renderer.render(plan, camera)
         return

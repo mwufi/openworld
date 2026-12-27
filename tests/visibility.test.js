@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3, BufferGeometry, Float32BufferAttribute, PerspectiveCamera } from 'three'
+import { Plane, Box3, Vector3, BufferGeometry, Float32BufferAttribute, PerspectiveCamera } from 'three'
 import { behindArch, belowTerrace, visibility, viewCuller } from '../src/visibility.js'
 
 const box = (x, y, z, size = 0.25) =>
@@ -57,4 +57,28 @@ test('a preview crops the culling frustum without shifting the camera', () => {
     [true, true],
   ])
   assert.ok(camera.projectionMatrix.equals(projection))
+})
+
+test('a live preview rejects scenery between a virtual camera and the entrance', () => {
+  const camera = new PerspectiveCamera(70, 1.4, 0.015, 310)
+  const testDirection = (z, yaw, normal, distance, nearSide, farSide) => {
+    camera.position.set(0, 1.6, z)
+    camera.rotation.y = yaw
+    const plane = new Plane(new Vector3(0, 0, normal), distance)
+    let results = []
+    viewCuller()(
+      camera,
+      null,
+      [
+        (f) => {
+          results = [nearSide, farSide].map((depth) => f.intersectsBox(box(0, 1.6, depth)))
+        },
+      ],
+      null,
+      plane,
+    )
+    assert.deepEqual(results, [false, true])
+  }
+  testDirection(32, 0, -1, 12, 18, 7)
+  testDirection(-14, Math.PI, 1, 0, -6, 3)
 })

@@ -89,7 +89,7 @@ function render(now) {
   camera.updateProjectionMatrix()
   const arch =
     door.open('sunset') && Math.cos(yaw) < 0 ? 12 : door.open('garden') && Math.cos(yaw) > 0 ? 0 : null
-  const key = [x, y, z, yaw, pitch, fov, camera.aspect, scene.blueprint, arch].join()
+  const key = [x, y, z, yaw, pitch, fov, camera.aspect, scene.blueprint, arch, door.active].join()
   // Birds and drifting specks live at the garden end. The sunset end
   // and the blueprint are static when the player isn't moving.
   const animated = !scene.blueprint && Math.cos(yaw) > -0.4 && !door.paused
@@ -98,7 +98,7 @@ function render(now) {
     !door.occluded &&
     (redraw || previous !== key || (animated && now - lastPreview > (door.active ? 60 : 220)))
   ) {
-    scene.render(now / 1000, arch, door.bounds)
+    scene.render(now / 1000, arch, door.bounds, !door.active)
     previous = key
     lastPreview = now
   }

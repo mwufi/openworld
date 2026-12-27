@@ -116,23 +116,29 @@ function draftingSky(geometry) {
 
 function draftingSurface() {
   return new T.ShaderMaterial({
+    clipping: true,
     vertexColors: true,
     // Keep coincident edges above the surface without drawing through walls.
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
     vertexShader: `
+      #include <clipping_planes_pars_vertex>
       varying vec3 p, n, tint;
       void main() {
         p = (modelMatrix * vec4(position,1.0)).xyz;
         n = mat3(modelMatrix) * normal;
         tint = color;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p,1.0);
+        vec4 mvPosition = viewMatrix * vec4(p,1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <clipping_planes_vertex>
       }`,
     fragmentShader: `
       ${grid}
+      #include <clipping_planes_pars_fragment>
       varying vec3 p, n, tint;
       void main() {
+        #include <clipping_planes_fragment>
         vec3 normal = normalize(n);
         float light = 0.5 + 0.5 * dot(normal,vec3(0.45,0.8,0.38));
         vec3 c = vec3(0.016,0.034,0.13) + vec3(0.018,0.098,0.18)*light;

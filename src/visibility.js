@@ -84,7 +84,7 @@ export function viewCuller() {
   const frustum = new T.Frustum()
   const matrix = new T.Matrix4()
   const crop = new T.Matrix4()
-  return (camera, portal, filters, bounds) => {
+  return (camera, portal, filters, bounds, entrance) => {
     camera.updateMatrixWorld()
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     if (bounds) {
@@ -101,6 +101,9 @@ export function viewCuller() {
       matrix.premultiply(crop)
     }
     frustum.setFromProjectionMatrix(matrix)
+    // Replace the camera near plane with the physical threshold. Objects
+    // straddling it still go to the GPU for per-fragment clipping.
+    if (entrance) frustum.planes[5].copy(entrance)
     for (const filter of filters) filter(frustum, camera.position, portal)
   }
 }
