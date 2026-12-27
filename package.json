@@ -1,0 +1,23 @@
+{
+  "name": "doorway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "export": "sh tools/export.sh",
+    "build": "npm run build:coast && npm run build:garden",
+    "test": "node --test tests/*.test.js",
+    "build:coast": "vite build",
+    "build:garden": "sh tools/export.sh"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}
