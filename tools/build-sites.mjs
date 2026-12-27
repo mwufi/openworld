@@ -1,0 +1,96 @@
+// Each output is an independently hostable static site with a guest viewer.
+// The neutral browser only gets a starting URL and a few bookmarks.
+import { cpSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+import { address, parseManifest } from '../browser/manifest.js'
+
+process.chdir(fileURLToPath(new URL('..', import.meta.url)))
+const { env } = process
+const read = (file) => readFileSync(file, 'utf8')
+const save = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n')
+const games = ['garden', 'coast', 'rally']
+const url = (id, port) => {
+  const key = id.toUpperCase()
+  const supplied = env[key + '_ORIGIN']
+  const value = supplied || 'http://localhost:' + (env[key + '_PORT'] || port)
+  if (address(value).origin !== value) throw Error('Use an origin without a trailing slash for ' + key + '.')
+  return value
+}
+const client = url('browser', 8080)
+const api = url('api', 8084)
+const sites = Object.fromEntries(games.map((id, i) => [id, url(id, 8081 + i) + '/']))
+const chosen = process.argv.slice(2)
+const targets = chosen.length ? chosen : ['browser', ...games]
+
+async function bundle(root, outDir) {
+  await build({
+    root,
+    configFile: false,
+    publicDir: false,
+    base: './',
+    logLevel: 'warn',
+    build: {
+      outDir: fileURLToPath(new URL('../' + outDir, import.meta.url)),
+      emptyOutDir: true,
+      chunkSizeWarningLimit: 800,
+    },
+  })
+}
+await bundle('browser', 'dist/viewer')
+const licenses = ['@fontsource-variable/manrope', '@fontsource/ibm-plex-mono']
+for (const id of targets) {
+  if (![...games, 'browser'].includes(id)) throw Error('Unknown site ' + id)
+  const dir = 'dist/sites/' + id
+  rmSync(dir, { force: true, recursive: true })
+  mkdirSync(dir, { recursive: true })
+  cpSync('dist/viewer', dir, { recursive: true })
+  const settings = {
+    client,
+    api,
+    site: id !== 'browser',
+    home: sites[id] || sites.garden,
+    worlds: games.map((g, i) => ({
+      href: sites[g],
+      name: ['Sky Garden', 'Azure Coast', 'Neon Rally'][i],
+      icon: ['moon', 'wave', 'flag'][i],
+      color: ['#e8bfff', '#70e6f3', '#ff9fc5'][i],
+    })),
+  }
+  save(dir + '/client.json', settings)
+  writeFileSync(
+    dir + '/licenses.txt',
+    [...licenses, ...(id === 'coast' ? ['three'] : [])]
+      .map((name) => name + '\n' + read('node_modules/' + name + '/LICENSE'))
+      .join('\n\n'),
+  )
+  cpSync('sdk', dir + '/sdk', { recursive: true })
+  if (id === 'browser') continue
+  mkdirSync(dir + '/.well-known', { recursive: true })
+  const manifest = JSON.parse(read('worlds/' + id + '/door.json'))
+  for (const d of manifest.doors) {
+    if (!d.href) continue
+    const link = new URL(d.href)
+    const index = games.findIndex((_, i) => link.origin === 'http://localhost:' + (8081 + i))
+    if (index !== -1) d.href = sites[games[index]] + link.hash
+  }
+  parseManifest(manifest, sites[id])
+  save(dir + '/.well-known/door.json', manifest)
+  const play = dir + '/play'
+  if (id === 'coast') await bundle('worlds/coast', play)
+  else {
+    mkdirSync(play, { recursive: true })
+    cpSync('worlds/' + id, play, { recursive: true, filter: (p) => !p.endsWith('door.json') })
+    if (id === 'garden') {
+      const files = [
+        'world.js',
+        'world.pck',
+        'world.wasm',
+        'world.audio.worklet.js',
+        'world.audio.position.worklet.js',
+        'licenses.txt',
+      ]
+      for (const file of files) copyFileSync('dist/garden/' + file, play + '/' + file)
+    }
+  }
+}

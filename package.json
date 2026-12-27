@@ -14,7 +14,10 @@
     "bundle": "npm run build && node tools/package.mjs",
     "test:browser": "node --test tests/browser.mjs",
     "test:offline": "OFFLINE=1 node --test tests/browser.mjs",
-    "tour": "node tools/tour.mjs"
+    "tour": "node tools/tour.mjs",
+    "build:sites": "npm run build:garden && node tools/build-sites.mjs",
+    "preview:sites": "python3 tools/serve-sites.py",
+    "test:network": "node --test tests/network.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",
