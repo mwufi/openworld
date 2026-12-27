@@ -3,7 +3,8 @@ import { race, distance, move } from './track.js'
 import { road } from './road.js'
 
 const door = createDoor()
-const draw = road(document.querySelector('canvas'))
+const canvas = document.querySelector('canvas')
+const draw = road(canvas)
 const $ = (id) => document.getElementById(id)
 let game = race(),
   last = 0,
@@ -127,11 +128,14 @@ function frame(now) {
     if (!done && game.done) finish()
     hud()
   }
-  if (!door.occluded) draw(door.pose, game, door, now / 1000, starTrim)
+  const covered = door.occluded && door.hasView('start')
+  if (canvas.hidden !== covered) canvas.hidden = covered
+  if (!covered) draw(door.pose, game, door, now / 1000, starTrim)
   door.present(door.pose, game.elapsed > 0 ? game.elapsed.toFixed(1) + ' s · ' + game.gems + '/15 gems' : '')
 }
 door.ready({
   engine: 'Canvas 2D',
+  composite: 'cutout',
   movement: 'Drive',
   action: 'Boost',
   inspect: 'Top runs',

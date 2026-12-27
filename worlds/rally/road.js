@@ -1,15 +1,16 @@
 // A software renderer built on the 2D canvas. World space uses metres so
 // neighboring engines can project the pit lane through a real opening.
 import { distance } from './track.js'
+import { spring, width } from '../sdk/geometry.js'
 
 export function road(canvas) {
   // Draw the repeated pixel art into small reusable layers. Keeping these
   // canvases CPU-backed avoids thousands of individual GPU path submissions.
   const surface2d = (alpha = false) =>
     document.createElement('canvas').getContext('2d', { alpha, willReadFrequently: true })
-  const display = canvas.getContext('2d', { alpha: false, willReadFrequently: true })
+  const display = canvas.getContext('2d', { alpha: true, willReadFrequently: true })
   const sunset = surface2d(),
-    track = surface2d(),
+    track = surface2d(true),
     tree = surface2d(true),
     glints = surface2d(true)
   const overlay = glints.canvas
@@ -311,9 +312,21 @@ export function road(canvas) {
       }
     }
   }
-  function pit() {
+  const arc = (r, a) => [Math.cos(a) * r, spring + Math.sin(a) * r, 0]
+  const opening = [
+    [width / 2, 0, 0],
+    ...Array.from({ length: 43 }, (_, i) => arc(width / 2, (i / 42) * PI)),
+    [-width / 2, 0, 0],
+  ]
+  function pit(live) {
     if (-p.z > 110 || (cy > 0.85 && p.z < -4)) return
-    const arc = (r, a) => [Math.cos(a) * r, 3.1 + Math.sin(a) * r, 0]
+    // Punch out only the road and sky. Everything nearer, including
+    // the palms, gems and the player's scoreboard, is painted on top.
+    if (live) {
+      ctx.globalCompositeOperation = 'destination-out'
+      surface('#000', ...opening)
+      ctx.globalCompositeOperation = 'source-over'
+    }
     for (const s of [-1, 1]) {
       surface(pink, [s * 1.8, 0, 0], [s * 2.1, 0, 0], [s * 2.1, 3.1, 0], [s * 1.8, 3.1, 0])
       surface(mint, [s * 1.8, 0, 0], [s * 1.87, 0, 0], [s * 1.87, 3.1, 0], [s * 1.8, 3.1, 0])
@@ -498,7 +511,8 @@ export function road(canvas) {
     // The horizon depends on rotation and FOV alone, not the car's position.
     // Reuse the road too while looking at a stationary live preview.
     const angles = [p.yaw, p.pitch, p.fov].join()
-    const key = [angles, p.x, p.y, p.z].join()
+    const live = door.hasView('start')
+    const key = [angles, p.x, p.y, p.z, live].join()
     const sceneryChanged = key !== trackKey
     if (sceneryChanged || door.active) stillAt = t + 0.2
     if (t > stillAt && !door.active) {
@@ -521,11 +535,12 @@ export function road(canvas) {
       ctx = track
       ctx.drawImage(sunset.canvas, 0, 0)
       course()
+      pit(live)
       scenery(t)
-      pit()
       trackKey = key
     }
     ctx = display
+    if (live) ctx.clearRect(0, 0, w, h)
     ctx.drawImage(track.canvas, 0, 0)
     pickups(game, t)
     if (door.active && cy > 0.8) {
