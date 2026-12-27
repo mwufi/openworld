@@ -1,3 +1,4 @@
+import { login } from './login.js'
 import { games } from './games.js'
 import { grants } from './grants.js'
 import { createServer } from 'node:http'
@@ -10,6 +11,7 @@ export async function provider({
   issuer = 'http://localhost:8084',
   file = ':memory:',
   gameKeys = {},
+  redirects = [],
 } = {}) {
   origin(client)
   origin(issuer)
@@ -19,6 +21,7 @@ export async function provider({
   const auth = authentication(app)
   const access = await grants(app)
   games(app, access)
+  login(app, access, redirects)
   const capabilities = {
     protocol: 'door-identity/1',
     issuer,
@@ -42,6 +45,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     client: env.DOOR_CLIENT,
     issuer: env.DOOR_ISSUER,
     gameKeys: JSON.parse(env.DOOR_GAME_KEYS || '{}'),
+    redirects: JSON.parse(env.DOOR_REDIRECTS || '[]'),
   })
   server.listen(Number(env.PORT || 8084), env.HOST || '127.0.0.1', () => {
     console.log('Door provider', capabilities.issuer, 'for', capabilities.client)

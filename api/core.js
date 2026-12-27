@@ -119,7 +119,7 @@ export function router({ client, store }) {
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
     check(endpoint, 'No such endpoint.', 404)
     const { access, handler } = endpoint
-    if (access === 'public' || access === 'world') {
+    if (access === 'public' || access === 'world' || access === 'token') {
       res.setHeader('Access-Control-Allow-Origin', '*')
     } else {
       check(from === client, 'Open this from your Door browser.', 403)
@@ -133,7 +133,9 @@ export function router({ client, store }) {
       return
     }
     // Authenticate after reading the body so an interrupted request cannot outlive a sign-out.
-    const body = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) ? await read(req) : {}
+    const body = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
+      ? await read(req, access === 'token')
+      : {}
     const owner = access === 'account' ? session(store, bearer(req)) : null
     const result = await handler({ req, body, owner, query: url.searchParams })
     res.end(JSON.stringify(result ?? { ok: true }))
@@ -151,13 +153,22 @@ export function router({ client, store }) {
   }
 }
 
-async function read(req) {
+async function read(req, form) {
   const chunks = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
     check(size <= 131072, 'Request too large.', 413)
     chunks.push(chunk)
+  }
+  if (form) {
+    check(
+      /^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type'] || ''),
+      'invalid_request',
+    )
+    const params = new URLSearchParams(Buffer.concat(chunks).toString('utf8'))
+    check(new Set(params.keys()).size === params.size, 'invalid_request')
+    return Object.fromEntries(params)
   }
   if (size === 0) return {}
   check(/^application\/json(?:;|$)/i.test(req.headers['content-type'] || ''), 'Use JSON.', 415)
