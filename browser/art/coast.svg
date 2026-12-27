@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <defs>
+    <linearGradient id="day" x2="0" y2="1">
+      <stop stop-color="#299bfb"/><stop offset=".63" stop-color="#b5f4ff"/><stop offset=".8" stop-color="#fffbd4"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#day)" d="M0 0h80v80H0z"/>
+  <circle cx="22" cy="20" r="10" fill="#fffbc2"/>
+  <path fill="#fffbdb" d="M0 34v-7h6l5-6h8l6 7h7l5 6Zm80-4H63l4-5h4l6-7h3Z"/>
+  <path fill="#6688a4" d="m0 43 8-3 6 4 7-2 19 11 23-8 17-4v32H0Z"/>
+  <path fill="#1fbdce" d="M0 55h80v25H0z"/>
+  <path fill="#b5f4e9" d="M0 55h22v2H0zm5 7h10v2H5zm10 6h14v2H15zm-4 6h9v2h-9z"/>
+  <path fill="#ae6940" d="m29 80-1-10 3-4 1-9 10-5 18-1 20-2v31z"/>
+  <path fill="#83984b" d="m21 80 7-14 1-8 11-9 27 1 13-7v37H66l-1-18-19-1-8 5-8 14z"/>
+  <path fill="#24675e" d="m32 54 5-19 4 13 5-18 2 24Zm36 4 3-20 4 7 5-16v30Z"/>
+  <path fill="#fff3da" d="M45 57 49 22h12l5 35z"/>
+  <path fill="#ff644d" d="M48 30h14l1 8H47Zm-2 16h18l1 8H45Z"/>
+  <path fill="#303557" d="M46 20h18v4H46zm4-9h10v10H50zM53 40h4v5h-4z"/>
+  <path fill="#ffe577" d="M52 12h6v7h-6z"/>
+  <path fill="#f54b3b" d="m47 12 8-7 8 7Z"/>
+  <path fill="#fff5dc" d="M43 65h37v15H31zm-20-7-4-11v11zm-6-7-6 8h6z"/>
+  <path fill="#ffa15e" d="M14 63h7l3-3H11Zm27 7h39v3H38Z"/>
+</svg>

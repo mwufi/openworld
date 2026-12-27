@@ -791,22 +791,6 @@ label {
     0 0 0 2px #1c2035,
     0 0 0 3px var(--acid);
 }
-.traveler {
-  background: linear-gradient(115deg, color-mix(in srgb, var(--avatar) 18%, transparent), #ffffff08);
-  padding-block: 16px;
-}
-.traveler svg:first-child {
-  width: 42px;
-  height: 42px;
-  border-radius: 16px;
-  background: var(--avatar);
-  color: #1e2035;
-  padding: 9px;
-}
-.traveler b {
-  font-size: 17px;
-  letter-spacing: -0.3px;
-}
 label.permission {
   justify-content: flex-start;
   cursor: pointer;

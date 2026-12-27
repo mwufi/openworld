@@ -1,0 +1,214 @@
+/* Keep navigation and feedback visible while the list of games scrolls. */
+dialog[data-view='player'][open] {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 24px;
+  width: min(440px, 94vw);
+  max-height: min(90dvh, 760px);
+  overflow: hidden;
+  --divider: #ffffff17;
+}
+[data-view='player'] .paneltop {
+  margin-bottom: 18px;
+  flex: none;
+}
+[data-view='player'] #content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  margin: -3px -8px;
+  padding: 3px 8px;
+  gap: 12px;
+}
+[data-view='player'] #content > * {
+  flex: none;
+}
+[data-view='player'] h2 {
+  font-size: 13px;
+  letter-spacing: 0.05px;
+  margin-top: 9px;
+}
+[data-view='player'] small {
+  font:
+    550 13px/1.4 'Manrope Variable',
+    sans-serif;
+  letter-spacing: 0.02px;
+}
+[data-view='player'] button {
+  min-height: 42px;
+}
+[data-view='player'] button:active {
+  transform: scale(0.985);
+}
+[data-view='player'] input:not([type='checkbox']) {
+  font-size: 16px;
+}
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile > div {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.profile b {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.55px;
+}
+.profile .subtle {
+  padding: 0 14px;
+  min-height: 38px;
+}
+.profile .subtle svg {
+  width: 16px;
+  height: 16px;
+}
+.avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--avatar, var(--acid)) url('./art/traveler.svg') center/cover;
+  box-shadow: inset 0 0 0 1px #ffffff29;
+  flex: none;
+}
+.game-list {
+  padding-inline: 6px;
+}
+.game-row {
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  justify-content: flex-start;
+  display: flex;
+  gap: 14px;
+  padding: 13px 6px;
+}
+.game-list .game-row:first-child {
+  padding-top: 6px;
+}
+.game-list .game-row:last-child {
+  padding-bottom: 6px;
+}
+.game-list .game-row + .game-row {
+  border-top: 1px solid var(--divider);
+  border-radius: 0;
+}
+.game-row > svg {
+  color: var(--muted);
+}
+.game-row.playing {
+  padding: 15px;
+  border: 1px solid var(--divider);
+  border-radius: 18px;
+  background: linear-gradient(108deg, #ffffff12, #ffffff05);
+}
+.game-row.playing:hover {
+  background-color: #ffffff0b;
+}
+.game-copy {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.game-copy b {
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: -0.25px;
+}
+.playing .game-copy b {
+  font-size: 17px;
+}
+.manage {
+  color: var(--acid);
+  margin-top: 4px;
+  font-size: 13px;
+}
+.game-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #353954 center/cover;
+  box-shadow: inset 0 0 0 1px #ffffff1b;
+}
+.playing .game-icon {
+  width: 66px;
+  height: 66px;
+  border-radius: 15px;
+}
+.game-icon[data-scene='moon'] {
+  background-image: url('./art/garden.svg');
+}
+.game-icon[data-scene='wave'] {
+  background-image: url('./art/coast.svg');
+}
+.game-icon[data-scene='flag'] {
+  background-image: url('./art/rally.svg');
+}
+.row.settings-link {
+  background: transparent;
+  border-radius: 0;
+  border-top: 1px solid var(--divider);
+  margin-top: 5px;
+  padding: 17px 6px 0;
+}
+.row.settings-link:hover {
+  color: var(--acid);
+}
+.row.settings-link svg:first-child {
+  color: currentColor;
+  width: 21px;
+  height: 21px;
+}
+
+@media (max-width: 480px) {
+  dialog[data-view='player'][open] {
+    padding: 16px 18px 20px;
+    width: calc(100vw - 24px);
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+  }
+  .profile {
+    gap: 11px;
+  }
+  .avatar {
+    width: 52px;
+    height: 52px;
+  }
+  .game-row {
+    gap: 10px;
+  }
+  .game-row.playing {
+    padding: 12px;
+  }
+  .playing .game-icon {
+    width: 55px;
+    height: 55px;
+  }
+}
+@media (max-width: 360px) {
+  [data-view='player'] h1 {
+    font-size: 21px;
+  }
+  .profile .subtle svg {
+    display: none;
+  }
+  .profile .subtle {
+    padding-inline: 10px;
+  }
+  .playing .game-icon {
+    width: 46px;
+    height: 46px;
+  }
+}

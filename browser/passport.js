@@ -1,4 +1,7 @@
-import { $, el, button } from './icons.js'
+import { $, el, button, icon } from './icons.js'
+import { gameInfo, gameIcon } from './game-info.js'
+import { summary } from './access.js'
+import './passport.css'
 
 const labels = {
   identity: 'Recognize me with a player ID unique to this site',
@@ -9,7 +12,6 @@ const labels = {
   scores: 'Post scores to this game’s leaderboard',
 }
 const methods = {
-  register: 'Create a passkey',
   passkey: 'Sign in with a passkey',
   wallet: 'Use an Ethereum wallet',
 }
@@ -18,6 +20,10 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
   const panel = $('panel'),
     content = $('content')
   let busy = false
+  function screen(title, back) {
+    show(title, back)
+    panel.dataset.view = 'player'
+  }
   function run(operation) {
     return async (e) => {
       e?.preventDefault()
@@ -51,7 +57,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     })
   }
   function edit(create) {
-    show(create ? 'Create a traveler' : 'Edit traveler', passport)
+    screen(create ? 'Create account' : 'Edit profile', passport)
     const form = el('form')
     const line = el('div', 'line')
     const name = el('input'),
@@ -70,7 +76,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
         el(
           'p',
           '',
-          'Use a passkey to come back on another device. Each game needs your permission to get your profile or save progress.',
+          'Choose a name and color. Your device will create a passkey so you can sign in with your screen lock. Guest saves stay in this browser.',
         ),
       )
     form.onsubmit = (e) => {
@@ -78,7 +84,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       return run(async () => {
         await player.edit(name.value, color.value)
         passport()
-        message(player.identity ? 'Traveler saved.' : 'Saved on this device.')
+        message(player.identity ? 'Profile saved.' : 'Saved on this device.')
       })(e)
     }
     form.append(line, el('button', 'primary', create ? 'Create passkey' : 'Save changes'))
@@ -88,7 +94,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     name.select()
   }
   function service() {
-    show('Identity provider', passport)
+    screen('Account provider', signin)
     const form = el('form')
     const url = el('input')
     url.type = 'url'
@@ -98,7 +104,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     form.append(url, el('button', 'primary', 'Use this provider'))
     form.onsubmit = run(async () => {
       await player.useProvider(url.value)
-      passport()
+      signin()
       message('Provider changed. Your accounts stay separate.')
     })
     content.append(
@@ -115,7 +121,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
   }
   function wallet() {
     const linked = !!player.identity
-    show(linked ? 'Link a wallet' : 'Sign in with a wallet', linked ? account : passport)
+    screen(linked ? 'Link a wallet' : 'Sign in with a wallet', linked ? account : signin)
     content.append(
       el(
         'p',
@@ -134,7 +140,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     )
   }
   function erase() {
-    show('Delete traveler', account)
+    screen('Delete traveler', account)
     content.append(
       el(
         'p',
@@ -163,7 +169,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     content.append(field, submit)
   }
   function account() {
-    show('Account settings', passport)
+    screen('Account settings', passport)
     content.append(el('code', '', player.provider.issuer), el('h2', '', 'Sign-in methods'))
     for (const m of player.identity.methods) {
       content.append(
@@ -205,14 +211,25 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
         }),
       ),
     )
-    content.append(button('Delete traveler', erase, 'subtle warn'))
+    content.append(
+      button('Delete traveler', erase, 'subtle warn'),
+      button(
+        'Sign out',
+        run(async () => {
+          await player.signout()
+          close()
+          notify('Signed out of Door')
+        }),
+        'subtle',
+      ),
+    )
   }
   function permissions(peer) {
     return new Promise((resolve) => {
-      show('Game access')
+      screen('Game access')
       const allowed = player.permitted(peer.origin)
       const requested = new Set([...peer.permissions, ...allowed])
-      content.append(el('code', '', peer.origin))
+      content.append(el('b', '', peer.name || peer.origin), el('code', '', peer.origin))
       content.append(
         el(
           'p',
@@ -265,69 +282,90 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       panel.addEventListener('close', () => resolve(null), { once: true })
     })
   }
-  function passport() {
-    show('Your traveler')
-    const who = row(
-      player.profile.name,
-      player.identity ? new URL(player.provider.issuer).host : 'Guest on this device',
-      'person',
-      () => edit(false),
+  function overviewGame(peer, current = false) {
+    const game = gameInfo(settings.worlds, peer.origin, [peer, ...player.data.history, ...player.data.stars])
+    const scopes = player.permitted(peer.origin)
+    const line = button(
+      '',
+      () => permissions({ ...game, permissions: peer.permissions }),
+      current ? 'game-row playing' : 'game-row',
     )
-    who.classList.add('traveler')
-    who.title = 'Edit traveler'
+    const info = el('div', 'game-copy')
+    info.append(el('b', '', game.name))
+    if (game.showHost) info.append(el('code', '', game.host))
+    info.append(el('small', '', summary(scopes)))
+    if (current) info.append(el('span', 'manage', scopes.length ? 'Manage sharing' : 'Choose what to share'))
+    line.append(gameIcon(game), info, icon('forward'))
+    return line
+  }
+  function signin() {
+    screen('Sign in to Door', passport)
+    content.append(
+      el(
+        'p',
+        '',
+        'Use the same sign-in method you used to create your account. Guest progress stays in this browser.',
+      ),
+      button(methods.passkey, auth('passkey')),
+      button(methods.wallet, wallet, 'subtle'),
+      row('Account provider', player.provider.issuer, 'globe', service),
+    )
+  }
+  function passport() {
+    screen('Your profile')
+    const who = el('div', 'profile')
+    const info = el('div')
+    const status = player.identity ? 'Signed in to Door' : 'Guest on this device'
+    info.append(el('b', '', player.profile.name), el('small', '', status))
+    const editButton = button('Edit', () => edit(false), 'subtle')
+    editButton.setAttribute('aria-label', 'Edit profile')
+    editButton.prepend(icon('edit'))
+    who.append(el('span', 'avatar'), info, editButton)
     content.append(who)
-    if (nav.current) {
-      const current = nav.current
-      const allowed = player.permitted(current.origin)
-      content.append(
-        row(
-          'Game access',
-          current.origin + ' · ' + (allowed.length ? allowed.length + ' allowed' : 'Private'),
-          'key',
-          () => permissions(current),
-        ),
-      )
-    }
     if (!player.provider) {
       const open = el('a', 'primary link', 'Open in Door')
       open.href = settings.client + '/#visit=' + encodeURIComponent(nav.href || settings.home)
       open.rel = 'noreferrer noopener'
       content.append(
-        el(
-          'p',
-          '',
-          'You’re using this game’s guest viewer. Open the same entrance in Door to sign in. Guest progress stays on this site.',
-        ),
+        el('p', '', 'Your guest progress stays on this site. Open this game in Door to sign in.'),
         open,
       )
     } else if (!player.identity) {
-      content.append(
-        el('h2', '', 'Take your traveler with you'),
-        button(methods.register, () => edit(true)),
-        button(methods.passkey, auth('passkey'), 'subtle'),
-        button(methods.wallet, wallet, 'subtle'),
-        row('Identity provider', player.provider.issuer, 'globe', service),
+      const actions = el('div', 'line')
+      actions.append(
+        button('Create account', () => edit(true)),
+        button('Sign in', signin, 'subtle'),
       )
-    } else {
-      const others = player.grants.filter((g) => g.world !== nav.current?.origin)
-      if (others.length) content.append(el('h2', '', 'Other games with access'))
-      for (const g of others)
-        content.append(
-          row(new URL(g.world).host, g.scopes.join(', '), 'key', () =>
-            permissions({ origin: g.world, permissions: g.scopes }),
-          ),
-        )
-      content.append(row('Account settings', 'Sign-in methods, bookmarks and data', 'badge', account))
       content.append(
-        button(
-          'Sign out',
-          run(async () => {
-            await player.signout()
-            close()
-          }),
-          'subtle',
+        el(
+          'p',
+          '',
+          'Your progress stays in this browser. With a Door account, you choose which games can save online.',
         ),
+        actions,
       )
+    }
+
+    const current = nav.current
+    if (current) content.append(el('h2', '', 'Playing now'), overviewGame(current, true))
+    const others = player.grants.filter((grant) => grant.world !== current?.origin)
+    if (others.length) {
+      const games = el('div', 'game-list')
+      content.append(
+        el(
+          'h2',
+          '',
+          current && player.permitted(current.origin).length ? 'Other connected games' : 'Connected games',
+        ),
+        games,
+      )
+      for (const { world, scopes } of others)
+        games.append(overviewGame({ origin: world, permissions: scopes }))
+    }
+    if (player.identity) {
+      const settingsLink = row('Account settings', '', 'settings', account)
+      settingsLink.classList.add('settings-link')
+      content.append(settingsLink)
     }
   }
   let nextRequest = 0

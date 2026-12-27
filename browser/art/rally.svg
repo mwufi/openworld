@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <defs>
+    <linearGradient id="sunset" x2="0" y2="1">
+      <stop stop-color="#291960"/><stop offset=".48" stop-color="#df3795"/><stop offset=".74" stop-color="#ff8a57"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff4ad"/><stop offset=".95" stop-color="#ffc155"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sunset)" d="M0 0h80v80H0z"/>
+  <circle cx="40" cy="31" r="20" fill="url(#sun)"/>
+  <path fill="#fa4b90" d="M15 27h50v1H15Zm0 6h50v2H15Zm0 6h50v3H15Z"/>
+  <path fill="#67216d" d="m0 23 10 5 6 9 8-7 12 16h11l9-9 9-4 9-13 6 8v25H0Z"/>
+  <path fill="#22143d" d="M0 16h7v21h5V26h6v13h6v4h6v7h25V39h6v-9h5v6h5V20h8v20h1v40H0Z"/>
+  <path fill="#40e8ff" d="M7 15h2v22H7zm8 13h2v5h-2zm55-8h2v16h-2zm-10 10h2v10h-2zM0 76l32-28h2L8 76zm80 0L48 48h-2l26 28z"/>
+  <path fill="#ff4892" d="M0 65 31 48h2L0 71zm80 0L49 48h-2l33 23zM32 61l4-6h2l-4 6zm14 0-4-6h2l4 6z"/>
+  <path fill="#ac2463" d="M18 65h44v11H18z"/>
+  <path fill="#f75591" d="M18 65h4l6-12h24l6 12h4v5H18Z"/>
+  <path fill="#732670" d="M26 62l4-7h20l4 7z"/>
+  <path fill="#fff9bb" d="M20 66h12v4H20zm28 0h12v4H48zM36 71h8v4h-8zm3-65h2v3h-2zM16 12h2v2h-2zm49 2h2v2h-2z"/>
+</svg>

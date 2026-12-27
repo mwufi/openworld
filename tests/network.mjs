@@ -57,7 +57,10 @@ test('one continuous walk through three games on three separate origins', { time
     assert.equal(await paint.isHidden(), true)
     const permissions = async () => {
       await key.press('p')
-      await page.getByText('Game access', { exact: true }).click()
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: /Neon Rally/ })
+        .click()
     }
     await permissions()
     await page.getByLabel('Read my keepsakes', { exact: false }).check()
