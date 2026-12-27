@@ -71,6 +71,7 @@
         ...game.pose,
         ...game.axes,
         dt,
+        drawMode: 2,
         inside: game.inside,
         hasStar: game.star,
         action: game.action,

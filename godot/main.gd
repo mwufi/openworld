@@ -12,6 +12,7 @@ var camera := Camera3D.new()
 var star := Node3D.new()
 var elapsed := 0.0
 var collected := false
+var draw_mode := 2
 
 func _ready() -> void:
 	add_child(preload("res://sky_realm.gd").new())
@@ -58,6 +59,11 @@ func _process(delta: float) -> void:
 	# The incoming pose uses coordinates local to the entrance. Godot
 	# decides the speed, altitude, collisions, action and inventory change.
 	var frame = host.sample()
+	if frame.drawMode != draw_mode:
+		draw_mode = frame.drawMode
+		Engine.max_fps = [4, 30, 0][draw_mode]
+	if draw_mode == 0:
+		return
 	var p := Vector3(frame.x, frame.y, frame.z)
 	collected = frame.hasStar
 	if frame.reset:
