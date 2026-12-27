@@ -1,23 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
-import { chromium } from 'playwright-core'
-const origin = (port) => 'http://localhost:' + port + '/'
-const client = origin(process.env.BROWSER_PORT || 8080)
-const games = [
-  origin(process.env.GARDEN_PORT || 8081),
-  origin(process.env.COAST_PORT || 8082),
-  origin(process.env.RALLY_PORT || 8083),
-]
-const capture = process.env.PREVIEWS
+import { launch, client, games, origin, capture } from './web.mjs'
 test('one continuous walk through three games on three separate origins', { timeout: 250000 }, async (t) => {
-  const browser = await chromium.launch({
-    executablePath:
-      process.env.CHROMIUM_PATH ||
-      ['/usr/bin/chromium', '/usr/bin/google-chrome', chromium.executablePath()].find(existsSync),
-    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
-  })
-  t.after(() => browser.close())
+  const browser = await launch(t)
   const page = await browser.newPage({
     viewport: capture ? { width: 1000, height: 640 } : { width: 760, height: 460 },
   })

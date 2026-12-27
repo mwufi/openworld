@@ -17,7 +17,8 @@
     "tour": "node tools/tour.mjs",
     "build:sites": "npm run build:garden && node tools/build-sites.mjs",
     "preview:sites": "python3 tools/serve-sites.py",
-    "test:network": "node --test tests/network.mjs"
+    "test:network": "node --test tests/network.mjs",
+    "test:identity": "node --test tests/identity.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

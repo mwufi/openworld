@@ -1,0 +1,191 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { account } from '../api/test/client.js'
+import { gameVerifier } from '../api/examples/verify.js'
+import { launch, visit, api, capture, games } from './web.mjs'
+
+test(
+  'passkey, linked wallet, scoped game services, session restore and revocation',
+  { timeout: 140000 },
+  async (t) => {
+    const browser = await launch(t)
+    const page = await browser.newPage({ viewport: { width: 960, height: 740 } })
+    page.setDefaultTimeout(25000)
+    const errors = [],
+      requests = []
+    page.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.log('page error', e.message)
+    })
+    page.on('request', (req) => requests.push(req.url()))
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('WebAuthn.enable')
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    })
+    const wallet = account()
+    await page.exposeFunction('testWallet', async ({ method, params }) => {
+      if (method === 'eth_requestAccounts') return [wallet.address]
+      if (method === 'eth_chainId') return '0x2105'
+      assert.equal(method, 'personal_sign')
+      assert.equal(params[1], wallet.address)
+      return wallet.signMessage({ message: { raw: params[0] } })
+    })
+    await page.addInitScript(() => {
+      window.ethereum = { request: window.testWallet }
+    })
+    // Keep this test focused on the provider. The full preview runs in network.mjs.
+    await page.route(games[1] + '.well-known/door.json', (route) =>
+      route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }),
+    )
+    const rally = games[2],
+      site = new URL(rally).origin,
+      issuer = new URL(api).origin
+    // Exercise the real game's public SDK without adding a debug global to the build.
+    await page.route(rally + 'play/race.js', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()) + '\nwindow.adapter = door;' })
+    })
+    const click = (text) => page.getByRole('button', { name: text, exact: true }).click()
+    const profile = () => page.locator('#passport').click()
+    const shot = async (name) => {
+      if (capture) await page.screenshot({ path: 'previews/' + name + '.png' })
+    }
+    const ready = async () => {
+      await page.locator('#loading').waitFor({ state: 'hidden' })
+      await page.locator('#title').getByText('Neon Rally').waitFor()
+      const frame = page.frames().find((f) => f.url().startsWith(rally + 'play/'))
+      assert.ok(frame)
+      await frame.waitForFunction(() => window.adapter?.active)
+      return frame
+    }
+    async function connected() {
+      await page.locator('#passport.connected').waitFor()
+      await page.locator('#panel').waitFor({ state: 'hidden' })
+      return ready()
+    }
+    try {
+      await page.goto(visit(rally))
+      let frame = await ready()
+      assert.equal(
+        requests.some((r) => r.startsWith(api)),
+        false,
+      )
+      await profile()
+      await shot('guest')
+      await click('Create a passkey')
+      await page.getByLabel('Display name', { exact: true }).fill('Mira')
+      await click('Create passkey')
+      frame = await connected()
+      console.log('registered with a discoverable passkey')
+      assert.equal(await frame.evaluate(() => adapter.player), null)
+      assert.ok(
+        await frame.evaluate(() =>
+          adapter.ticket().then(
+            () => false,
+            () => true,
+          ),
+        ),
+      )
+      await profile()
+      await shot('traveler')
+      await page.getByText('Game access', { exact: true }).click()
+      await shot('consent')
+      for (const box of await page.getByRole('checkbox').all()) await box.check()
+      await click('Save permissions')
+      await frame.waitForFunction(() => adapter.player?.name === 'Mira')
+      const ticket = await frame.evaluate(() => adapter.ticket())
+      assert.equal(ticket.world, site)
+      assert.equal(ticket.issuer, issuer)
+      const principal = await gameVerifier(issuer, site)(ticket.token)
+      assert.equal(principal.subject, ticket.subject)
+      assert.equal(await frame.evaluate(() => sessionStorage.length), 0)
+      assert.ok(
+        await frame.evaluate(() => Object.keys(window.adapter.player).sort().join(',') === 'color,name'),
+      )
+      assert.ok(!requests.some((url) => url.includes(ticket.token) || url.includes(wallet.address)))
+      await frame.evaluate(async () => {
+        await adapter.save({ checkpoints: 5 }, 'test', 0)
+        await adapter.collect({ id: 'test', name: 'Race entry', icon: 'flag' })
+        await adapter.submit(410, 'sprint')
+      })
+      const revoked = async () =>
+        (await fetch(api + 'v1/player', { headers: { Authorization: 'Bearer ' + ticket.token } })).status
+      assert.equal(await revoked(), 200)
+      await page.locator('#favorite').click()
+      await profile()
+      await page.getByText('Account settings', { exact: true }).click()
+      await page.getByText('Merge bookmarks', { exact: true }).click()
+      await page.getByText('Bookmarks merged.').waitFor()
+      const download = page.waitForEvent('download')
+      await page.getByText('Download my data', { exact: true }).click()
+      const archive = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+      assert.equal(archive.player.name, 'Mira')
+      assert.equal(archive.inventory[0].id, 'test')
+      assert.ok(archive.saves.find((s) => s.world === '').data.bookmarks[0].href === rally)
+      assert.ok(!JSON.stringify(archive).includes(ticket.token))
+      await click('Link wallet')
+      await click('Continue to wallet')
+      await page.getByText('Ethereum wallet', { exact: true }).waitFor()
+      console.log('linked a test wallet on Base and exported data')
+      await page.reload()
+      frame = await connected()
+      assert.equal((await frame.evaluate(() => adapter.load('test'))).data.checkpoints, 5)
+      assert.equal((await frame.evaluate(() => adapter.inventory()))[0].id, 'test')
+      assert.equal((await frame.evaluate(() => adapter.scores('sprint'))).find((r) => r.mine).score, 410)
+      await profile()
+      await page.getByText('Game access', { exact: true }).click()
+      await click('Revoke access')
+      await frame.waitForFunction(() => adapter.player === null)
+      assert.ok(
+        await frame.evaluate(() =>
+          adapter.ticket().then(
+            () => false,
+            () => true,
+          ),
+        ),
+      )
+      assert.notEqual(await revoked(), 200)
+      assert.equal((await frame.evaluate(() => adapter.load('test'))).data, null)
+      await profile()
+      await click('Sign out')
+      await page.locator('#passport:not(.connected)').waitFor()
+      await ready()
+      await profile()
+      await click('Sign in with a passkey')
+      frame = await connected()
+      assert.equal(await frame.evaluate(() => adapter.player), null)
+      assert.ok((await page.locator('#passport').getAttribute('title')).includes('Mira'))
+      await profile()
+      await click('Sign out')
+      await page.locator('#passport:not(.connected)').waitFor()
+      await ready()
+      await profile()
+      await click('Use an Ethereum wallet')
+      await click('Continue to wallet')
+      frame = await connected()
+      assert.ok((await page.locator('#passport').getAttribute('title')).includes('Mira'))
+      console.log('verified both sign-ins return to the same traveler with access still revoked')
+      await profile()
+      await page.getByText('Account settings', { exact: true }).click()
+      await click('Delete traveler')
+      await page.getByPlaceholder('Type DELETE to confirm').fill('DELETE')
+      await click('Permanently delete traveler')
+      await page.locator('#passport:not(.connected)').waitFor()
+      await ready()
+      assert.deepEqual(errors, [])
+    } catch (error) {
+      console.error((await page.locator('body').innerText()).slice(-450))
+      await shot('identity-error')
+      throw error
+    }
+  },
+)
