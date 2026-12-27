@@ -114,7 +114,6 @@ button[aria-pressed='true'] {
 #look {
   z-index: 10;
   cursor: grab;
-  background: linear-gradient(#100e222e, transparent 18%, transparent 78%, #12102962);
 }
 #look:active {
   cursor: grabbing;
