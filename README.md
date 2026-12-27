@@ -4,11 +4,16 @@ A doorway connects a Three.js village to a Godot sky garden. Each game is a sepa
 
 [Connect your own game](PROTOCOL.md)
 
-## Run both sites
+## Try it without building
 
-If you have the prebuilt sites ZIP, extract it and run `python3 serve.py --open`. The launcher picks two free local ports and opens the coast with the garden URL already filled in. On Windows you can use `py serve.py --open`.
+Sign in to GitHub, open the latest successful [build](https://github.com/mwufi/openworld/actions/workflows/round-trip.yml) and scroll to **Artifacts**. Download and extract **OpenWorld** to play, or **Walkthrough** for a recording and screenshots.
 
-To build from source, use Node.js 22.13 or newer, a POSIX shell and [Godot 4.7.2](https://godotengine.org/) with matching web export templates. Set `GODOT` if your editor binary has a different name. Python 3.7 or later runs the local launcher.
+- **Play offline** by opening `Doorway.html` in a browser with WebGL 2.
+- **Try two independent sites** by extracting `OpenWorld-sites.zip` and running `python3 serve.py --open` in the extracted folder. On Windows, use `py serve.py --open`. The launcher picks two free local ports and opens the coast with the garden URL already filled in.
+
+## Build from source
+
+Use Node.js 22.13 or newer, a POSIX shell and [Godot 4.7.2](https://godotengine.org/) with matching web export templates. Set `GODOT` if your editor binary has a different name. Python 3.7 or later runs the local launcher.
 
 ```sh
 npm ci
