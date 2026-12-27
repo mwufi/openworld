@@ -1,10 +1,10 @@
 # Open World
 
-Start in a Godot garden, walk through a Three.js seaside village and drive into a Canvas 2D race. Door is a separate web client. Each game has its own URL, rules and renderer. You can also start at any game and walk out through its doors.
+Walk from a Godot garden through a Three.js village and into a Canvas 2D race. **Door** is the web client that lets the three games meet. Each game has its own URL, renderer, controls and rules. Your device runs the games locally. The door carries camera and input messages, with no video stream.
 
 ## Run Door with OrbStack
 
-Start OrbStack, then run these commands in Terminal. You only need Git and OrbStack on your Mac.
+Start OrbStack and run these commands in Terminal. You only need Git and OrbStack on your Mac.
 
 ```sh
 git clone https://github.com/mwufi/openworld.git
@@ -12,79 +12,71 @@ cd openworld
 docker compose up --build --wait
 ```
 
-Open [Door](http://localhost:8080/) and hold **W**. Press **E** for crystal rain, blueprint mode or a speed boost. Press **T** to turn around and **W** to return. **L** opens the address bar, **B** shows keepsakes and **H** shows the controls.
+Open [Door](http://localhost:8080/) in a browser with WebGL 2. Hold **W** through both arches. Drag to look, use **A** and **D** to steer and press **T** to turn around. Hold **W** again to return.
 
-- [Sky Garden](http://localhost:8081/), [Azure Coast](http://localhost:8082/) and [Neon Rally](http://localhost:8083/) each include a guest viewer. You can play without an account or the [identity service](api/README.md).
-- The first build downloads about 1.36 GB for Godot and its export templates. Docker caches them. To start just the race, run `docker compose up --build --wait rally`.
-- To change ports, set `BROWSER_PORT`, `GARDEN_PORT`, `COAST_PORT`, `RALLY_PORT` or `API_PORT` before building. For example, `BROWSER_PORT=9080 docker compose up --build --wait` puts Door at [localhost:9080](http://localhost:9080/).
-- To stop all five services, run `docker compose down`. The player database stays in the named volume.
+| Start anywhere | E | V | Try this |
+| --- | --- | --- | --- |
+| [Sky Garden](http://localhost:8081/) · Godot | Crystal rain | Pinball table | Fly with Space and descend with Shift. Pick up the star on the way out. |
+| [Azure Coast](http://localhost:8082/) · Three.js | Blueprint | Travel pass | Look through the arch while holding the pass. The other game stays in color. |
+| [Neon Rally](http://localhost:8083/) · Canvas 2D | Boost | Top runs | Collect gold gems and dodge barriers. Finish the race for a cup. |
 
-Run `npm ci && npm run build:sites && npm run preview:sites` to serve the guest sites without Docker. This requires Node 24, Godot 4.7.2 and matching web templates, and Python 3.
+**L** opens the address bar. **H** shows controls. **R** restarts the current game. **I** shows the frame rate. On a phone, use the stick to move and drag the view to look around.
 
-## Original two-world demo
+You can start on any of the three game sites as a guest. Each includes a copy of the viewer. Crossing a door changes the fragment of the current URL, so you stay on the same site and Back works. Copy link shares the game and entrance. A localhost link only works on a machine running the demo.
 
-The original standalone version and [v1 protocol](PROTOCOL.md) remain available. The instructions below are for that demo.
+If you only want to play as a guest, download **OpenWorld** from a [successful build](https://github.com/mwufi/openworld/actions/workflows/round-trip.yml). Extract the included `Door-sites.zip` and run `python3 serve-sites.py --open` in that folder. This version has all three games and local progress. Use Compose for sign-in and parties.
 
-## Try it without building
+## Take something with you
 
-Sign in to GitHub, open the latest successful [build](https://github.com/mwufi/openworld/actions/workflows/round-trip.yml) and scroll to **Artifacts**. Download and extract **OpenWorld** to play, or **Walkthrough** for a recording and screenshots.
+After picking up the garden star, open **B** to check your keepsakes. In Rally, press **P**, choose **Neon Rally**, check **See all my keepsakes** and save. The star appears on the car. Revoke access and it disappears. Rally decides what the star does. The player’s ability to fly stays in the garden.
 
-- **Play offline** by opening `Doorway.html` in a browser with WebGL 2.
-- **Try two independent sites** by extracting `OpenWorld-sites.zip` and running `python3 serve.py --open` in the extracted folder. On Windows, use `py serve.py --open`. The launcher picks two free local ports and opens the coast with the garden URL already filled in.
+- Guest progress stays in that browser on that site. The [Door client](http://localhost:8080/) also lets you create an account with a passkey or sign in with an Ethereum wallet. A wallet on Base works without payment or an on-chain transaction.
+- **P** opens your profile. Under **Playing now**, choose what the game can use. Check the site address before granting access. Select a connected game to change or revoke access. Each connected game origin gets a different player ID. A game can use [Sign in with Door](http://localhost:8083/club/) on its own website.
+- Press **M** to start a private party. Try joining from a second tab. Party members share their display names, colors and locations and can follow each other into games. This is presence only. Games still run their own multiplayer simulations.
 
-## Build from source
+The [player service](api/README.md) runs locally on port 8084. It’s optional for travel and local play. Sign-in, cloud saves, shared scores and parties need the service. This repo contains a self-hosted reference implementation.
 
-Use Node.js 22.13 or newer, a POSIX shell and [Godot 4.7.2](https://godotengine.org/) with matching web export templates. Set `GODOT` if your editor binary has a different name. Python 3.7 or later runs the local launcher.
+## Connect another game
+
+```js
+door.addDoor({ id: 'race', href: 'http://localhost:8083/#start' })
+```
+
+That’s the link from a game already running the adapter. Draw an arch at the exit and walk through it. Door discovers the destination and offers a route back. To make a new game walkable, publish a small manifest and connect the camera and input loop. You can also link to ordinary web games with a confirmed new-tab handoff.
+
+- [Doorway v2](PROTOCOL.md) covers hosting, engine integration, transparent openings and the message protocol.
+- [Test track](examples/hello/play/index.html) is a fourth, independent game. Run `npm run example` with Node 24 and paste `http://localhost:8085/` in Door. Run `npm run check:world -- http://localhost:8085/` to check its manifest and response headers.
+- [Player API](api/README.md) covers passkeys, optional wallet login, OAuth with PKCE, game tickets and saves. [Backend verification](api/examples/verify.js) maps a verified identity to your own player record.
+- The [original two-game demo](docs/legacy.md) and its [v1 protocol](docs/doorway-1.md) remain available, including the single-file offline build.
+
+## Run the pieces separately
+
+The first Docker build downloads about 1.36 GB for Godot and its web templates. Later builds reuse that layer. Run `docker compose up --build --wait rally` for just the race. If a destination is offline, its door stays closed. Start the missing service and select the door’s retry prompt.
+
+Set `BROWSER_PORT`, `GARDEN_PORT`, `COAST_PORT`, `RALLY_PORT` or `API_PORT` before building to change the links and ports. For example, `BROWSER_PORT=9080 docker compose up --build --wait` puts Door at [localhost:9080](http://localhost:9080/). Run `docker compose down` to stop everything. The SQLite player database stays in the `players` volume.
+
+For a source build without Docker use Node 24, Godot 4.7.2 with matching web templates and Python 3.
 
 ```sh
 npm ci
-npm run build
-python3 tools/serve.py --open
+npm run build:sites
+npm run preview:sites
 ```
 
-You can also open the generated `dist/Doorway.html` in a recent browser with WebGL 2. That convenience copy embeds both sites, including the WebAssembly runtime. Use the two-site launcher to test hosting and origin boundaries.
+For independent hosting, publish each folder under `dist/sites/` on its own origin, including hidden files. The build accepts `BROWSER_ORIGIN`, `GARDEN_ORIGIN`, `COAST_ORIGIN`, `RALLY_ORIGIN` and `API_ORIGIN` as full origins without trailing slashes. Configure the provider separately. The [launcher](tools/serve-sites.py) is for localhost builds. Set `DOOR_GUEST_ONLY=1` to build without sign-in, parties or links to the account service. `npm run bundle` packages that edition and the original two-game demo.
 
-## Try the same controls in each world
+## Verify a build
 
-1. Press **E** on the coast to switch to the blueprint. The garden stays in color. Press **V** to bring up a travel pass. Type on it, select text or change its tint. Press **Enter** after typing.
-2. Hold **W** to cross the arch. With inspection on, the pass gives way to a Godot pinball table. **E** drops crystals into the 3D garden and adds four balls to the 2D table.
-3. Press **V** to put the table away. Walk into the star, rise with **Space**, then descend with **Shift**. Press **T** to turn around and walk home. The coast remembers blueprint mode. You keep the star and lose flight.
-4. Press **L** or click the link icon to see each origin and the live renderer or physics counts. Open the destination on its own to try it without the coast.
+`npm test` runs the client and SDK tests. Run `npm ci --prefix api && npm test --prefix api` for the service tests. With Compose running, use Chromium or set `CHROMIUM_PATH`. Install both sets of npm dependencies first.
 
-Use **WASD** to walk, drag to look, and press **R** to restart. On touchscreens, use the joystick and swipe to look. The cube button toggles inspection.
-
-## Point an arch at another game
-
-Build and deploy either directory on its own. The two outputs can go to different providers.
-
-| Site | Build | Publish |
-| --- | --- | --- |
-| Azure Coast | `npm ci && npm run build:coast` | `dist/coast/` |
-| Sky Garden | `sh tools/export.sh` | `dist/garden/` |
-
-The coast build requires no Godot installation. The garden export requires no Node installation. Each site serves all its own assets. Allow embedding on the garden host and serve `.wasm` files as `application/wasm`.
-
-Paste the game page URL into **World URL** on the coast or share a link like this one.
-
-```text
-https://coast.example/?door=https%3A%2F%2Fgarden.example%2F
+```sh
+npm run test:network
+npm run test:occlusion
+npm run test:links
+npm run test:identity
+npm run test:login
+npm run test:party
+npm run bench
 ```
 
-You can set `VITE_DOOR_URL` when building the coast to give it a default destination. The query parameter takes precedence. Pressing **Connect** loads a new world without rebuilding or reloading the coast.
-
-A plain Godot web export needs an adapter. The [protocol guide](PROTOCOL.md) describes how to map camera poses into your level, receive controls and report the exit. [garden/doorway.js](garden/doorway.js) speaks the protocol. [garden/game.js](garden/game.js) connects it to GDScript.
-
-## What the demo verifies
-
-The coast creates a sandboxed iframe at the destination URL and transfers a message port to that origin. The games exchange camera poses, movement, actions and a star pickup. [The coast](src/portal.js) projects the arch into screen coordinates and uses a CSS polygon to clip the far view. The canvases swap places as the camera crosses the threshold. No video or pixel buffers cross the link.
-
-The [travel pass](src/css-exhibit.js) uses Three.js CSS3DRenderer to position real HTML inputs. A fragment shader alone can’t create a browser selection, focus an input or open a native color picker. The [Godot table](godot/viewport_exhibit.gd) runs a separate World2D with RigidBody2D collisions inside a SubViewport. Godot maps the texture onto a 3D quad while [RigidBody3D crystals](godot/crystal_shower.gd) bounce in the surrounding world. The counts come from the engines. Another program could imitate the appearance. To check which engine produced it, open your browser’s Network panel and look for `world.wasm` and `world.pck` on the garden’s origin. You can also inspect the pass in the coast’s DOM.
-
-This prototype keeps both runtimes resident and uses a clear opening because they don’t share a depth buffer. The views may lag each other under load. Movement and scenery collisions are simplified. The star is session-local. Engine labels and pickups are reported by the game, so only connect games you trust.
-
-## Check the build
-
-- `npm test` covers portal projection, movement, URLs, message ordering and exit validation.
-- After building, `npm run test:browser` walks between two sites and checks standalone Godot play. `npm run test:offline` loads the single HTML document into an offline tab. Set `CHROMIUM_PATH` if Chromium is outside the usual locations.
-- `npm run bundle` generates the two static sites, offline HTML and a launcher ZIP. It requires the `zip` command.
-- `npm run tour` records the two-site walk to `previews/walk.mp4` with Chromium and FFmpeg at 20 fps. Set `CHROMIUM_PATH` if your browser isn’t at `/usr/bin/chromium`. Use `PREVIEWS=1 npm run test:browser` for screenshots.
+[Rendering checks](docs/rendering.md) explain how the screenshot and frame-rate tests work. The client and games run on independent clocks, so fast turns can still expose a frame of lag. The current protocol handles a shared arched entrance and one level of live previews. Collision, authority and anti-cheat stay with each game. Treat demo scores and ordinary keepsakes as player-reported.

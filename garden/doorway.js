@@ -1,6 +1,6 @@
 // Doorway v1 guest adapter. No dependency on the host or on a rendering engine.
 // The adapter owns the portal-relative pose. Your game calls present after
-// applying its own movement rules. See PROTOCOL.md for the wire format.
+// applying its own movement rules. See docs/doorway-1.md for the wire format.
 function joinDoorway() {
   const embedded = window.parent !== window
   let port,

@@ -1,49 +1,131 @@
-# Connect your game to Doorway v1
+# Doorway v2
 
-The Three.js coast loads your game in a full-window iframe and clips the view to the arch. Your game renders its own scene and controls movement inside. A URL works once the page speaks `doorway/1`.
+A door links one game URL to another. The browser loads both games locally and lines up their cameras. The player can walk into a world whose developer has never heard of the world they came from.
 
-## Host the page
+Use the smallest integration that fits.
 
-Serve the HTML and assets on a separate HTTPS origin. For local testing, HTTP works on `localhost`, `127.0.0.1` or `[::1]` with a different port. Use the final URL without credentials or redirects to another origin. Press **L** on the coast and paste it into **World URL**, or append `?door=https%3A%2F%2Fgame.example%2F` to the coast URL.
+| You want to… | What you need |
+| --- | --- |
+| Link to a game that already supports Door | Add its URL to your game’s doors. No changes on the other end. |
+| Link to ordinary HTML | Use `mode: "link"`. The player confirms before opening a new tab. |
+| Let someone walk into your game | Publish a manifest and connect your camera and input loop. |
+| Sign in players on an existing website | Use [Sign in with Door](api/README.md#sign-in-from-an-existing-website). You can skip the manifest, frames and rendering protocol. |
 
-Static hosting works. Allow the coast in your CSP `frame-ancestors` policy and avoid `X-Frame-Options` settings that block embedding. Serve WebAssembly as `application/wasm`. The iframe gets `allow-scripts allow-same-origin`. Keep controls on the coast while embedded since pointer events go there.
+## Try a fourth game
 
-## Connect and render
+Start the [Compose demo](README.md#run-door-with-orbstack). Run `npm run example` with Node 24. In [Door](http://localhost:8080/), press **L**, enter `http://localhost:8085/` and press **Enter**. Walk forward to see the ordinary link. Press **T** and walk into Neon Rally. Turn around again to return to the test track. Rally has no hardcoded link to this example.
 
-Copy [doorway.js](garden/doorway.js) into your game and load it as a classic script. Call `joinDoorway()` before the page finishes loading. Supply your own `resetWorld`, `step` and `render` functions.
+See the [example manifest](examples/hello/.well-known/door.json), [game loop](examples/hello/play/index.html) and [simple projection](examples/hello/play/draw.js). To check a deployment, run `npm run check:world -- https://play.example/game/#pier`. The checker validates discovery, the entrance and common embedding headers. Open the URL it prints to test the live handshake.
 
-```js
-const game = joinDoorway()
-const info = { name: 'Night Market', engine: 'WebGL', action: 'Ring bell', flight: false }
+## Host a world
 
-function draw(dt) {
-  if (game.reset) resetWorld()
-  if (game.inside) step(game, dt) // Update game.pose and game.star
-  game.action = game.reset = false
-  render(game.pose)
-  game.present(info, game.pose, game.star)
+At `https://play.example/game/`, serve `/game/.well-known/door.json` with anonymous CORS, for example `Access-Control-Allow-Origin: *`. The browser fetches it without credentials, redirects or a referrer. Keep it under 64 KiB.
+
+```json
+{
+  "protocol": "doorway/2",
+  "name": "Pier",
+  "runtime": "./play/",
+  "start": { "z": 4 },
+  "entrance": "pier",
+  "doors": [
+    { "id": "pier" },
+    { "id": "race", "z": 8, "yaw": 3.141592654, "href": "https://race.example/#start" },
+    { "id": "club", "mode": "link", "x": 6, "z": 4, "yaw": -1.570796327, "href": "./club/" }
+  ]
 }
 ```
 
-Call `draw` every frame, even during previews. Use your own clock. Read `game.axes.forward`, `side` and `lift` in the range −1 to 1. Positive means forward, right and up. **E** sets `game.action` once. **V** toggles `game.inspect`. Set `flight` to true for touch flight controls. For standalone play, add local input when `!game.embedded`. See [the Godot bridge](garden/game.js) and [its movement code](godot/main.gd).
+- A bare game URL starts at `start`. An incoming connection targets the named fragment, or `entrance`, which defaults to the first door. A door with no `href` accepts arrivals. The browser temporarily routes the incoming door back to the previous game. Forward travel pushes that route onto a private stack and returning pops it. The manifest stays unchanged.
+- A directory URL needs a trailing slash. Door also accepts the discovery URL or a direct JSON URL. Relative paths resolve against the game URL. The runtime must share its origin. Up to 32 doors may have distinct IDs that match `[a-zA-Z][a-zA-Z0-9_-]{0,47}`. An optional `name` labels a door. A world can include a six-digit hex `color` and an optional `permissions` list.
+- Serve games and the browser on separate HTTPS origins. Loopback HTTP works locally. Allow the intended browsers in the runtime’s `frame-ancestors` policy. Serve WASM as `application/wasm`. The manifest needs CORS, the framed runtime needs permission to be embedded. The [reference configuration](tools/site.conf) keeps the top-level viewer and sign-in page out of frames.
+- A game may ship a guest viewer on its own site. Keep account login on a trusted, separate browser origin. Treat games on the same origin as a single security principal, even under different paths.
 
-## Align the arch
+## Connect an engine
 
-Each pose contains `{x, y, z, yaw, pitch, fov}`. Put the origin at the threshold’s floor center. X points right, Y up and negative Z into your game. At zero rotation the camera faces negative Z. Apply yaw about Y then pitch about local X in radians. Match the iframe aspect ratio and vertical field of view in degrees. If your game uses centimeters and the door is at `(500, 0, 0)`, map `x` to `500 + 100 * x` and invert with `(worldX - 500) / 100`. Convert all axes back before reporting the pose.
+Copy [door.js](sdk/door.js) and [geometry.js](sdk/geometry.js) together. There are no package dependencies. Create the adapter while loading the runtime, before the iframe load event. Call `ready` once your renderer can answer. Use your own movement and rendering functions in this loop.
 
-The opening is 3.6 units wide with a semicircle of radius 1.8 above straight sides 3.1 high. Keep `z < 0` inside until the player can walk out. **Before calling `present`**, check `abs(x) <= 1.6` and `abs(y - 1.6) <= 0.1`. On crossing, set `y = 1.6` and `z = 0`. The adapter sends an exit automatically at nonnegative Z. The coast rejects exits past `z = 0.5` or outside those bounds.
+```js
+import { createDoor } from './sdk/door.js'
 
-## Implement the messages directly
+const door = createDoor()
+door.ready({ engine: 'My engine', action: 'Jump' })
+let last = performance.now()
 
-On iframe load the parent sends `{type: 'connect', protocol: 'doorway/1'}` by window message. Verify the parent window, allowed origin and protocol. Use `event.ports[0]` for everything else. Send `ready` once with `protocol: 'doorway/1'`, `name`, `engine`, `action` (strings up to 36 characters each) and optional `flight`. Send `{type: 'error'}` on startup failure.
+function tick(now) {
+  requestAnimationFrame(tick)
+  const dt = Math.min(0.1, (now - last) / 1000)
+  last = now
+  if (!door.visible) return
 
-| Parent message type | Guest response |
+  const p = { ...door.pose }
+  if (door.active && !door.paused) {
+    movePlayer(p, door.axes, dt)
+    if (door.action) jump()
+    door.action = false
+  }
+  drawWorld(p)
+  door.present(p)
+}
+requestAnimationFrame(tick)
+```
+
+Use the supplied pose exactly in previews. In active play, the browser owns looking and FOV. Your simulation owns position, speed, collisions and abilities. `forward`, `side` and `lift` range from −1 to 1, positive forward, right and up. `action` latches **E** until consumed. `inspect` tracks **V**. A game can advertise `movement`, `flight`, `inspect` and an arrival `hint`. Use `door.on('enter', fn)` to place an existing character and `door.on('leave', fn)` to clear private displays. Other events include `reset`, `player`, `suspend` and `stay`.
+
+Use `door.addDoor({ id: 'west', x: -6, yaw: Math.PI / 2, href: 'https://other.example/' })` to add or replace an exit at runtime. Remove it with `door.removeDoor('west')`. The game draws the frame and decides when its player can reach the exit.
+
+## Align the cameras
+
+A pose is `{ x, y, z, yaw, pitch, fov }`. Positions are in meters. Y points up. At zero rotation the camera looks along negative Z. Apply yaw around Y then pitch around local X in radians. Match the viewport aspect ratio and the vertical FOV in degrees.
+
+Each door’s position is its floor center. Its local positive Z faces into the walkable area. At yaw zero a player on positive Z walks toward negative Z to leave. The arch is 3.6 m wide with 3.1 m straight sides and a semicircle of radius 1.8 m. Door converts the camera into entry coordinates, turns it half a turn, then places it in the other world. The result preserves pitch, FOV, height and side-to-side movement.
+
+- `door.open(id)` tells you when a crossing is possible. Block travel through a missing or loading destination. At eye height 1.6 m (±0.1 m), within 1.6 m of center, step through to local Z between 0 and −0.65 m. Substep faster motion so the camera can’t skip the threshold. The SDK sends the crossing automatically from `present`. A trigger can also call `door.cross(id)` at the threshold.
+- The reference browser checks recent input, pose continuity and entrance bounds. A rejected crossing sends `stay`. An accepted crossing transfers control and releases the old game’s input and player data. Games decide which local abilities to grant. Flight, vehicle speed and private state don’t transfer automatically.
+- The browser keeps Back and Forward entries in the current tab and changes the URL fragment without a page reload. The share button copies the public game and entrance URL. A copied link omits the route, live position and player.
+
+## Stop scenery showing through doors
+
+The default mode clips the preview to an arch above the game. It works for a clear sightline. If your player can hold an object up, approach from behind a tree, or open a HUD over the doorway, opt into `door.ready({ composite: 'cutout' })`.
+
+1. Keep the runtime page transparent and draw an opaque world. When `door.hasView(id)` is true, make the opening transparent in your own renderer. The browser puts the destination behind your frame. An open link, a loading scene or an exit behind you can have no view. Never make a hole just because `open` is true.
+2. In 3D, test the opening against local depth. Draw nearer geometry normally. In 2D, cut the opening out of the background before drawing foreground sprites. Keep held objects and controls above it. See [Three.js](src/opening.js), [Godot](godot/opening.gdshader) and [Canvas 2D](worlds/rally/road.js).
+3. In the destination preview the camera starts outside the entrance. Clip away geometry between that virtual eye and the threshold. Otherwise a building behind the entrance can fill the view. Keep drawing the scene beyond it.
+4. `door.bounds` optionally gives normalized preview bounds `[left, top, right, bottom]` for culling. Keep the same camera projection. `door.occluded` indicates that a painted opening fills the screen. In cutout mode you may hide the underlying scene if no foreground geometry is needed. Keep the HUD and simulation alive. Continue sending frames even when reusing a cached drawing.
+
+The reference browser considers nearby doors within 28 m, shows at most two distinct previews, and keeps up to four games resident when idle worlds are available to evict. It doesn’t exchange video, colors, depth buffers or engine objects.
+
+## Implement the messages yourself
+
+On iframe load the browser sends `{ type: 'connect', protocol: 'doorway/2' }` via `postMessage` to the declared runtime origin. Verify the parent window and origin. The SDK compares the origin with the origin-only referrer. Use `event.ports[0]` for all further messages. The browser uses a sandbox with scripts and the game’s own origin enabled. It forwards controls and keeps the frame inert.
+
+| Direction | Message | Meaning |
+| --- | --- | --- |
+| Game → browser | `ready` | Include `protocol`, `engine` and optional capabilities above. Send `error` for startup failure. |
+| Browser → game | `preview` | Draw `pose` with optional `bounds`. No movement or player access. |
+| Browser → game | `activate` | Start at `pose` with `doors`, optional `reset`, `player` and `bag`. |
+| Browser → game | `input` | Read axes, yaw, pitch, FOV, `action`, `inspect`, `paused` and `occluded`. |
+| Browser → game | `doors` | Replace local geometry, traversable IDs in `open` and visible cutout IDs in `views`. |
+| Game → browser | `frame` | Return `pose`, boolean `active` and optional `stats`. First preview frame opens the door. |
+| Game → browser | `cross` | Send `door` and `pose` once. Wait for `stay` with corrected pose, or a new visit. |
+| Browser → game | `suspend` | Stop drawing, clear controls and forget player information. |
+| Game → browser | `register` or `remove` | Supply a `door` definition or its `id`, respectively. |
+| Browser → game | `player` | Replace `player` and `bag` after a permission, profile or inventory change. |
+| Game → browser | `request` | Supply integer `id`, `method` and `args` while active. |
+| Browser → game | `response` | Match `id` and read either `value` or `error`. |
+
+Echo the browser’s integer `visit` in frames, crossings and requests. A later visit invalidates previous input and pending requests. The reference client waits up to 60 seconds for startup and 20 seconds between frames while visible. Send finite values, pitch within ±π/2, FOV from 20 to 135 and positions less than 10,000 m from the origin. See [Peer](browser/peer.js), [Navigation](browser/navigation.js) and the [geometry helpers](sdk/geometry.js).
+
+## Optional player services
+
+Declare only the permissions you need. `door.connect()` opens a consent request in response to a player choice. A decline can return `null`. A successful grant is scoped to this game origin. The browser never sends an account session or wallet to a game. Use `door.ticket()` when your own server requires verified identity.
+
+| SDK | Effect |
 | --- | --- |
-| `preview` | Render the supplied `pose` and `star` without moving. Reply with `frame` and `inside: false` to open the arch. |
-| `enter` | Start a new visit at the supplied `pose` with the supplied `star`. Report `inside: true`. |
-| `input` | Apply `forward`, `side`, `lift`, `yaw`, `pitch`, `fov`, `action` and `inspect` for the current visit. |
-| `reset` | Clear local progress and return to preview. |
+| `door.player` | With `profile`, read a display name and color. Otherwise null. |
+| `door.load(slot)`, `door.save(data, slot, version)` | Local by default. The `saves` grant enables cloud storage. Reload on version conflict. |
+| `door.collect({ id, name, icon })` | Add a keepsake under this game’s origin. The `souvenirs` grant also saves finds from this game online. |
+| `door.bag`, `door.inventory()` | A game can see its own local finds. The `inventory` grant reveals items and issuing origins across games. |
+| `door.submit(score, board)`, `door.scores(board)` | Local personal best, or the game’s leaderboard with `scores`. |
 
-The parent advances the integer `visit` on entry, accepted exit and restart. Echo it unchanged. Ignore older visits and accept input only while inside the matching visit. Send `{type: 'frame', visit, inside, pose, star}` with optional `stats` text. To leave, send one `exit` with the same fields and **still set `inside: true`**. Wait for the next preview. Set `star` to true on pickup. The coast keeps it until restart or reconnect.
-
-Send `ready` within 55 seconds and keep sending frames within 16 seconds of each other. Use finite pose values, a position less than 10,000 units from the origin, pitch within ±π/2 and FOV from 20 to 135 degrees. The views share no depth buffer, physics or arbitrary inventory. Keep the sightline through the opening clear.
+The [identity guide](api/README.md) covers game-specific IDs, signed tickets, provider discovery, login, revocation, API calls and parties. A guest never needs the service. See [Doorway v1](docs/doorway-1.md) for the older two-site protocol.
