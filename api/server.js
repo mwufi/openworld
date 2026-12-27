@@ -1,0 +1,38 @@
+import { createServer } from 'node:http'
+import { pathToFileURL } from 'node:url'
+import { origin, router, store as openStore } from './core.js'
+import { authentication } from './auth.js'
+
+export async function provider({
+  client = 'http://localhost:8080',
+  issuer = 'http://localhost:8084',
+  file = ':memory:',
+} = {}) {
+  origin(client)
+  origin(issuer)
+  const store = openStore(file)
+  const { route, handler } = router({ client, store })
+  const app = { route, client, issuer, store }
+  const auth = authentication(app)
+  const capabilities = { protocol: 'door-identity/1', issuer, client, methods: auth.methods }
+  route('GET', '/health', 'public', () => ({ ok: true }))
+  route('GET', '/.well-known/door-provider.json', 'public', () => capabilities)
+  route('GET', '/', 'public', () => ({ name: 'Door', discovery: '/.well-known/door-provider.json' }))
+  const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, handler)
+  server.on('close', () => store.db.close())
+  return { server, capabilities }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.umask(0o077)
+  const env = process.env
+  const { server, capabilities } = await provider({
+    file: env.DOOR_DB || 'data/door.sqlite',
+    client: env.DOOR_CLIENT,
+    issuer: env.DOOR_ISSUER,
+  })
+  server.listen(Number(env.PORT || 8084), env.HOST || '127.0.0.1', () => {
+    console.log('Door provider', capabilities.issuer, 'for', capabilities.client)
+  })
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close())
+}

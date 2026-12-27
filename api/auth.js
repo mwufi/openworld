@@ -1,0 +1,201 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from '@simplewebauthn/server'
+import { getAddress, isAddress, verifyMessage } from 'viem'
+import { createSiweMessage } from 'viem/siwe'
+import { bearer, check, digest, label, Problem, profile, secret, session } from './core.js'
+
+const ttl = 180_000
+const lifetime = 12 * 60 * 60 * 1000
+
+export function authentication({ store, client, issuer, route }) {
+  const { one, run, all, write } = store
+  const rpID = new URL(client).hostname
+  const pending = new Map()
+  const attempts = new Map()
+  const methods = {
+    register: {
+      async start({ name, link }) {
+        const options = await generateRegistrationOptions({
+          rpID,
+          rpName: 'Door · ' + new URL(issuer).host,
+          userName: name + ' · ' + randomBytes(3).toString('hex'),
+          userDisplayName: name,
+          timeout: ttl,
+          supportedAlgorithmIDs: [-7, -257, -8],
+          authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+          excludeCredentials: link
+            ? all("SELECT id FROM logins WHERE player=? AND kind='passkey'", link.player).map((r) => ({
+                id: r.id.slice(2),
+              }))
+            : [],
+        })
+        return { options }
+      },
+      async verify({ options }, response) {
+        const result = await verifyRegistrationResponse({
+          expectedChallenge: options.challenge,
+          expectedOrigin: client,
+          expectedRPID: rpID,
+          response,
+          requireUserVerification: true,
+          supportedAlgorithmIDs: [-7, -257, -8],
+        })
+        check(result.verified)
+        const { id, publicKey, counter } = result.registrationInfo.credential
+        return { id: 'p:' + id, kind: 'passkey', publicKey, counter }
+      },
+    },
+    passkey: {
+      async start() {
+        return {
+          options: await generateAuthenticationOptions({ rpID, userVerification: 'required', timeout: ttl }),
+        }
+      },
+      async verify({ options }, response) {
+        const row = one('SELECT * FROM logins WHERE id=?', 'p:' + response.id)
+        check(row)
+        const { verified, authenticationInfo } = await verifyAuthenticationResponse({
+          credential: { id: response.id, publicKey: row.publicKey, counter: row.counter },
+          response,
+          expectedChallenge: options.challenge,
+          expectedOrigin: client,
+          expectedRPID: rpID,
+          requireUserVerification: true,
+        })
+        check(verified)
+        return { ...row, counter: authenticationInfo.newCounter, oldCounter: row.counter }
+      },
+    },
+    wallet: {
+      async start({ body, expires, link }) {
+        check(typeof body.address === 'string' && isAddress(body.address), 'Choose an Ethereum account.')
+        const address = getAddress(body.address)
+        check(Number.isSafeInteger(body.chainId) && body.chainId > 0, 'Invalid chain.')
+        const message = createSiweMessage({
+          domain: new URL(client).host,
+          uri: issuer + '/',
+          version: '1',
+          address,
+          chainId: body.chainId,
+          statement: link
+            ? 'Link this wallet to your Door player.'
+            : 'Sign in to Door. This does not authorize a transaction.',
+          nonce: randomBytes(16).toString('hex'),
+          issuedAt: new Date(),
+          expirationTime: new Date(expires),
+        })
+        return { options: { address, message } }
+      },
+      async verify({ options: { address, message } }, signature) {
+        check(typeof signature === 'string' && /^0x[0-9a-fA-F]{130}$/.test(signature))
+        check(await verifyMessage({ address, message, signature }))
+        return { id: 'w:' + address, kind: 'wallet' }
+      },
+    },
+  }
+  function clean() {
+    const now = Date.now()
+    for (const [id, challenge] of pending) if (challenge.expires <= now) pending.delete(id)
+    for (const [ip, bucket] of attempts) if (bucket.until <= now) attempts.delete(ip)
+    run('DELETE FROM sessions WHERE expires<=?', now)
+  }
+  function me(id) {
+    return {
+      ...profile(store, id),
+      issuer,
+      methods: all('SELECT kind,created FROM logins WHERE player=? ORDER BY created', id),
+    }
+  }
+  function createSession(player) {
+    const token = secret(),
+      expires = Date.now() + lifetime
+    run('INSERT INTO sessions VALUES (?,?,?)', digest(token), player, expires)
+    return { token, expires, player: me(player) }
+  }
+  function optionalSession(req) {
+    return req.headers.authorization ? session(store, bearer(req)) : null
+  }
+  route('POST', '/v1/auth/challenge', 'browser', async ({ req, body }) => {
+    clean()
+    const ip = req.socket.remoteAddress
+    const bucket = attempts.get(ip) || { count: 0, until: Date.now() + 60_000 }
+    check(
+      ++bucket.count <= 60 && pending.size < 2048,
+      'Too many sign-in attempts. Try again in a minute.',
+      429,
+    )
+    attempts.set(ip, bucket)
+    const method = body.method
+    check(typeof method === 'string' && Object.hasOwn(methods, method), 'Unknown sign-in method.')
+    const link = optionalSession(req)
+    check(!(link && method === 'passkey'), 'Choose register to add another passkey.')
+    const name = link ? profile(store, link.player).name : label(body.name ?? 'Explorer', 24)
+    const id = secret(),
+      expires = Date.now() + ttl
+    const entry = await methods[method].start({ name, link, body, expires })
+    pending.set(id, { ...entry, expires, method, name, session: link?.hash })
+    return { id, expires, options: entry.options }
+  })
+  route('POST', '/v1/auth/verify', 'browser', async ({ body, req }) => {
+    const entry = pending.get(body.id)
+    pending.delete(body.id)
+    const link = optionalSession(req)
+    check(entry && entry.expires > Date.now() && entry.session === link?.hash, 'Start sign-in again.', 401)
+    let credential
+    try {
+      credential = await methods[entry.method].verify(entry, body.response)
+    } catch {
+      throw new Problem(401, 'Could not verify this sign-in. Please try again.')
+    }
+    return write(() => {
+      if (link) session(store, bearer(req))
+      const known = one('SELECT * FROM logins WHERE id=?', credential.id)
+      if (entry.method === 'passkey') {
+        check(
+          known && credential.player === known.player && credential.oldCounter === known.counter,
+          'Please sign in again.',
+          401,
+        )
+        run('UPDATE logins SET counter=? WHERE id=?', credential.counter, credential.id)
+      }
+      if (known) {
+        check(!link && entry.method !== 'register', 'This sign-in is already linked.', 409)
+        return createSession(known.player)
+      }
+      const id = link?.player || randomUUID()
+      if (!link) run('INSERT INTO players VALUES(?,?,?,?)', id, entry.name, '#55d5b2', Date.now())
+      run(
+        'INSERT INTO logins VALUES(?,?,?,?,?,?)',
+        credential.id,
+        id,
+        credential.kind,
+        credential.publicKey ?? null,
+        credential.counter ?? null,
+        Date.now(),
+      )
+      return link ? { player: me(id) } : createSession(id)
+    })
+  })
+  route('GET', '/v1/me', 'account', ({ owner }) => me(owner.player))
+  route('PATCH', '/v1/me', 'account', ({ owner, body }) => {
+    const old = profile(store, owner.player)
+    const name = label(body.name ?? old.name, 24),
+      color = body.color ?? old.color
+    check(typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color), 'Use a six digit color.')
+    run('UPDATE players SET name=?,color=? WHERE id=?', name, color, old.id)
+    return me(old.id)
+  })
+  route('DELETE', '/v1/session', 'account', ({ owner }) => {
+    run('DELETE FROM sessions WHERE hash=?', owner.hash)
+  })
+  route('DELETE', '/v1/me', 'account', ({ owner, body }) => {
+    check(body.confirm === owner.player, 'Confirm which account to delete.')
+    run('DELETE FROM players WHERE id=?', owner.player)
+  })
+  return { methods: Object.keys(methods) }
+}

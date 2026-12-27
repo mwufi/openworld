@@ -2,3 +2,5 @@ node_modules/
 godot/.godot/
 dist/
 *.tmp
+
+api/data/

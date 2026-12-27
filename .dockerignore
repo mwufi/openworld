@@ -5,3 +5,6 @@ dist
 node_modules
 previews
 godot/.godot
+
+**/node_modules
+api/data
