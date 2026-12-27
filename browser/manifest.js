@@ -14,7 +14,7 @@ export function short(s, max = 40) {
     throw Error('Invalid Door label.')
   return s.trim()
 }
-export function address(value, base) {
+export function webAddress(value, base) {
   const url = new URL(short(value, 2048), base)
   if (
     url.username ||
@@ -25,6 +25,10 @@ export function address(value, base) {
   }
   if (base && !loopback(new URL(base).hostname) && loopback(url.hostname))
     throw Error('A public world cannot open local addresses.')
+  return url
+}
+export function address(value, base) {
+  const url = webAddress(value, base)
   if (url.hash && !isID(url.hash.slice(1))) throw Error('Invalid entrance name.')
   return url
 }
@@ -39,7 +43,13 @@ export function portal(raw, base) {
   if (![x, y, z, yaw].every(Number.isFinite) || Math.hypot(x, y, z) >= 9990)
     throw Error('Invalid entrance coordinates.')
   const door = { id: raw.id, name: short(raw.name || raw.id), x, y, z, yaw }
-  if (raw.href) door.href = address(raw.href, base).href
+  if (raw.mode === 'link') {
+    door.mode = 'link'
+    door.href = webAddress(raw.href, base).href
+  } else {
+    if (raw.mode !== undefined && raw.mode !== 'live') throw Error('Unknown door mode.')
+    if (raw.href) door.href = address(raw.href, base).href
+  }
   return door
 }
 export function parseManifest(raw, base) {

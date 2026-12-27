@@ -1,5 +1,5 @@
 import { address, discover, root } from './manifest.js'
-import { arrive, atExit, clamp, entrance, local, through, validPose, wrap } from '../sdk/geometry.js'
+import { arrive, atExit, clamp, entrance, local, through, validPose, world, wrap } from '../sdk/geometry.js'
 import { aperture } from './projection.js'
 import { Peer } from './peer.js'
 
@@ -9,7 +9,9 @@ export function verticalFov(aspect) {
 }
 export function resolvedDoors(doors, trail) {
   const back = trail.at(-1)
-  return doors.map((d) => (back?.id === d.id ? { ...d, href: back.href, returning: true } : { ...d }))
+  return doors.map((d) =>
+    back?.id === d.id ? { ...d, mode: 'live', href: back.href, returning: true } : { ...d },
+  )
 }
 // Keep browser-owned destinations, history and frames out of game messages.
 export function geometryOf(gates) {
@@ -190,17 +192,19 @@ export class Navigation {
   cross(peer, { door, pose }) {
     if (peer !== this.current) return
     const gate = this.gates.find((d) => d.id === door)
-    if (
-      !gate?.peer?.painted ||
-      gate.peer.phase !== 'preview' ||
-      !atExit(pose, gate) ||
-      !this.moving ||
-      this.busy ||
-      Math.hypot(pose.x - this.pose.x, pose.z - this.pose.z) > 2.5
-    ) {
-      // The crossing raced a closed door or stale input. Resume on this side.
-      peer.activate(this.pose, { ...this.player.view(peer), doors: geometryOf(this.gates) })
-      this.announced = null
+    const valid =
+      gate &&
+      atExit(pose, gate) &&
+      this.moving &&
+      !this.busy &&
+      !this.ui.paused() &&
+      Math.hypot(pose.x - this.pose.x, pose.z - this.pose.z) <= 2.5
+    if (!valid || !gate.peer?.painted || gate.peer.phase !== 'preview') {
+      // A plain link needs a real click. A stale crossing also leaves us on
+      // this side. Neither case should reset the game or start another visit.
+      if (valid) Object.assign(this.pose, world({ ...local(pose, gate), z: 0.45 }, gate))
+      peer.send({ type: 'stay', pose: this.pose })
+      if (valid && gate.mode === 'link') this.ui.external(gate)
       return
     }
     const next = gate.peer
@@ -255,6 +259,10 @@ export class Navigation {
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 2)
     for (const { d, clip } of nearby) {
+      if (d.mode === 'link') {
+        open.push(d.id)
+        continue
+      }
       if (!d.peer && !d.pending && !d.error && this.loading.size < 3) this.prepare(d)
       const p = d.peer
       if (!p || p.phase === 'closed' || visible.has(p)) continue

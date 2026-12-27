@@ -56,3 +56,25 @@ test('world URLs, runtime origins, entrances and spawn positions are validated',
     assert.throws(() => address(url))
   assert.equal(address('http://localhost:8081/#arch').hash, '#arch')
 })
+
+test('plain links allow app fragments but still restrict schemes and destinations', () => {
+  const base = 'https://play.example/'
+  const parse = (href) =>
+    parseManifest(
+      {
+        protocol: 'doorway/2',
+        name: 'Bridge',
+        runtime: './play/',
+        doors: [{ id: 'app', mode: 'link', href }],
+      },
+      base,
+    ).doors[0]
+  assert.equal(parse('./?match=1#stage/2').href, base + '?match=1#stage/2')
+  for (const link of [
+    'javascript:alert(1)',
+    'file:///tmp',
+    'http://localhost:8084/',
+    'https://a:b@game.example/',
+  ])
+    assert.throws(() => parse(link))
+})

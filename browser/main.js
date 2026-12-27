@@ -1,6 +1,6 @@
 import './style.css'
 import { Navigation } from './navigation.js'
-import { address } from './manifest.js'
+import { address, webAddress } from './manifest.js'
 import { Traveler } from './account.js'
 import { passportUI } from './passport.js'
 import { controls } from './controls.js'
@@ -13,7 +13,29 @@ const panel = $('panel'),
   content = $('content')
 const input = controls($('look'), $('stick'), trigger)
 let arrivalTimer, noticeTimer, loadTimer
+function externalLink(href) {
+  const link = el('a', 'link primary', 'Open in a new tab')
+  link.href = webAddress(href).href
+  link.target = '_blank'
+  link.rel = 'noreferrer noopener'
+  link.onclick = close
+  return link
+}
 const ui = {
+  external(gate) {
+    if (panel.open) close()
+    show('Open ' + new URL(gate.href).host + '?')
+    content.append(
+      el(
+        'p',
+        '',
+        'This door opens a website or its installed app. Your game stays here. Door won’t send your profile or a sign-in ticket.',
+      ),
+      el('code', '', gate.href),
+      externalLink(gate.href),
+      button('Stay here', close, 'subtle'),
+    )
+  },
   loading(url) {
     $('loading').hidden = false
     $('loading').querySelector('small').textContent = String(url).slice(0, 160)
@@ -32,6 +54,9 @@ const ui = {
       button('Try again', () => nav.go(url)),
       button('Other worlds', locationPanel, 'subtle'),
     )
+    try {
+      content.append(externalLink(url))
+    } catch {}
   },
   arrival(peer, walk) {
     $('loading').hidden = true
@@ -60,16 +85,21 @@ const ui = {
   update(peer, gate) {
     const open = gate?.peer?.painted && gate.peer.phase === 'preview'
     const text = gate
-      ? gate.error
-        ? 'Door offline · Retry'
-        : open
-          ? gate.peer.name
-          : 'Opening ' + gate.name + '…'
+      ? gate.mode === 'link'
+        ? gate.name + ' ↗'
+        : gate.error
+          ? 'Door offline · Retry'
+          : open
+            ? gate.peer.name
+            : 'Opening ' + gate.name + '…'
       : ''
     if ($('destination').textContent !== text) {
       $('destination').hidden = !text
       $('destination').title = gate?.error || gate?.href || ''
-      $('destination').replaceChildren(icon('home'), document.createTextNode(text))
+      $('destination').replaceChildren(
+        icon(gate?.mode === 'link' ? 'link' : 'home'),
+        document.createTextNode(text),
+      )
     }
     if ($('stats').textContent !== peer.stats) $('stats').textContent = peer.stats
     if ($('inspect').getAttribute('aria-pressed') !== String(nav.inspect))
@@ -221,7 +251,7 @@ function help() {
         d.name,
         d.error || d.href || 'Arrival only',
         'home',
-        d.href ? () => nav.go(d.href) : null,
+        d.href ? () => (d.mode === 'link' ? ui.external(d) : nav.go(d.href)) : null,
       )
       content.append(link)
     }
@@ -267,7 +297,8 @@ $('close').onclick = close
 $('destination').onclick = () => {
   const gate = nav.near
   if (!gate) return
-  if (gate.error) delete gate.error
+  if (gate.mode === 'link') ui.external(gate)
+  else if (gate.error) delete gate.error
   else help()
 }
 $('escapeLoad').onclick = locationPanel

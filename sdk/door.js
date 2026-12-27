@@ -143,7 +143,12 @@ export function createDoor() {
       return
     }
     if (!door.active) return
-    if (m.type === 'doors') {
+    if (m.type === 'stay' && waiting && validPose(m.pose)) {
+      door.pose = m.pose
+      door.axes = still()
+      waiting = false
+      emit('stay', m.pose)
+    } else if (m.type === 'doors') {
       doors = m.doors
       open = new Set(m.open)
     } else if (m.type === 'player') {
