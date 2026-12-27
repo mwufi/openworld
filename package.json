@@ -20,7 +20,8 @@
     "test:network": "node --test tests/network.mjs",
     "test:identity": "node --test tests/identity.mjs",
     "example": "node tools/example.mjs",
-    "test:links": "node --test tests/links.mjs"
+    "test:links": "node --test tests/links.mjs",
+    "bench": "node --test tests/performance.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",
