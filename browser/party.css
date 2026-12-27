@@ -1,0 +1,40 @@
+.party-setup {
+  gap: 14px;
+}
+.party-sharing {
+  color: var(--muted);
+  font-size: 13px;
+}
+.party-sharing summary {
+  cursor: pointer;
+  font-weight: 750;
+  color: var(--ink);
+}
+.party-sharing p {
+  margin-top: 8px;
+}
+.party-invite {
+  display: flex;
+  gap: 10px;
+}
+.party-invite input {
+  font:
+    500 16px/1 'IBM Plex Mono',
+    monospace;
+  text-align: center;
+}
+.party-invite button {
+  flex: none;
+}
+.party-members .row .avatar {
+  width: 40px;
+  height: 40px;
+}
+.party-members p {
+  padding: 8px 4px;
+}
+@media (max-width: 420px) {
+  .party-invite {
+    flex-direction: column;
+  }
+}

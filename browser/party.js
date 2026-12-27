@@ -1,9 +1,24 @@
 import { $, el, button } from './icons.js'
 import { address, short } from './manifest.js'
 import { project } from './projection.js'
+import './party.css'
 
 const valid = (value) => typeof value === 'string' && /^[\w-]{16}$/.test(value)
 const pathOf = (url) => url.origin + url.pathname
+function inviteCode(value) {
+  if (valid(value)) return value
+  try {
+    const url = new URL(value)
+    if (
+      url.origin === location.origin &&
+      url.pathname === '/' &&
+      !url.username &&
+      !url.password &&
+      !url.search
+    )
+      return url.hash.match(/^#party=([\w-]{16})$/)?.[1]
+  } catch {}
+}
 export function partyUI({ nav, player, show, close, message, notify, row }) {
   const buttonNode = $('party'),
     layer = $('party-layer'),
@@ -15,6 +30,9 @@ export function partyUI({ nav, player, show, close, message, notify, row }) {
   let socket,
     code,
     roster,
+    memberCount,
+    nickname,
+    partyColor,
     previous,
     last = 0,
     timeout
@@ -30,22 +48,33 @@ export function partyUI({ nav, player, show, close, message, notify, row }) {
   }
   addEventListener('pagehide', clear)
 
+  function memberRow(name, color, subtitle, visit) {
+    const entry = row(name, subtitle, 'person', visit)
+    const portrait = el('span', 'avatar')
+    portrait.style.setProperty('--avatar', color)
+    entry.firstElementChild.replaceWith(portrait)
+    return entry
+  }
   function updateList() {
     if (!roster?.isConnected) return
-    roster.replaceChildren()
+    memberCount.textContent = 'Party members · ' + (members.size + 1) + ' of 8'
+    roster.replaceChildren(memberRow(nickname, partyColor, 'You'))
     if (!members.size) roster.append(el('p', '', 'Waiting for someone to join.'))
     for (const friend of members.values()) {
       const world = friend.world
       const here = world && world === pathOf(new URL(nav.href))
       const visit = world && !here ? () => nav.go(world) : null
-      roster.append(
-        row(
-          friend.name,
-          !world ? 'Connecting…' : here ? 'Here with you' : 'Visit ' + world,
-          here ? 'party' : 'globe',
-          visit,
-        ),
+      // Only use a familiar game name for a matching directory URL.
+      const known = nav.settings.worlds.find((entry) => entry.href === world)
+      const target = known?.name || world
+      const entry = memberRow(
+        friend.name,
+        friend.color,
+        !world ? 'Connecting…' : here ? 'Here with you' : 'Visit ' + target,
+        visit,
       )
+      if (world) entry.title = world
+      roster.append(entry)
     }
   }
   function peer(data) {
@@ -58,7 +87,7 @@ export function partyUI({ nav, player, show, close, message, notify, row }) {
       pin.hidden = true
       pin.style.setProperty('--badge', data.color)
       layer.append(pin)
-      member = { name, pin }
+      member = { name, color: data.color, pin }
       members.set(data.id, member)
     }
     const old = member.world
@@ -101,32 +130,58 @@ export function partyUI({ nav, player, show, close, message, notify, row }) {
       }
     }
   }
-  function connect(invitation) {
+  function screen(title, back) {
+    show(title, back)
+    $('panel').dataset.view = 'player'
+  }
+  function connect(invitation, name) {
     if (socket) return
-    if (invitation !== undefined && !valid(invitation))
-      return message('Enter the 16 characters of a party code.')
+    try {
+      nickname = short(name, 24)
+      partyColor = player.profile.color
+    } catch {
+      return message('Enter a party name with up to 24 characters.')
+    }
     const target = new URL('/v1/party', player.provider.issuer)
     target.protocol = target.protocol === 'https:' ? 'wss:' : 'ws:'
     const ws = (socket = new WebSocket(target))
     timeout = setTimeout(() => {
       if (ws === socket && !code) ws.close()
     }, 10000)
-    close()
-    notify('Connecting to party…', 'party')
+    screen(invitation ? 'Joining party…' : 'Starting party…')
+    const cancel = () => {
+      if (ws === socket && !code) clear()
+    }
+    const panel = $('panel')
+    const waiting = button(
+      'Cancel',
+      () => {
+        cancel()
+        close()
+      },
+      'subtle',
+    )
+    content.append(waiting)
+    const pending = () => panel.open && waiting.isConnected
+    panel.addEventListener('close', cancel, { once: true })
     ws.onopen = () => {
-      if (ws === socket) ws.send(JSON.stringify({ type: 'join', code: invitation, ...player.profile }))
+      if (ws === socket && pending())
+        ws.send(JSON.stringify({ type: 'join', code: invitation, name: nickname, color: partyColor }))
+      else cancel()
     }
     ws.onmessage = (event) => {
       if (ws !== socket) return
       try {
         const m = JSON.parse(event.data)
         if (m.type === 'joined' && valid(m.code) && !code) {
+          if (!pending()) return cancel()
+          panel.removeEventListener('close', cancel)
           clearTimeout(timeout)
           code = m.code
           buttonNode.setAttribute('aria-pressed', 'true')
           for (const friend of m.peers) peer(friend)
           tick(performance.now())
-          if (!$('panel').open) open()
+          open()
         } else if (m.type === 'peer' && code) peer(m.member)
         else if (m.type === 'left') {
           members.get(m.id)?.pin.remove()
@@ -139,92 +194,120 @@ export function partyUI({ nav, player, show, close, message, notify, row }) {
     }
     ws.onclose = (event) => {
       if (ws !== socket) return
-      const visible = roster?.isConnected && $('panel').open
+      panel.removeEventListener('close', cancel)
+      const visible = code ? panel.open && roster?.isConnected : pending()
+      const text = event.code === 1008 ? 'This party is full or has ended.' : 'Party disconnected. Try again.'
       clear()
-      if (visible) close()
-      notify(
-        event.code === 1008 ? 'This party is full or has ended.' : 'Party disconnected. Try again.',
-        'party',
-      )
+      if (visible) {
+        open(invitation, nickname)
+        message(text)
+      } else notify(text, 'party')
     }
   }
-  function open(prefill = '') {
-    show('Travel together')
-    if (code) {
-      const share = location.origin + '/#party=' + code
-      const field = el('input')
-      field.value = code
-      field.readOnly = true
-      field.setAttribute('aria-label', 'Your party code')
-      field.onclick = () => field.select()
-      const copy = button('Copy invite', async () => {
-        try {
-          await navigator.clipboard.writeText(share)
-          message('Invite link copied.')
-        } catch {
-          field.select()
-          message('Copy the selected code.')
-        }
-      })
-      const pair = el('div', 'line')
-      pair.append(field, copy)
-      roster = el('div', 'stack')
-      content.append(
-        el('p', '', 'Share this code privately. Anyone with it can join until everyone leaves.'),
-        pair,
-        el('h2', '', 'Other travelers'),
-        roster,
-        button(
-          'Leave party',
-          () => {
-            clear()
-            close()
-            notify('Left the party')
-          },
-          'subtle',
-        ),
-      )
-      updateList()
-      return
-    }
-    if (socket) {
-      content.append(
-        button(
-          'Cancel connection',
-          () => {
-            clear()
-            close()
-          },
-          'subtle',
-        ),
-      )
-      return
-    }
-    const form = el('form'),
-      field = el('input')
-    field.placeholder = 'Enter a party code'
-    field.setAttribute('aria-label', 'Party code')
-    field.spellcheck = false
-    field.autocomplete = 'off'
-    field.value = prefill
-    const submit = el('button', prefill ? 'primary' : 'subtle', 'Join party')
-    form.append(field, submit)
-    form.onsubmit = (e) => {
-      e.preventDefault()
-      connect(field.value.trim())
-    }
-    const start = button('Start a party', () => connect(), prefill ? 'subtle' : 'primary')
+  function party() {
+    screen('Your party')
+    const field = el('input')
+    field.value = code
+    field.readOnly = true
+    field.setAttribute('aria-label', 'Your party code')
+    field.onclick = () => field.select()
+    const copy = button('Copy invite link', async () => {
+      try {
+        await navigator.clipboard.writeText(location.origin + '/#party=' + code)
+        if (field.isConnected && $('panel').open) message('Invite link copied.', true)
+      } catch {
+        if (!field.isConnected || !$('panel').open) return
+        field.select()
+        message('Copy the selected code and send it to your friends.')
+      }
+    })
+    const pair = el('div', 'party-invite')
+    pair.append(field, copy)
+    memberCount = el('h2')
+    roster = el('div', 'settings-list party-members')
     content.append(
-      el('p', '', 'See where friends are and visit their worlds. Games still run separately.'),
       el(
         'p',
         '',
-        'Joining shares your name, color, game address and position with the party and ' +
-          new URL(player.provider.issuer).host +
-          '. Names aren’t verified.',
+        'Share this invite privately. Anyone with the link or code can join until everyone leaves.',
       ),
-      ...(prefill ? [form, start] : [start, form]),
+      pair,
+      memberCount,
+      roster,
     )
+    $('panelActions').append(
+      button(
+        'Leave party',
+        () => {
+          clear()
+          close()
+          notify('Left the party')
+        },
+        'subtle',
+      ),
+    )
+    updateList()
+  }
+  function open(prefill, display = player.profile.name) {
+    if (code) return party()
+    if (socket) return
+    const joining = prefill !== undefined && prefill !== null
+    const form = el('form', 'party-setup')
+    const name = el('input')
+    name.value = display
+    name.maxLength = 24
+    name.autocomplete = 'nickname'
+    name.required = true
+    const label = el('label', 'field', 'Your party name')
+    label.append(name)
+    screen(joining ? 'Join a party' : 'Travel together', joining ? () => open(undefined, name.value) : null)
+    if (!joining)
+      content.append(
+        el(
+          'p',
+          '',
+          'See your friends in the world and follow them through doors. Each game runs separately.',
+        ),
+      )
+    const field = el('input')
+    if (joining) {
+      field.spellcheck = false
+      field.autocomplete = 'off'
+      field.value = prefill
+      field.required = true
+      field.setAttribute('aria-label', 'Party code')
+      const input = el('label', 'field', 'Invite link or party code')
+      input.append(field)
+      form.append(input)
+    }
+    const details = el('details', 'party-sharing')
+    details.append(
+      el('summary', '', 'How sharing works'),
+      el(
+        'p',
+        '',
+        'The party and ' +
+          new URL(player.provider.issuer).host +
+          ' can see your party name, color, game address and position until you leave. Names aren’t verified.',
+      ),
+    )
+    form.append(
+      label,
+      el('p', '', 'Members will see your name, color and location while you’re in the party.'),
+      details,
+    )
+    form.append(el('button', 'primary', joining ? 'Join party' : 'Start a party'))
+    form.onsubmit = (event) => {
+      event.preventDefault()
+      const invitation = joining ? inviteCode(field.value.trim()) : undefined
+      if (joining && !invitation) {
+        field.focus()
+        return message('Paste a Door invite from this site or enter its 16-character code.')
+      }
+      connect(invitation, name.value.trim())
+    }
+    content.append(form)
+    if (!joining) content.append(button('Join with an invite', () => open('', name.value), 'subtle'))
   }
   return { open, tick, clear, invite }
 }
