@@ -259,7 +259,7 @@ export class Navigation {
         return distance < 3 && input.forward * Math.cos(angle) + input.side * Math.sin(angle) > 0.05
       })
       .slice(0, 2)
-    for (const { d, clip } of nearby) {
+    for (const { d, clip, bounds } of nearby) {
       if (d.mode === 'link') {
         open.push(d.id)
         continue
@@ -269,7 +269,7 @@ export class Navigation {
       if (!p || p.phase === 'closed' || visible.has(p)) continue
       visible.add(p)
       p.lastUse = now
-      p.preview(through(this.pose, d, d.target))
+      p.preview(through(this.pose, d, d.target), bounds)
       if (p.painted) open.push(d.id)
       const covers = clip === 'inset(0)'
       p.show(!!(p.painted && clip), covers ? null : clip, layer--)

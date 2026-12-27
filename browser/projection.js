@@ -24,7 +24,7 @@ export function project(pose, aspect) {
     return { x: ((cy * dx - sy * dz) * f) / aspect, y: (dy * cp + z * sp) * f, w: sp * dy - cp * z }
   }
 }
-export function aperture(pose, door, aspect) {
+export function aperture(pose, door, aspect, bounds) {
   const depth = local(pose, door).z
   if (depth < -0.0001) return null
   const map = project(pose, aspect)
@@ -49,12 +49,23 @@ export function aperture(pose, door, aspect) {
   }
   // After clipping, a convex opening that contains all four corners
   // completely hides the active renderer. It needs no per-pixel CSS mask.
-  let corners = 0
+  let corners = 0,
+    left = 1,
+    top = 1,
+    right = 0,
+    bottom = 0
   for (const { x, y, w } of points) {
+    const u = 0.5 + x / (2 * w),
+      v = 0.5 - y / (2 * w)
+    left = Math.min(left, u)
+    right = Math.max(right, u)
+    top = Math.min(top, v)
+    bottom = Math.max(bottom, v)
     if (Math.abs(x / w) > 0.999999 && Math.abs(y / w) > 0.999999)
       corners |= 1 << ((x > 0 ? 1 : 0) + (y > 0 ? 2 : 0))
   }
   if (corners === 15) return 'inset(0)'
+  if (bounds) bounds.push(Math.max(0, left), Math.max(0, top), Math.min(1, right), Math.min(1, bottom))
   const pct = (v) => clamp(v, 0, 100).toFixed(3) + '%'
   return (
     'polygon(' +
@@ -89,8 +100,9 @@ export function portalViews() {
       const p = local(pose, d)
       const distance = Math.hypot(p.x, p.y - 1.6, p.z)
       if (distance >= 28) continue
-      const clip = aperture(pose, d, aspect)
-      if (clip || distance < 3) views.push({ d, distance, clip })
+      const bounds = []
+      const clip = aperture(pose, d, aspect, bounds)
+      if (clip || distance < 3) views.push({ d, distance, clip, bounds: bounds.length ? bounds : null })
     }
     return views.sort((a, b) => a.distance - b.distance)
   }

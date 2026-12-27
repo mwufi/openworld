@@ -76,3 +76,15 @@ test('the SDK cancels outstanding operations on handoff and clears the old ident
   await assert.rejects(ticket, /Visit ended/)
   assert.equal(api.player, null)
 })
+
+test('preview bounds are optional, validated and reset on activation', (t) => {
+  const { api, send } = connect(t)
+  const bounds = [0.1, 0.2, 0.8, 0.9]
+  send('preview', 1, { pose, bounds })
+  assert.deepEqual(api.bounds, bounds)
+  send('preview', 1, { pose, bounds: [0, 0.2, 0, 2] })
+  assert.equal(api.bounds, null)
+  send('preview', 1, { pose, bounds })
+  send('activate', 2, { pose })
+  assert.equal(api.bounds, null)
+})
