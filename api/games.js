@@ -88,7 +88,7 @@ export function games({ store, route, issuer, gameKeys }, access) {
       player,
     ).map((i) => ({ ...i, verified: !!i.verified }))
   }
-  route('GET', '/v1/inventory', 'account', ({ owner }) => inventory(owner.player))
+  route('GET', '/v1/me/inventory', 'account', ({ owner }) => inventory(owner.player))
   game('GET', '/v1/inventory', 'inventory', ({ grant }) => inventory(grant.player))
   game('POST', '/v1/items', 'souvenirs', ({ grant, req, body }) => {
     const { player, world } = grant

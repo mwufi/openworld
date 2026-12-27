@@ -65,6 +65,9 @@ test('keepsakes have an issuer, explicit read access and a separate game-server 
   assert.equal((await collect(a)).verified, true)
   await assert.rejects(request('/v1/inventory', { token: a.token }), { status: 403 })
   assert.equal((await request('/v1/inventory', { token: b.token })).length, 1)
+  assert.equal((await request('/v1/me/inventory', { token: user.token }))[0].verified, true)
+  await assert.rejects(request('/v1/me/inventory', { token: b.token }), { status: 401 })
+  await assert.rejects(request('/v1/inventory', { token: user.token }), { status: 401 })
 })
 
 test('a game can submit personal bests only to its own board, and revocation hides the score', async (t) => {

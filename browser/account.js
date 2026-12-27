@@ -83,7 +83,7 @@ export class Traveler extends Player {
   async attach() {
     const session = this.provider.session
     const [profile, access, inventory] = await Promise.all(
-      ['me', 'grants', 'inventory'].map((p) => this.provider.account(p)),
+      ['me', 'grants', 'me/inventory'].map((p) => this.provider.account(p)),
     )
     if (this.provider.session !== session || profile.issuer !== this.provider.issuer)
       throw Error('Session changed.')

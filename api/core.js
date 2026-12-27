@@ -102,7 +102,11 @@ export function profile(store, player) {
 // Only the trusted top-level client gets to make account decisions.
 export function router({ client, store }) {
   const routes = new Map()
-  const route = (verb, path, access, handler) => routes.set(verb + ' ' + path, { access, handler })
+  const route = (verb, path, access, handler) => {
+    const key = verb + ' ' + path
+    if (routes.has(key)) throw Error('Duplicate route ' + key)
+    routes.set(key, { access, handler })
+  }
   async function serve(req, res) {
     const from = req.headers.origin
     const url = new URL(req.url, 'http://provider.local')

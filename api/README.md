@@ -39,7 +39,7 @@ Only the trusted top-level client should hold the 12-hour session token. Use the
 
 1. POST `/v1/auth/challenge` with `{method, name?}`. Select `register` for a discoverable, user-verified passkey or `passkey` to sign in. Pass the returned `options` to WebAuthn. For `wallet`, also pass `address` and numeric `chainId`. Sign the exact EIP-4361 message with `personal_sign`. This implementation supports externally owned Ethereum accounts, including on Base (8453). Contract wallets need a separate verifier.
 2. POST `/v1/auth/verify` with `{id, response}` where response is the WebAuthn JSON response or wallet signature. Challenges are single-use for three minutes. To attach a new passkey or wallet, send the current session bearer to both calls.
-3. Use the session bearer for GET or PATCH `/v1/me` (name and color), GET `/v1/grants`, and PUT `/v1/grants` with `{world, scopes}` after showing the origin and obtaining permission. Pass an empty list to revoke. POST `/v1/tickets` with `{world}` for a short-lived game credential.
+3. Use the session bearer for GET or PATCH `/v1/me` (name and color), GET `/v1/me/inventory`, GET `/v1/grants`, and PUT `/v1/grants` with `{world, scopes}` after showing the origin and obtaining permission. Pass an empty list to revoke. POST `/v1/tickets` with `{world}` for a short-lived game credential.
 4. GET or PUT `/v1/journal` using the save format for the player’s private navigation data. GET `/v1/export` to download profile, saves, grants, scores and inventory. DELETE `/v1/session` to sign out. DELETE `/v1/me` with `{confirm: player.id}` permanently erases the account.
 
 ## Hosting

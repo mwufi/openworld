@@ -90,7 +90,7 @@ test('cloud access only starts after consent and revocation hides the cloud bag'
   provider.session = { token: 'player' }
   provider.account = async (path, method, body) => {
     if (path === 'me') return { name: 'Jo', color: '#123456', issuer, id: '1' }
-    if (path === 'inventory') return []
+    if (path === 'me/inventory') return []
     if (path === 'grants') return body?.scopes.length ? [body] : []
     throw Error('Unexpected account operation')
   }
