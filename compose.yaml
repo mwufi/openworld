@@ -1,0 +1,17 @@
+services:
+  coast:
+    build:
+      context: .
+      target: coast
+      args:
+        # The browser opens this URL from the host, outside the Compose network.
+        VITE_DOOR_URL: "http://localhost:${GARDEN_PORT:-8081}/"
+    ports:
+      - "127.0.0.1:${COAST_PORT:-8080}:80"
+
+  garden:
+    build:
+      context: .
+      target: garden
+    ports:
+      - "127.0.0.1:${GARDEN_PORT:-8081}:80"

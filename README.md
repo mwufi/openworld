@@ -4,6 +4,22 @@ A doorway connects a Three.js village to a Godot sky garden. Each game is a sepa
 
 [Connect your own game](PROTOCOL.md)
 
+## Run both worlds with OrbStack
+
+Start OrbStack, then run these commands in Terminal. Docker Compose builds both games and serves them in the background. You only need Git and OrbStack on your Mac.
+
+```sh
+git clone https://github.com/mwufi/openworld.git
+cd openworld
+docker compose up --build --wait
+```
+
+Open [the coast](http://localhost:8080/) and hold **W** to walk through the arch. It already points to [the garden](http://localhost:8081/), which also works on its own. The first build downloads about 1.36 GB for Godot and its export templates. Docker caches them for later builds.
+
+- Run `docker compose down` to stop both sites.
+- Run `docker compose up --build --wait garden` or `docker compose up --build --wait coast` to build and start just one. Press **L** on the coast to connect a different game.
+- If the ports are busy, use `COAST_PORT=9080 GARDEN_PORT=9081 docker compose up --build --wait` and open [localhost:9080](http://localhost:9080/). The door follows the new garden port.
+
 ## Try it without building
 
 Sign in to GitHub, open the latest successful [build](https://github.com/mwufi/openworld/actions/workflows/round-trip.yml) and scroll to **Artifacts**. Download and extract **OpenWorld** to play, or **Walkthrough** for a recording and screenshots.
