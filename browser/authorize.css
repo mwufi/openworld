@@ -4,16 +4,17 @@ html {
 body {
   min-height: 100svh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  padding: 22px;
+  padding: clamp(14px, 4vw, 32px);
   background: radial-gradient(ellipse at 65% -25%, #373165, transparent 70%), #101221;
 }
 main {
-  width: min(100%, 410px);
+  width: min(100%, 440px);
   border: 1px solid var(--edge);
-  border-radius: 28px;
-  padding: 30px;
-  background: var(--glass);
+  border-radius: 26px;
+  padding: clamp(18px, 5vw, 28px);
+  background: #1b1d30;
   box-shadow: 0 30px 100px #0004;
 }
 .brand {
@@ -29,31 +30,67 @@ main {
 }
 h1 {
   font-size: 25px;
-  margin: 24px 0 12px;
-  letter-spacing: -0.8px;
+  margin: 22px 0 18px;
+  outline: none;
 }
-#content code {
-  font-size: 13px;
+#content,
+#approve {
+  gap: 16px;
+}
+#world {
+  padding: 14px;
+  background: #ffffff09;
+  border: 1px solid #ffffff1a;
+  border-radius: 16px;
+}
+#content p {
+  font-size: 14px;
+}
+.avatar {
+  width: 46px;
+  height: 46px;
+}
+.profile b {
+  font-size: 17px;
+}
+.profile small {
+  font:
+    600 12px 'Manrope Variable',
+    sans-serif;
+}
+#register,
+#switch {
   color: var(--acid);
-  margin-bottom: 10px;
+  min-height: 40px;
 }
-#content .row {
-  border: 1px solid #ffffff21;
-  gap: 10px;
+#switch {
+  font-size: 13px;
+  padding: 0;
 }
-#content .row i {
-  background: var(--accent);
-  height: 13px;
-  width: 13px;
-  border-radius: 100%;
+.actions {
+  display: flex;
+  gap: 9px;
 }
-#content .row span {
-  overflow-wrap: anywhere;
+#cancel {
+  flex: 1;
 }
-#content .primary {
-  margin-top: 8px;
+#allow {
+  flex: 1.6;
 }
 #home {
   display: block;
   margin-top: 16px;
+}
+@media (max-width: 380px) {
+  .profile {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .profile > div {
+    min-width: 110px;
+  }
+  #switch {
+    flex-basis: 100%;
+    justify-content: start;
+  }
 }

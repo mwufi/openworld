@@ -1,11 +1,16 @@
 // A dedicated top-level consent page. No game frames, previews or automatic approvals.
 import { Provider } from './provider.js'
+import { gameHeading, gameInfo } from './game-info.js'
+import { $ } from './icons.js'
 
-const $ = (id) => document.getElementById(id)
+const title = document.querySelector('h1')
 const content = $('content')
 let busy = false
 function showError(error) {
-  $('message').textContent = error.message || 'Sign-in failed.'
+  const canceled = error.name === 'NotAllowedError' || error.code === 4001
+  $('message').textContent = canceled
+    ? 'Sign-in canceled. You can try again.'
+    : error.message || 'Sign-in failed.'
   $('message').hidden = false
 }
 function action(fn) {
@@ -19,6 +24,7 @@ function action(fn) {
       showError(error)
     } finally {
       content.inert = busy = false
+      if ($('message').hidden) title.focus()
     }
   }
 }
@@ -30,7 +36,7 @@ async function start() {
   const params = new URLSearchParams(location.search)
   if (new Set(params.keys()).size !== params.size) throw Error('Duplicate sign-in parameters.')
   const request = Object.fromEntries(params)
-  const provider = new Provider(settings.api)
+  let provider = new Provider(settings.api)
   await provider.discover()
   const { world, cancel } = await provider.send('/v1/oauth/inspect', 'POST', request)
   function leave(target) {
@@ -44,14 +50,18 @@ async function start() {
       throw Error('Unexpected return address.')
     location.replace(url)
   }
-  $('world').textContent = world
+  const game = gameInfo(settings.worlds, world)
+  $('world').append(gameHeading(game, game.art ? game.name : 'Game website'))
   $('world').hidden = false
   $('cancel').hidden = false
   $('cancel').onclick = action(() => leave(cancel))
   function consent(player) {
-    $('description').textContent = 'Allow this game to recognize you?'
+    title.textContent = 'Allow sign-in?'
+    $('description').textContent =
+      'This site will get a unique player ID so it can recognize you when you return.'
     $('name').textContent = player.name
-    document.documentElement.style.setProperty('--accent', player.color)
+    document.querySelector('.avatar').style.setProperty('--avatar', player.color)
+    $('allow').hidden = false
     $('login').hidden = true
     $('approve').hidden = false
     $('allow').onclick = action(async () => {
@@ -59,6 +69,12 @@ async function start() {
       leave(reply.location)
     })
   }
+  $('switch').onclick = action(() => {
+    // A credential presented with a session would link it to that account.
+    // Start fresh and replace the saved session only on successful sign-in.
+    provider = new Provider(settings.api)
+    login()
+  })
   if (provider.restore()) {
     try {
       return consent(await provider.account('me'))
@@ -67,10 +83,16 @@ async function start() {
       provider.forget()
     }
   }
-  $('description').textContent = 'Choose a sign-in method, then review this game’s request.'
-  $('login').hidden = false
-  for (const method of ['passkey', 'register', 'wallet']) {
-    $(method).onclick = action(async () => consent(await provider.authenticate(method, 'Traveler')))
+  login()
+  function login() {
+    title.textContent = 'Sign in with Door'
+    $('description').textContent =
+      'Choose how to sign in. You’ll review the request before this game gets access.'
+    $('allow').hidden = $('approve').hidden = true
+    $('login').hidden = false
+    for (const method of ['passkey', 'register', 'wallet']) {
+      $(method).onclick = action(async () => consent(await provider.authenticate(method, 'Traveler')))
+    }
   }
 }
 start().catch((error) => {

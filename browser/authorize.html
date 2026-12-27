@@ -7,29 +7,33 @@
     <title>Sign in with Door</title>
     <link rel="icon" href="./door.svg" />
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./passport.css" />
     <link rel="stylesheet" href="./authorize.css" />
   </head>
   <body>
     <main>
       <div class="brand"><img src="./door.svg" alt="" /> Door</div>
-      <h1>Sign in to a game</h1>
+      <h1 tabindex="-1">Sign in with Door</h1>
       <section id="content">
-        <p id="description">Checking the game’s address…</p>
-        <code id="world" hidden></code>
+        <div id="world" hidden></div>
+        <p id="description" role="status">Checking the game’s address…</p>
         <div id="login" class="stack" hidden>
           <button class="primary" id="passkey">Sign in with a passkey</button>
           <button class="subtle" id="wallet">Use an Ethereum wallet</button>
-          <button class="subtle" id="register">Create a passkey</button>
+          <button id="register">Create a passkey</button>
         </div>
         <div id="approve" class="stack" hidden>
-          <div class="row"><i></i><span id="name"></span></div>
-          <p>
-            This game will get a player ID that only works at this address. Signing in won’t give it your
-            name, wallet, inventory or saves.
-          </p>
-          <button class="primary" id="allow">Allow sign-in</button>
+          <div class="profile">
+            <span class="avatar" aria-hidden="true"></span>
+            <div><small>Signed in to Door as</small><b id="name"></b></div>
+            <button id="switch">Switch account</button>
+          </div>
+          <p>This sign-in keeps your name, wallet, saves and keepsakes private.</p>
         </div>
-        <button class="subtle" id="cancel" hidden>Cancel</button>
+        <div class="actions">
+          <button class="subtle" id="cancel" hidden>Cancel</button>
+          <button class="primary" id="allow" hidden>Allow sign-in</button>
+        </div>
       </section>
       <p id="message" role="alert" hidden></p>
       <a href="./" id="home" hidden>Return to Door</a>
