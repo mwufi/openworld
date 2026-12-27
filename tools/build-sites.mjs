@@ -98,6 +98,7 @@ for (const id of targets) {
   else {
     mkdirSync(play, { recursive: true })
     cpSync('worlds/' + id, play, { recursive: true, filter: (p) => !p.endsWith('door.json') })
+    if (id === 'rally') save(play + '/rewards.json', { starIssuer: new URL(sites.garden).origin })
     if (id === 'garden') {
       const files = [
         'world.js',

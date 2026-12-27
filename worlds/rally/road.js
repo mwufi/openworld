@@ -394,7 +394,7 @@ export function road(canvas) {
       })
     }
   }
-  function coupe(game, steer, t, trim) {
+  function coupe(game, steer, t, trim, star) {
     // A little pixel-art chase car, seen only after taking control.
     const s = min(w / 420, h / 355)
     ctx.save()
@@ -464,11 +464,31 @@ export function road(canvas) {
       rect(c, 0, -39, 56, 3)
       ctx.restore()
     }
-    rect('#ffe07d', -9, -19, 18, 8)
-    rect('#482257', -5, -17, 10, 3)
+    if (star) {
+      for (const side of [-1, 1]) {
+        rect('#ffcb47', side * 16 - 3, -51, 6, 16)
+        rect('#fff6b0', side * 16 - 3, -32, 6, 7)
+      }
+      poly('#ffe06a', [
+        [0, -27],
+        [3, -20],
+        [11, -19],
+        [5, -14],
+        [7, -6],
+        [0, -10],
+        [-7, -6],
+        [-5, -14],
+        [-11, -19],
+        [-3, -20],
+      ])
+      rect('#fff9d0', -2, -19, 4, 4)
+    } else {
+      rect('#ffe07d', -9, -19, 18, 8)
+      rect('#482257', -5, -17, 10, 3)
+    }
     ctx.restore()
   }
-  return (pose, game, door, t) => {
+  return (pose, game, door, t, star) => {
     p = pose
     sy = Math.sin(p.yaw)
     cy = Math.cos(p.yaw)
@@ -509,7 +529,7 @@ export function road(canvas) {
     ctx.drawImage(track.canvas, 0, 0)
     pickups(game, t)
     if (door.active && cy > 0.8) {
-      coupe(game, door.axes.side, t, door.player?.color)
+      coupe(game, door.axes.side, t, door.player?.color, star)
       if (game.flash > 0) rect('#ffdf6944', 0, 0, w, h)
       if (game.crash > 0.6) rect('#ff437744', 0, 0, w, h)
     }

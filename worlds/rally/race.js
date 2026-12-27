@@ -11,6 +11,22 @@ let game = race(),
   table = [],
   playerVisit = 0,
   standings = false
+// A souvenir is cosmetic. It can never change race speed or score.
+let starIssuer,
+  starTrim = false
+function rewards() {
+  starTrim = !!starIssuer && door.bag.some((i) => i.world === starIssuer && i.id === 'sun-star')
+  $('livery').hidden = !starTrim
+}
+fetch('./rewards.json', { credentials: 'omit' })
+  .then((r) => r.json())
+  .then((config) => {
+    starIssuer = config.starIssuer
+    rewards()
+  })
+  .catch(() => {})
+door.on('enter', rewards)
+door.on('player', rewards)
 function restart() {
   game = race()
   best = 0
@@ -111,7 +127,7 @@ function frame(now) {
     if (!done && game.done) finish()
     hud()
   }
-  if (!door.occluded) draw(door.pose, game, door, now / 1000)
+  if (!door.occluded) draw(door.pose, game, door, now / 1000, starTrim)
   door.present(door.pose, game.elapsed > 0 ? game.elapsed.toFixed(1) + ' s · ' + game.gems + '/15 gems' : '')
 }
 door.ready({
