@@ -73,7 +73,7 @@ export class Peer {
     this.painted = false
     this.lastSeen = performance.now()
     this.send({ type: 'activate', pose, ...options })
-    this.show(true, null, 2)
+    this.show(true, null, this.cutout ? 8 : 2)
   }
   receive(m) {
     if (this.phase === 'closed' || !m || typeof m !== 'object') return
@@ -86,6 +86,7 @@ export class Peer {
         this.action = m.action ? short(m.action) : ''
         this.inspect = m.inspect ? short(m.inspect) : ''
         this.flight = m.flight === true
+        this.cutout = m.composite === 'cutout'
         this.hint = m.hint ? short(m.hint, 90) : ''
       } catch {
         return this.fail('Invalid game information.')

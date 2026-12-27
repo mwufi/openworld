@@ -88,3 +88,17 @@ test('preview bounds are optional, validated and reset on activation', (t) => {
   send('activate', 2, { pose })
   assert.equal(api.bounds, null)
 })
+
+test('a door can be crossed without cutting a hole for a missing preview', (t) => {
+  const { api, send } = connect(t)
+  send('activate', 1, { doors: [arch], pose })
+  send('doors', 1, { doors: [arch], open: ['door'] })
+  assert.equal(api.open('door'), true)
+  assert.equal(api.hasView('door'), false)
+  send('doors', 1, { doors: [arch], open: ['door'], views: ['door'] })
+  assert.equal(api.hasView('door'), true)
+  send('suspend', 2, {})
+  assert.equal(api.hasView('door'), false)
+  send('preview', 3, { pose })
+  assert.equal(api.hasView('door'), false)
+})

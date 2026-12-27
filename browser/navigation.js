@@ -144,7 +144,7 @@ export class Navigation {
     this.trail = trail
     this.gates = resolvedDoors(peer.doors, trail)
     this.occluded = false
-    this.announced = ''
+    this.announced = '|'
     if (!replace) {
       this.maxIndex = ++this.index
       history.pushState(null, '', this.hash())
@@ -248,7 +248,8 @@ export class Navigation {
     this.occluded = false
     const aspect = innerWidth / innerHeight
     const visible = new Set(),
-      open = []
+      open = [],
+      views = []
     let layer = 5
     // Don't pay for a second renderer behind the camera. The one exception
     // is backing or strafing through an exit, which still needs a ready peer.
@@ -271,8 +272,14 @@ export class Navigation {
       p.lastUse = now
       p.preview(through(this.pose, d, d.target), bounds)
       if (p.painted) open.push(d.id)
+      // Keep the active game in front if it can render a transparent
+      // opening with its own depth buffer. The browser still has to
+      // separate two simultaneous destinations from one another.
+      const shown = !!(p.painted && clip)
       const covers = clip === 'inset(0)'
-      p.show(!!(p.painted && clip), covers ? null : clip, layer--)
+      if (this.current.cutout && shown) views.push(d.id)
+      const mask = covers || (this.current.cutout && nearby.length === 1) ? null : clip
+      p.show(shown, mask, layer--)
       if (p.painted && covers) {
         this.occluded = true
         break
@@ -283,9 +290,9 @@ export class Navigation {
       if (['preview', 'active'].includes(p.phase) && now - p.lastSeen > 20000)
         p.fail(p.name + ' stopped responding.')
     }
-    const announced = open.join(',')
+    const announced = open.join(',') + '|' + views.join(',')
     if (this.current && announced !== this.announced) {
-      this.current.send({ type: 'doors', doors: geometryOf(this.gates), open })
+      this.current.send({ type: 'doors', doors: geometryOf(this.gates), open, views })
       this.announced = announced
     }
     this.near = nearby.find((g) => g.clip)?.d

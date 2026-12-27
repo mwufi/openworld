@@ -109,6 +109,8 @@ button[aria-pressed='true'] {
   isolation: isolate;
 }
 #worlds iframe {
+  /* A color scheme mismatch gives transparent frames a white backdrop. */
+  color-scheme: normal;
   pointer-events: none;
 }
 #look {

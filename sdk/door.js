@@ -11,7 +11,8 @@ export function createDoor() {
     seq = 0,
     waiting = false
   let doors = [],
-    open = new Set()
+    open = new Set(),
+    views = new Set()
   const pending = new Map(),
     listeners = new Map(),
     dynamic = new Map()
@@ -36,6 +37,11 @@ export function createDoor() {
     },
     open(id) {
       return open.has(id)
+    },
+    // A traversable link or a door behind you may have no visible view.
+    // Only cut a transparent opening when the browser has one underneath.
+    hasView(id) {
+      return views.has(id)
     },
     on(event, fn) {
       if (!listeners.has(event)) listeners.set(event, new Set())
@@ -111,6 +117,7 @@ export function createDoor() {
       visit = m.visit
       waiting = false
       open.clear()
+      views.clear()
       door.axes = still()
       door.active = door.visible = door.inspect = door.action = door.paused = door.occluded = false
       door.bag = []
@@ -163,6 +170,7 @@ export function createDoor() {
     } else if (m.type === 'doors') {
       doors = m.doors
       open = new Set(m.open)
+      views = new Set(m.views)
     } else if (m.type === 'player') {
       door.player = m.player
       door.bag = m.bag
