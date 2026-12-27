@@ -72,6 +72,7 @@
         ...game.axes,
         dt,
         drawMode: 2,
+        gardenStart: false,
         inside: game.inside,
         hasStar: game.star,
         action: game.action,

@@ -38,6 +38,7 @@ window.doorway = {
       reset,
       action: door.action,
       inspect: door.active && door.inspect,
+      gardenStart: true,
       drawMode: loading ? 2 : door.active ? 2 : door.visible ? 1 : 0,
     }
     reset = door.action = false
@@ -51,7 +52,7 @@ window.doorway = {
         action: 'Crystal rain',
         flight: true,
         inspect: 'Pinball',
-        hint: 'Walk through the star and into the arch.',
+        hint: 'Walk toward the arch to pick up the star.',
       })
     }
     if (door.active && star && !collected) {

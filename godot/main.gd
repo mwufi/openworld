@@ -13,6 +13,7 @@ var star := Node3D.new()
 var elapsed := 0.0
 var collected := false
 var draw_mode := 2
+var pickup_radius := 1.22
 
 func _ready() -> void:
 	add_child(preload("res://sky_realm.gd").new())
@@ -59,6 +60,12 @@ func _process(delta: float) -> void:
 	# The incoming pose uses coordinates local to the entrance. Godot
 	# decides the speed, altitude, collisions, action and inventory change.
 	var frame = host.sample()
+	# From the garden side the star needs to clear the portal sightline.
+	if frame.gardenStart and star.position.x == 0:
+		star.position.x = 1.3
+		star.position.z = -6.65
+		star.scale = Vector3.ONE * 0.82
+		pickup_radius = 1.55
 	if frame.drawMode != draw_mode:
 		draw_mode = frame.drawMode
 		Engine.max_fps = [4, 30, 0][draw_mode]
@@ -80,7 +87,7 @@ func _process(delta: float) -> void:
 			shower.drop(p, frame.yaw)
 			if frame.inspect:
 				exhibit.pulse()
-		if not collected and p.distance_to(star.position) < 1.22:
+		if not collected and p.distance_to(star.position) < pickup_radius:
 			collected = true
 	star.visible = not collected
 	camera.position = p
