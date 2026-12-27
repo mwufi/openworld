@@ -2,6 +2,7 @@ import './style.css'
 import { Navigation } from './navigation.js'
 import { address, webAddress } from './manifest.js'
 import { Traveler } from './account.js'
+import { gameInfo } from './game-info.js'
 import { partyUI } from './party.js'
 import { passportUI } from './passport.js'
 import { controls } from './controls.js'
@@ -252,8 +253,13 @@ function inventory() {
     content.append(
       el('p', '', 'Find the star in Sky Garden, try blueprint mode on the coast, or finish a race.'),
     )
-  for (const i of [...player.bag].reverse())
-    content.append(row(i.name, new URL(i.world).host + (i.verified ? ' · Verified by issuer' : ''), i.icon))
+  for (const i of [...player.bag].reverse()) {
+    const game = gameInfo(settings.worlds, i.world, player.data.history)
+    const source = game.name + (game.showHost ? ' · ' + game.host : '')
+    const entry = row(i.name, source + (i.verified ? ' · Verified by issuer' : ''), i.icon)
+    entry.title = i.world
+    content.append(entry)
+  }
 }
 const party = partyUI({ nav, player, show, close, message, notify, row })
 const passport = passportUI({ player, nav, settings, show, close, message, notify, row })
