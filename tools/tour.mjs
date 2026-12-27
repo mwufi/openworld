@@ -52,7 +52,9 @@ try {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
   await page.goto(app.start)
   await page.waitForFunction(() => window.doorway?.diagnostics.status === 'live', null, { timeout: 60000 })
-  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1600))
+  // Allow both busy WebGL frames to reach the pause before its deadline.
+  // Keep the jump smaller than the live peer's 16 second heartbeat timeout.
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 8000))
   const codes = ['w', 'Space', 'Shift', 'ArrowRight']
   const active = new Set()
   for (let i = 0; i < 286; i++) {
