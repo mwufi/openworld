@@ -1,3 +1,4 @@
+import { parties } from './party.js'
 import { login } from './login.js'
 import { games } from './games.js'
 import { grants } from './grants.js'
@@ -27,20 +28,22 @@ export async function provider({
     issuer,
     client,
     methods: auth.methods,
+    party: '/v1/party',
     ...access.capabilities,
   }
   route('GET', '/health', 'public', () => ({ ok: true }))
   route('GET', '/.well-known/door-provider.json', 'public', () => capabilities)
   route('GET', '/', 'public', () => ({ name: 'Door', discovery: '/.well-known/door-provider.json' }))
   const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, handler)
+  const endParties = parties(server, app)
   server.on('close', () => store.db.close())
-  return { server, capabilities }
+  return { server, capabilities, endParties }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.umask(0o077)
   const env = process.env
-  const { server, capabilities } = await provider({
+  const { server, capabilities, endParties } = await provider({
     file: env.DOOR_DB || 'data/door.sqlite',
     client: env.DOOR_CLIENT,
     issuer: env.DOOR_ISSUER,
@@ -50,5 +53,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   server.listen(Number(env.PORT || 8084), env.HOST || '127.0.0.1', () => {
     console.log('Door provider', capabilities.issuer, 'for', capabilities.client)
   })
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close())
+  for (const signal of ['SIGINT', 'SIGTERM'])
+    process.on(signal, () => {
+      endParties()
+      server.close()
+    })
 }
