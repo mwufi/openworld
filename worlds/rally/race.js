@@ -51,19 +51,25 @@ function finish() {
     .catch(() => {})
   door.collect({ id: 'sunset-cup', name: 'Sunset cup', icon: 'flag' }).catch(() => {})
 }
+function label(node, value) {
+  if (node.textContent !== String(value)) node.textContent = value
+}
 function hud() {
-  $('hud').hidden = false
-  $('points').textContent = '◆ ' + game.score
-  $('speed').textContent = Math.round(Math.abs(game.speed) * 3.6)
-  $('meter').style.width = Math.min(100, (-door.pose.z / distance) * 100) + '%'
+  if ($('hud').hidden) $('hud').hidden = false
+  label($('points'), '◆ ' + game.score)
+  label($('speed'), Math.round(Math.abs(game.speed) * 3.6))
+  $('meter').style.width = Math.round(Math.min(100, (-door.pose.z / distance) * 100)) + '%'
   const back = Math.cos(door.pose.yaw) < 0
-  $('hint').textContent = back
-    ? 'RETURN TO COAST'
-    : game.turbo
-      ? 'BOOST!'
-      : game.crash
-        ? 'BARRIER  −50'
-        : 'BOOST  ' + ('▰'.repeat(game.boosts) || 'EMPTY')
+  label(
+    $('hint'),
+    back
+      ? 'RETURN TO COAST'
+      : game.turbo
+        ? 'BOOST!'
+        : game.crash
+          ? 'BARRIER  −50'
+          : 'BOOST  ' + ('▰'.repeat(game.boosts) || 'EMPTY'),
+  )
   if (door.inspect && !standings) {
     const visit = playerVisit
     door
@@ -75,7 +81,8 @@ function hud() {
   }
   standings = door.inspect
   const finished = game.done && !back && door.pose.z < -distance + 2
-  $('board').hidden = !finished && !standings
+  const hidden = !finished && !standings
+  if ($('board').hidden !== hidden) $('board').hidden = hidden
   if (!$('board').hidden) {
     $('board').querySelector('h1').textContent = standings ? 'TOP RUNS' : 'FINISH   ' + game.score
     $('times').textContent = standings
@@ -89,7 +96,7 @@ function hud() {
 function frame(now) {
   requestAnimationFrame(frame)
   const dt = Math.min(0.09, (now - last) / 1000)
-  if (!door.visible || (!door.active && now - last < 50)) return
+  if (!door.visible) return
   last = now
   if (door.active && !door.paused) {
     if (door.action && game.done) {

@@ -3,14 +3,32 @@
 import { distance } from './track.js'
 
 export function road(canvas) {
-  const ctx = canvas.getContext('2d', { alpha: false })
+  // Draw the repeated pixel art into small reusable layers. Keeping these
+  // canvases CPU-backed avoids thousands of individual GPU path submissions.
+  const surface2d = (alpha = false) =>
+    document.createElement('canvas').getContext('2d', { alpha, willReadFrequently: true })
+  const display = canvas.getContext('2d', { alpha: false, willReadFrequently: true })
+  const sunset = surface2d(),
+    track = surface2d(),
+    tree = surface2d(true)
+  let ctx = display
+  let skyKey = '',
+    trackKey = '',
+    lastPaint = -Infinity
+
   let w, h, unit
   function resize() {
     const ratio = Math.min(1, 420 / innerHeight, 900 / innerWidth)
     w = canvas.width = Math.round(innerWidth * ratio)
     h = canvas.height = Math.round(innerHeight * ratio)
     unit = h / 360
-    ctx.imageSmoothingEnabled = false
+    for (const layer of [sunset, track]) {
+      layer.canvas.width = w
+      layer.canvas.height = h
+      layer.imageSmoothingEnabled = false
+    }
+    display.imageSmoothingEnabled = false
+    skyKey = trackKey = ''
   }
   resize()
   addEventListener('resize', resize)
@@ -175,7 +193,7 @@ export function road(canvas) {
           strip((i + j) % 2 ? '#21204e' : '#fff3cb', i * 0.5, (i + 1) * 0.5, z + j * 0.5, z + (j + 1) * 0.5)
     }
   }
-  function palm(x, y, size, side) {
+  function paintPalm(x, y, size, side) {
     ctx.save()
     ctx.translate(x, y)
     ctx.scale((side * size) / 85, size / 85)
@@ -211,6 +229,18 @@ export function road(canvas) {
         ])
       }
     }
+    ctx.restore()
+  }
+  tree.canvas.width = 208
+  tree.canvas.height = 256
+  ctx = tree
+  paintPalm(104, 249, 170, 1)
+  ctx = display
+  function palm(x, y, size, side) {
+    ctx.save()
+    ctx.translate(Math.round(x), Math.round(y))
+    ctx.scale((side * size) / 170, size / 170)
+    ctx.drawImage(tree.canvas, -104, -249)
     ctx.restore()
   }
   function sign(x, y, r, dir) {
@@ -277,7 +307,7 @@ export function road(canvas) {
     }
   }
   function pit() {
-    if (-p.z > 110) return
+    if (-p.z > 110 || (cy > 0.85 && p.z < -4)) return
     const arc = (r, a) => [Math.cos(a) * r, 3.1 + Math.sin(a) * r, 0]
     for (const s of [-1, 1]) {
       surface(pink, [s * 1.8, 0, 0], [s * 2.1, 0, 0], [s * 2.1, 3.1, 0], [s * 1.8, 3.1, 0])
@@ -411,10 +441,28 @@ export function road(canvas) {
     sp = Math.sin(p.pitch)
     cp = Math.cos(p.pitch)
     f = h / 2 / Math.tan((p.fov * PI) / 360)
-    sky(t)
-    course()
-    scenery(t)
-    pit()
+    // The horizon depends on rotation and FOV alone, not the car's position.
+    // Reuse the road too while looking at a stationary live preview.
+    const angles = [p.yaw, p.pitch, p.fov].join()
+    const key = [angles, p.x, p.y, p.z].join()
+    const sceneryChanged = key !== trackKey
+    if (!sceneryChanged && !door.active && t - lastPaint < 0.12) return
+    lastPaint = t
+    if (angles !== skyKey) {
+      ctx = sunset
+      sky(t)
+      skyKey = angles
+    }
+    if (sceneryChanged) {
+      ctx = track
+      ctx.drawImage(sunset.canvas, 0, 0)
+      course()
+      scenery(t)
+      pit()
+      trackKey = key
+    }
+    ctx = display
+    ctx.drawImage(track.canvas, 0, 0)
     pickups(game, t)
     if (door.active && cy > 0.8) {
       coupe(game, door.axes.side, t, door.player?.color)
