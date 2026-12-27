@@ -81,11 +81,11 @@ export function parseManifest(raw, base) {
   }
 }
 
-export async function discover(value, signal) {
+export async function discover(value, signal, request = fetch) {
   const site = address(value)
   site.hash = ''
   const manifest = site.pathname.endsWith('.json') ? site : new URL('.well-known/door.json', site)
-  const response = await fetch(manifest, {
+  const response = await request(manifest, {
     mode: 'cors',
     credentials: 'omit',
     redirect: 'error',
