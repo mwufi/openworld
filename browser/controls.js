@@ -11,6 +11,7 @@ export function controls(view, stick, trigger) {
     KeyP: 'passport',
     KeyB: 'bag',
     KeyH: 'help',
+    KeyI: 'performance',
     KeyM: 'party',
   }
   const movement = [

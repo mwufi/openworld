@@ -13,6 +13,26 @@ const panel = $('panel'),
   content = $('content')
 const input = controls($('look'), $('stick'), trigger)
 let arrivalTimer, noticeTimer, loadTimer
+const meter = $('perf')
+let frames = 0,
+  frameStart = 0
+function measure(now) {
+  if (meter.hidden) return
+  if (!frameStart) frameStart = now
+  else frames++
+  const elapsed = now - frameStart
+  if (elapsed < 500) return
+  const previews = [...nav.peers.values()].filter((p) => p.phase === 'preview' && p.shown).length
+  $('fps').textContent = Math.round((frames * 1000) / elapsed) + ' fps'
+  $('cost').textContent =
+    (elapsed / frames).toFixed(1) +
+    ' ms · ' +
+    (nav.occluded ? 'Through door' : previews ? previews + ' live' : 'Solo')
+  frameStart = now
+  frames = 0
+}
+document.addEventListener('visibilitychange', () => (frames = frameStart = 0))
+
 function externalLink(href) {
   const link = el('a', 'link primary', 'Open in a new tab')
   link.href = webAddress(href).href
@@ -82,7 +102,8 @@ const ui = {
     arrivalTimer = setTimeout(() => ($('arrival').hidden = true), walk ? 2900 : 4700)
     refreshPlayer()
   },
-  update(peer, gate) {
+  update(peer, gate, now) {
+    measure(now)
     const open = gate?.peer?.painted && gate.peer.phase === 'preview'
     const text = gate
       ? gate.mode === 'link'
@@ -238,12 +259,23 @@ function help() {
     ['E', nav.current?.action || 'Use this game’s action'],
     ['V', nav.current?.inspect || 'Inspect'],
     ['L / Esc', 'Explore worlds and bookmarks'],
+    ['I', 'Toggle frame rate'],
     ['B / P', 'Open inventory or profile'],
     ['R / F', 'Restart here or toggle full screen'],
   ]) {
     grid.append(el('kbd', '', key), el('span', '', hint))
   }
-  content.append(grid)
+  content.append(
+    grid,
+    button(
+      meter.hidden ? 'Show frame rate' : 'Hide frame rate',
+      () => {
+        trigger('performance')
+        close()
+      },
+      'subtle',
+    ),
+  )
   if (nav.current) {
     content.append(el('h2', '', 'Connected game'), el('code', '', nav.current.runtime))
     for (const d of nav.gates) {
@@ -258,6 +290,13 @@ function help() {
   }
 }
 function trigger(id) {
+  if (id === 'performance') {
+    meter.hidden = !meter.hidden
+    frames = frameStart = 0
+    $('fps').textContent = 'Measuring…'
+    $('cost').textContent = ''
+    return
+  }
   if (id === 'help') return help()
   if (id === 'home') return nav.go(settings.home)
   if (id === 'location') return locationPanel()

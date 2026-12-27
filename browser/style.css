@@ -805,3 +805,30 @@ dialog[aria-busy='true'] #content {
 dialog[aria-busy='true'] h1::after {
   content: '…';
 }
+#perf {
+  position: fixed;
+  z-index: 16;
+  left: var(--pad);
+  top: calc(var(--pad) + 62px);
+  display: grid;
+  gap: 2px;
+  pointer-events: none;
+  min-width: 134px;
+  padding: 9px 12px;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  font:
+    500 14px 'IBM Plex Mono',
+    monospace;
+  color: var(--acid);
+}
+#perf small {
+  font-size: 10px;
+}
+@media (max-width: 600px) {
+  #perf {
+    top: 105px;
+    min-width: 118px;
+  }
+}
