@@ -330,5 +330,26 @@ test(
     await press('Sign in')
     await dialog.getByText(service, { exact: true }).waitFor()
     assert.equal(traffic.filter((url) => url.includes('.example')).length, 1)
+
+    // Closing during discovery must leave the next dialog usable. The reply
+    // can update the chosen provider without pulling us back into sign-in.
+    const slow = 'https://slow.example'
+    const pending = Promise.withResolvers()
+    await page.route(slow + '/.well-known/door-provider.json', (route) => pending.resolve(route))
+    await dialog.getByText('Change', { exact: true }).tap()
+    await dialog.getByLabel('Provider URL').fill(slow)
+    await press('Use this provider')
+    const request = await pending.promise
+    await press('Close')
+    await page.locator('#bag').tap()
+    const keepsakes = dialog.getByRole('heading', { name: 'Your keepsakes' })
+    await keepsakes.waitFor()
+    assert.equal(await dialog.locator('#content').evaluate((node) => node.inert), false)
+    await request.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: { protocol: 'door-identity/1', issuer: slow, client: new URL(client).origin },
+    })
+    await page.waitForFunction((issuer) => localStorage.getItem('door.provider.1') === issuer, slow)
+    assert.ok(await keepsakes.isVisible())
   },
 )

@@ -23,37 +23,47 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       e?.preventDefault()
       if (busy) return
       busy = true
+      // The same dialog hosts unrelated screens. Closing it releases the
+      // controls immediately, even if the provider is still responding.
       const area = content.firstChild
+      const current = () => panel.open && area === content.firstChild
+      function complete(text, next) {
+        if (current()) {
+          next?.()
+          if (panel.open && text) return message(text, true)
+        }
+        if (text) notify(text)
+      }
+      function release() {
+        panel.removeEventListener('close', release)
+        $('panelBack').disabled = false
+        actions.inert = content.inert = false
+        panel.removeAttribute('aria-busy')
+      }
+      panel.addEventListener('close', release)
       $('panelBack').disabled = true
       actions.inert = content.inert = true
       panel.setAttribute('aria-busy', 'true')
       $('message').hidden = true
       try {
-        await operation()
+        await operation(complete)
       } catch (error) {
         const canceled = error.name === 'NotAllowedError' || error.code === 4001
         const text = canceled ? 'Sign-in canceled.' : String(error.message || 'Try again.').slice(0, 190)
-        if (panel.open && area === content.firstChild) message(text)
+        if (current()) message(text)
         else notify(text)
       } finally {
         busy = false
-        $('panelBack').disabled = false
-        actions.inert = content.inert = false
-        panel.removeAttribute('aria-busy')
+        release()
       }
     }
   }
   function auth(method, name, color) {
-    return run(async () => {
+    return run(async (complete) => {
       const linking = !!player.identity
       await player.signin(method, name || player.profile.name, color || player.profile.color)
-      if (linking) {
-        security()
-        message(method === 'wallet' ? 'Wallet linked.' : 'Passkey added.', true)
-      } else {
-        close()
-        notify('Signed in as ' + player.profile.name)
-      }
+      if (linking) complete(method === 'wallet' ? 'Wallet linked.' : 'Passkey added.', security)
+      else complete('Signed in as ' + player.profile.name, close)
     })
   }
   function providerLink(back) {
@@ -72,10 +82,9 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     form.append(el('p', '', note), el('button', 'primary', create ? 'Create passkey' : 'Save changes'))
     form.onsubmit = (e) => {
       if (create) return auth('register', name.value.trim(), color.value)(e)
-      return run(async () => {
+      return run(async (complete) => {
         await player.edit(name.value, color.value)
-        passport()
-        message(player.identity ? 'Profile saved.' : 'Saved on this device.', true)
+        complete(player.identity ? 'Profile saved.' : 'Saved on this device.', passport)
       })(e)
     }
     content.append(form)
@@ -97,10 +106,9 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     const label = el('label', 'field', 'Provider URL')
     label.append(url)
     form.append(label, el('button', 'primary', 'Use this provider'))
-    form.onsubmit = run(async () => {
+    form.onsubmit = run(async (complete) => {
       await player.useProvider(url.value)
-      back()
-      message('Provider changed. Your accounts stay separate.', true)
+      complete('Provider changed. Your accounts stay separate.', back)
     })
     content.append(
       el(
@@ -160,11 +168,10 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     label.append(field)
     const submit = button(
       'Delete account',
-      run(async () => {
+      run(async (complete) => {
         if (field.value !== 'DELETE') return
         await player.signout(true)
-        close()
-        notify('Account deleted')
+        complete('Account deleted', close)
       }),
       'danger',
     )
@@ -186,9 +193,9 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       button('Stay signed in', account, 'subtle'),
       button(
         'Sign out',
-        run(async () => {
+        run(async (complete) => {
           await player.signout()
-          close()
+          complete(null, close)
         }),
       ),
     )
@@ -218,16 +225,16 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
         'Merge bookmarks',
         'Combine local and online bookmarks. History stays in this browser.',
         'bookmark',
-        run(async () => {
+        run(async (complete) => {
           await player.syncBookmarks()
-          message('Bookmarks merged.', true)
+          complete('Bookmarks merged.')
         }),
       ),
       row(
         'Download my data',
         'Get your profile, permissions, keepsakes, saves and scores.',
         'download',
-        run(async () => {
+        run(async (complete) => {
           const exportData = await player.provider.account('export')
           const link = el('a')
           link.download = 'door-player.json'
@@ -236,7 +243,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
           )
           link.click()
           setTimeout(() => URL.revokeObjectURL(link.href), 5000)
-          message('Download started.', true)
+          complete('Download started.')
         }),
       ),
     )
@@ -266,12 +273,11 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
 
     const { list, selected } = accessOptions(scopes, allowed, player.profile.name)
     function apply(values) {
-      return run(async () => {
+      return run(async (complete) => {
         const next = values()
         await player.setPermissions(game.origin, next)
         reply?.(next.length ? player.view(peer) : null)
-        close()
-        notify(confirmation(game.name, next))
+        complete(confirmation(game.name, next), close)
       })
     }
     const title = reply ? game.name + ' is asking for access' : 'What can ' + game.name + ' use?'
@@ -468,5 +474,8 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     nextRequest = Date.now() + 30000
     return new Promise((resolve) => permissions(peer, resolve))
   }
-  return passport
+  return () => {
+    if (busy) return notify('Your last request is still in progress', 'refresh')
+    passport()
+  }
 }
