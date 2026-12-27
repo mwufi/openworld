@@ -15,6 +15,11 @@ on:
       - tools/build-sites.mjs
       - tests/network.mjs
       - tests/identity.mjs
+      - tests/login.mjs
+      - tests/links.mjs
+      - tests/performance.mjs
+      - examples/**
+      - tools/example.mjs
       - tests/web.mjs
       - browser/**
       - sdk/**
@@ -60,11 +65,14 @@ jobs:
           npm ci
           npm ci --prefix api
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:identity
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:login
       - name: Walk through three games and back without the provider
         if: runner.arch == 'X64'
         run: |
           docker compose stop api
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:network
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:links
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run bench
       - name: Check independent game sites with the browser stopped
         run: |
           docker compose stop browser coast
