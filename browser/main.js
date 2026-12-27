@@ -2,6 +2,7 @@ import './style.css'
 import { Navigation } from './navigation.js'
 import { address, webAddress } from './manifest.js'
 import { Traveler } from './account.js'
+import { partyUI } from './party.js'
 import { passportUI } from './passport.js'
 import { controls } from './controls.js'
 import { $, el, button, icon, symbols } from './icons.js'
@@ -104,6 +105,7 @@ const ui = {
   },
   update(peer, gate, now) {
     measure(now)
+    party.tick?.(now)
     const open = gate?.peer?.painted && gate.peer.phase === 'preview'
     const text = gate
       ? gate.mode === 'link'
@@ -247,6 +249,7 @@ function inventory() {
   for (const i of [...player.bag].reverse())
     content.append(row(i.name, new URL(i.world).host + (i.verified ? ' · Verified by issuer' : ''), i.icon))
 }
+const party = partyUI({ nav, player, show, close, message, notify, row })
 const passport = passportUI({ player, nav, settings, show, close, message, notify, row })
 function help() {
   show('How to travel')
@@ -261,6 +264,7 @@ function help() {
     ['L / Esc', 'Explore worlds and bookmarks'],
     ['I', 'Toggle frame rate'],
     ['B / P', 'Open inventory or profile'],
+    ...(party.open ? [['M', 'Travel together']] : []),
     ['R / F', 'Restart here or toggle full screen'],
   ]) {
     grid.append(el('kbd', '', key), el('span', '', hint))
@@ -302,6 +306,7 @@ function trigger(id) {
   if (id === 'location') return locationPanel()
   if (id === 'passport') return passport()
   if (id === 'bag') return inventory()
+  if (id === 'party') return party.open?.()
   if (id === 'back' && nav.index > 0) {
     nav.snapshot()
     return history.back()
@@ -350,7 +355,12 @@ panel.onclick = (e) => {
 panel.onclose = () => document.activeElement?.blur()
 player.notice = notify
 await player.resume()
-player.beforeSwitch = () => nav.disconnect()
+player.beforeProviderChange = party.clear
+player.beforeSwitch = () => {
+  party.clear?.()
+  nav.disconnect()
+}
 player.afterSwitch = () => nav.go(nav.href || settings.home, { replace: true, restore: history.state?.door })
 refreshPlayer()
-nav.start()
+await nav.start()
+if (party.invite && nav.current) party.open(party.invite)

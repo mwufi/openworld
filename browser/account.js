@@ -30,6 +30,7 @@ export class Traveler extends Player {
     const next = new Provider(origin)
     await next.discover()
     if (this.identity) throw Error('Sign out to switch providers.')
+    this.beforeProviderChange?.()
     this.provider.forget()
     this.provider = next
     try {

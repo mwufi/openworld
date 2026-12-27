@@ -831,3 +831,36 @@ dialog[aria-busy='true'] h1::after {
     min-width: 118px;
   }
 }
+
+.party-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  transition:
+    left 0.1s linear,
+    top 0.1s linear;
+  border-radius: 14px;
+  border: 1px solid var(--badge);
+  max-width: 25vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--glass);
+  padding: 4px 11px;
+  font-size: 12px;
+}
+.party-pin::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--badge);
+  margin-right: 6px;
+}
+[aria-label='Your party code'] {
+  font:
+    500 13px 'IBM Plex Mono',
+    monospace;
+  min-width: 0;
+  flex: 1;
+}

@@ -67,6 +67,14 @@ Only the trusted top-level client should hold the 12-hour session token. Use the
 3. Use the session bearer for GET or PATCH `/v1/me` (name and color), GET `/v1/me/inventory`, GET `/v1/grants`, and PUT `/v1/grants` with `{world, scopes}` after showing the origin and obtaining permission. Pass an empty list to revoke. POST `/v1/tickets` with `{world}` for a short-lived game credential.
 4. GET or PUT `/v1/journal` using the save format for the player’s private navigation data. GET `/v1/export` to download profile, saves, grants, scores and inventory. DELETE `/v1/session` to sign out. DELETE `/v1/me` with `{confirm: player.id}` permanently erases the account.
 
+## Optional travel parties
+
+Press **M** in Door. Create a party or enter an invite code. Open a second tab on the same installation to try both sides. Players see a location marker for friends in the same world and can choose to visit a friend’s game. Each game still owns its simulation and matchmaking. A local invite only works with that local installation.
+
+The trusted browser opens `/v1/party` over WebSocket after the player opts in. The first JSON message is `{"type":"join","name":"Mira","color":"#adef92"}`. Include an existing `code` to join. The server replies with `joined`, a random member ID, a 16-character invite code and a list of peers. Send `position` with `world` (origin and public path only) and `x,y,z` in meters, at most 10 times per second. Other clients receive `peer` updates and `left` events. Disconnect to leave.
+
+Names are unverified. Treat the code as a private invite and use only public paths for worlds. Anyone with the code can join until the last person leaves. Up to eight members share their name, color and location with the service and each other. No session token is needed. The server holds rooms in memory and drops empty rooms. Use WSS through a reverse proxy that supports WebSocket upgrades on public sites.
+
 ## Hosting
 
 Set `DOOR_CLIENT` and `DOOR_ISSUER` to exact HTTPS origins without a trailing slash. Development uses http://localhost:8080 and http://localhost:8084. Serve both over TLS in production. The client hostname is the WebAuthn relying party ID. Changing it can require a new passkey. Use the provider’s origin as part of every identity, even if two providers accept the same wallet.

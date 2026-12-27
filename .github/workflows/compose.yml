@@ -16,6 +16,7 @@ on:
       - tests/network.mjs
       - tests/identity.mjs
       - tests/login.mjs
+      - tests/party.mjs
       - tests/links.mjs
       - tests/performance.mjs
       - examples/**
@@ -66,6 +67,7 @@ jobs:
           npm ci --prefix api
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:identity
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:login
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:party
       - name: Walk through three games and back without the provider
         if: runner.arch == 'X64'
         run: |
