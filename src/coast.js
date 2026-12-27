@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { buildVillage } from './village.js'
 import { visibility, viewCuller } from './visibility.js'
+import { openings } from './opening.js'
 import { blueprintScene } from './blueprint.js'
 
 // A single static mesh keeps the little individual stones, petals, and
@@ -43,9 +44,10 @@ export function coast(canvas, secondArch = false) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: !secondArch,
-    alpha: false,
+    alpha: secondArch,
     powerPreference: 'high-performance',
   })
+  renderer.setClearColor(0x9adcf3, 1)
   const scene = new T.Scene()
   // For an incoming view the eye is still outside the village. Cut the
   // scene at the entrance, even if the eye is inside a house or lighthouse.
@@ -505,6 +507,7 @@ export function coast(canvas, secondArch = false) {
   }
   const filters = secondArch ? [] : null
   const cull = viewCuller()
+  const forward = new T.Vector3()
   const landscape = bake(staticSet, filters)
   landscape.material.side = T.FrontSide
   landscape.castShadow = landscape.receiveShadow = true
@@ -512,6 +515,7 @@ export function coast(canvas, secondArch = false) {
   scene.add(landscape, background)
   const lineFilters = filters ? filters.slice() : null
   const plan = blueprintScene({ sky, sea, landscape, background, rim, staticSet, far, filters: lineFilters })
+  const showOpenings = secondArch && openings(scene, plan)
   let blueprint = false
   const dust = new Float32Array(72 * 3)
   const motes = new T.BufferGeometry()
@@ -548,7 +552,9 @@ export function coast(canvas, secondArch = false) {
     resize(w, h) {
       renderer.setSize(w, h, false)
     },
-    render(t, portal = null, bounds = null, preview = false) {
+    render(t, { bounds = null, preview = false, garden = false, sunset = false } = {}) {
+      const portal = sunset && camera.getWorldDirection(forward).z > 0 ? 12 : garden ? 0 : null
+      if (showOpenings) showOpenings(blueprint, garden, sunset)
       const near = preview ? (camera.position.z < 6 ? 0 : 12) : null
       if (near === 12) entrance.setComponents(0, 0, -1, 11.999)
       else entrance.setComponents(0, 0, 1, near === 0 ? -0.001 : 10000)

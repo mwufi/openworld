@@ -5,7 +5,8 @@ import { createExhibit } from '../../src/css-exhibit.js'
 import '../../sdk/fonts.css'
 
 const door = createDoor()
-const scene = coast(document.querySelector('canvas'), true)
+const canvas = document.querySelector('canvas')
+const scene = coast(canvas, true)
 const pass = createExhibit(true)
 let previous = '',
   scale = 1,
@@ -87,18 +88,22 @@ function render(now) {
   camera.rotation.set(pitch, yaw, 0, 'YXZ')
   camera.fov = fov
   camera.updateProjectionMatrix()
-  const arch =
-    door.open('sunset') && Math.cos(yaw) < 0 ? 12 : door.open('garden') && Math.cos(yaw) > 0 ? 0 : null
-  const key = [x, y, z, yaw, pitch, fov, camera.aspect, scene.blueprint, arch, door.active].join()
+  const garden = door.hasView('garden'),
+    sunset = door.hasView('sunset')
+  const key = [x, y, z, yaw, pitch, fov, camera.aspect, scene.blueprint, garden, sunset, door.active].join()
+  // When the opening fills the screen, keep the CSS3D pass in front.
+  // Only the village canvas can be skipped.
+  const covered = door.occluded && (garden || sunset)
+  if (canvas.hidden !== covered) canvas.hidden = covered
   // Birds and drifting specks live at the garden end. The sunset end
   // and the blueprint are static when the player isn't moving.
   const animated = !scene.blueprint && Math.cos(yaw) > -0.4 && !door.paused
-  const redraw = !door.occluded && budget(previous !== key, now, dt)
+  const redraw = !covered && budget(previous !== key, now, dt)
   if (
-    !door.occluded &&
+    !covered &&
     (redraw || previous !== key || (animated && now - lastPreview > (door.active ? 60 : 220)))
   ) {
-    scene.render(now / 1000, arch, door.bounds, !door.active)
+    scene.render(now / 1000, { bounds: door.bounds, preview: !door.active, garden, sunset })
     previous = key
     lastPreview = now
   }
@@ -108,6 +113,7 @@ function render(now) {
 let lastPreview = 0
 door.ready({
   engine: 'Three.js r' + scene.stats.version,
+  composite: 'cutout',
   action: 'Blueprint',
   inspect: 'Travel pass',
   hint: 'Try blueprint mode or walk into the sunset.',
