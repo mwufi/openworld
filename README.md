@@ -1,12 +1,10 @@
 # Open World
 
-A doorway connects a Three.js village to a Godot sky garden. Each game is a separate website. Give the coast the garden’s URL and you can see through the arch, walk in, fly and bring a star home. Both engines render on your device.
+Start in a Godot garden, walk through a Three.js seaside village and drive into a Canvas 2D race. Door is a separate web client. Each game has its own URL, rules and renderer. You can also start at any game and walk out through its doors.
 
-[Connect your own game](PROTOCOL.md)
+## Run Door with OrbStack
 
-## Run both worlds with OrbStack
-
-Start OrbStack, then run these commands in Terminal. Docker Compose builds both games and serves them in the background. You only need Git and OrbStack on your Mac.
+Start OrbStack, then run these commands in Terminal. You only need Git and OrbStack on your Mac.
 
 ```sh
 git clone https://github.com/mwufi/openworld.git
@@ -14,11 +12,18 @@ cd openworld
 docker compose up --build --wait
 ```
 
-Open [the coast](http://localhost:8080/) and hold **W** to walk through the arch. It already points to [the garden](http://localhost:8081/), which also works on its own. The first build downloads about 1.36 GB for Godot and its export templates. Docker caches them for later builds.
+Open [Door](http://localhost:8080/) and hold **W**. Press **E** for crystal rain, blueprint mode or a speed boost. Press **T** to turn around and **W** to return. **L** opens the address bar, **B** shows keepsakes and **H** shows the controls.
 
-- Run `docker compose down` to stop both sites.
-- Run `docker compose up --build --wait garden` or `docker compose up --build --wait coast` to build and start just one. Press **L** on the coast to connect a different game.
-- If the ports are busy, use `COAST_PORT=9080 GARDEN_PORT=9081 docker compose up --build --wait` and open [localhost:9080](http://localhost:9080/). The door follows the new garden port.
+- [Sky Garden](http://localhost:8081/), [Azure Coast](http://localhost:8082/) and [Neon Rally](http://localhost:8083/) each include a guest viewer. You can play without an account or the [identity service](api/README.md).
+- The first build downloads about 1.36 GB for Godot and its export templates. Docker caches them. To start just the race, run `docker compose up --build --wait rally`.
+- To change ports, set `BROWSER_PORT`, `GARDEN_PORT`, `COAST_PORT`, `RALLY_PORT` or `API_PORT` before building. For example, `BROWSER_PORT=9080 docker compose up --build --wait` puts Door at [localhost:9080](http://localhost:9080/).
+- To stop all five services, run `docker compose down`. The player database stays in the named volume.
+
+Run `npm ci && npm run build:sites && npm run preview:sites` to serve the guest sites without Docker. This requires Node 24, Godot 4.7.2 and matching web templates, and Python 3.
+
+## Original two-world demo
+
+The original standalone version and [v1 protocol](PROTOCOL.md) remain available. The instructions below are for that demo.
 
 ## Try it without building
 
