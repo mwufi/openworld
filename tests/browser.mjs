@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { hosts } from '../tools/hosts.mjs'
@@ -53,7 +53,9 @@ test(
     let app
     if (local) {
       await page.context().setOffline(true)
-      await page.setContent(readFileSync(new URL('dist/Doorway.html', root), 'utf-8'))
+      // Open the downloaded document as a player would. Sending the whole
+      // export over the browser automation channel can close the test page.
+      await page.goto(new URL('dist/Doorway.html', root).href, { timeout: 70000 })
     } else {
       app = await hosts()
       t.after(() => app.close())
