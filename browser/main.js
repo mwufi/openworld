@@ -222,6 +222,12 @@ function locationPanel() {
   list('Worlds', settings.worlds)
   list('Bookmarks', player.data.stars)
   list('Recently visited', player.data.history.slice(1, 6))
+  if (nav.current && getComputedStyle($('help').parentElement).display === 'none') {
+    content.append(
+      row('Controls and frame rate', 'How to travel', 'help', help),
+      row('Restart here', nav.current.name, 'refresh', () => trigger('reset')),
+    )
+  }
   if (innerWidth > 660) {
     field.focus()
     field.select()

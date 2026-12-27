@@ -719,6 +719,18 @@ label {
     width: max-content;
   }
 }
+@media (orientation: portrait) and (max-width: 600px) {
+  #arrival,
+  #toast {
+    bottom: max(204px, 39vh);
+  }
+  .line:has([aria-label='Your party code']) {
+    flex-wrap: wrap;
+  }
+  .line [aria-label='Your party code'] {
+    min-width: 165px;
+  }
+}
 @media (max-width: 400px) {
   .actions {
     gap: 0;
