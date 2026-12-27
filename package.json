@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "export": "sh tools/export.sh",
-    "build": "npm run build:coast && npm run build:garden",
+    "build": "npm run build:coast && npm run build:garden && node tools/standalone.mjs",
     "test": "node --test tests/*.test.js",
     "build:coast": "vite build",
-    "build:garden": "sh tools/export.sh"
+    "build:garden": "sh tools/export.sh",
+    "preview": "python3 tools/serve.py",
+    "bundle": "npm run build && node tools/package.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",
