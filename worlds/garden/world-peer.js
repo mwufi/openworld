@@ -8,8 +8,19 @@ let last = performance.now(),
   loading = true,
   collected = false,
   reset = false
+// Matches Draw in godot/main.gd. When a portal fills the whole screen,
+// keep simulating movement so the player can still cross.
+const idle = 0,
+  preview = 1,
+  active = 2,
+  occluded = 3
+let scale = 1,
+  slow = 0,
+  movingAt = -Infinity,
+  lastYaw,
+  lastPitch
 function resize() {
-  const ratio = Math.min(devicePixelRatio, 1.55, Math.sqrt(2073600 / (innerWidth * innerHeight)))
+  const ratio = Math.min(devicePixelRatio, 1.4, Math.sqrt(1440000 / (innerWidth * innerHeight))) * scale
   canvas.width = Math.round(innerWidth * ratio)
   canvas.height = Math.round(innerHeight * ratio)
 }
@@ -28,6 +39,27 @@ window.doorway = {
     const now = performance.now()
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
+    if (door.visible) {
+      if (
+        door.axes.forward ||
+        door.axes.side ||
+        door.axes.lift ||
+        !door.active ||
+        door.pose.yaw !== lastYaw ||
+        door.pose.pitch !== lastPitch
+      )
+        movingAt = now
+      lastYaw = door.pose.yaw
+      lastPitch = door.pose.pitch
+      if (dt > 0.038) slow++
+      else slow = 0
+      const moving = now - movingAt < 290
+      const next = !moving ? 1 : slow >= 3 ? 0.6 : scale
+      if (next !== scale) {
+        scale = next
+        resize()
+      }
+    } else slow = 0
     const frame = {
       ...door.pose,
       ...door.axes,
@@ -39,7 +71,15 @@ window.doorway = {
       action: door.action,
       inspect: door.active && door.inspect,
       gardenStart: true,
-      drawMode: loading ? 2 : door.active ? 2 : door.visible ? 1 : 0,
+      drawMode: loading
+        ? active
+        : door.occluded
+          ? occluded
+          : door.active
+            ? active
+            : door.visible
+              ? preview
+              : idle,
     }
     reset = door.action = false
     return frame

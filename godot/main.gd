@@ -12,8 +12,10 @@ var camera := Camera3D.new()
 var star := Node3D.new()
 var elapsed := 0.0
 var collected := false
-var draw_mode := 2
+enum Draw { IDLE, PREVIEW, ACTIVE, OCCLUDED }
+var draw_mode := Draw.ACTIVE
 var pickup_radius := 1.22
+var masonry := {}
 
 func _ready() -> void:
 	add_child(preload("res://sky_realm.gd").new())
@@ -70,11 +72,11 @@ func _process(delta: float) -> void:
 		draw_mode = frame.drawMode
 		# An idle game must still poll the bridge to wake up, but never
 		# draw a second 3D scene under the active world.
-		RenderingServer.render_loop_enabled = draw_mode != 0
+		RenderingServer.render_loop_enabled = draw_mode == Draw.ACTIVE or draw_mode == Draw.PREVIEW
 		# Web exports share the browser's animation clock. A low FPS cap
 		# can sleep on that thread and stall other games sharing the site.
 		Engine.max_fps = 0 if frame.gardenStart else [4, 30, 0][draw_mode]
-	if draw_mode == 0:
+	if draw_mode == Draw.IDLE:
 		return
 	var p := Vector3(frame.x, frame.y, frame.z)
 	collected = frame.hasStar
@@ -117,9 +119,9 @@ func _part(parent: Node3D, shape: Mesh, mat: Material, pos: Vector3) -> MeshInst
 	return instance
 
 func _block(dim: Vector3, pos: Vector3, mat: Material, angle := 0.0) -> void:
-	var box := BoxMesh.new()
-	box.size = dim
-	_part(self, box, mat, pos).rotation.z = angle
+	if not masonry.has(mat):
+		masonry[mat] = []
+	masonry[mat].append(Transform3D(Basis(Vector3.BACK, angle) * Basis.from_scale(dim), pos))
 
 func _build_door() -> void:
 	var stone := _material("b7a1da")
@@ -142,6 +144,21 @@ func _build_door() -> void:
 			_block(Vector3(0.1, 0.1, 0.04), center + v * 2.12 + Vector3(0,0,-0.6), trim, a+PI/4)
 	_block(Vector3(0.48,0.48,0.84), Vector3(0,5.31,-0.42), trim, PI/4)
 	_block(Vector3(0.28,0.28,0.12), Vector3(0,5.31,-0.83), seam, PI/4)
+
+	# The stone, luminous trim and inner seam each use one draw call.
+	for material in masonry:
+		var stones: Array = masonry[material]
+		var mesh := MultiMesh.new()
+		mesh.transform_format = MultiMesh.TRANSFORM_3D
+		mesh.mesh = BoxMesh.new()
+		mesh.instance_count = stones.size()
+		for i in stones.size():
+			mesh.set_instance_transform(i, stones[i])
+		var group := MultiMeshInstance3D.new()
+		group.multimesh = mesh
+		group.material_override = material
+		add_child(group)
+	masonry.clear()
 
 func _build_star() -> void:
 	add_child(star)
