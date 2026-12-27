@@ -1,10 +1,12 @@
 import * as T from 'three'
 import { buildVillage } from './village.js'
+import { visibility, viewCuller } from './visibility.js'
 import { blueprintScene } from './blueprint.js'
 
 // A single static mesh keeps the little individual stones, petals, and
 // architectural details cheap to render next to the second WebGL context.
-function bake(group) {
+function bake(group, filters) {
+  const ends = []
   group.updateMatrixWorld()
   const vertex = new T.Vector3(),
     normal = new T.Matrix3()
@@ -27,18 +29,20 @@ function bake(group) {
       normals.push(vertex.x, vertex.y, vertex.z)
       colors.push(color.r, color.g, color.b)
     }
+    ends.push(positions.length / 3)
   })
   const geometry = new T.BufferGeometry()
   for (const [name, data] of Object.entries({ position: positions, color: colors, normal: normals })) {
     geometry.setAttribute(name, new T.Float32BufferAttribute(data, 3))
   }
+  if (filters) filters.push(visibility(geometry, ends))
   return new T.Mesh(geometry, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
 }
 
 export function coast(canvas, secondArch = false) {
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !secondArch,
     alpha: false,
     powerPreference: 'high-performance',
   })
@@ -116,6 +120,7 @@ export function coast(canvas, secondArch = false) {
       }`,
     }),
   )
+  if (secondArch) sky.renderOrder = 1
   scene.add(sky)
   // Long sunlit cloud banks, distant blue cliffs, a few little islands.
   for (let i = 0; i < 22; i++) {
@@ -126,7 +131,7 @@ export function coast(canvas, secondArch = false) {
     for (let j = -4; j < 5; j++) {
       const q = (5 - Math.abs(j)) * 0.87
       add(
-        'ball',
+        secondArch ? 'rock' : 'ball',
         0xfffef7,
         x + j * 2.6,
         y + q * 0.44,
@@ -493,12 +498,15 @@ export function coast(canvas, secondArch = false) {
       }
     }
   }
-  const landscape = bake(staticSet)
+  const filters = secondArch ? [] : null
+  const cull = viewCuller()
+  const landscape = bake(staticSet, filters)
   landscape.material.side = T.FrontSide
   landscape.castShadow = landscape.receiveShadow = true
-  const background = bake(far)
+  const background = bake(far, filters)
   scene.add(landscape, background)
-  const plan = blueprintScene({ sky, sea, landscape, background, rim, staticSet, far })
+  const lineFilters = filters ? filters.slice() : null
+  const plan = blueprintScene({ sky, sea, landscape, background, rim, staticSet, far, filters: lineFilters })
   let blueprint = false
   const dust = new Float32Array(72 * 3)
   const motes = new T.BufferGeometry()
@@ -535,7 +543,9 @@ export function coast(canvas, secondArch = false) {
     resize(w, h) {
       renderer.setSize(w, h, false)
     },
-    render(t) {
+    render(t, portal = null) {
+      // Build the static shadow map from every caster before view culling.
+      if (filters && !renderer.shadowMap.needsUpdate) cull(camera, portal, blueprint ? lineFilters : filters)
       if (blueprint) {
         renderer.render(plan, camera)
         return

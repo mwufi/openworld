@@ -1,8 +1,10 @@
 import * as T from 'three'
+import { visibility } from './visibility.js'
 
 // Extract creases from each original shape once. The many instances of a
 // leaf or stone all reuse the result, then go into one line draw call.
-function ink(groups) {
+function ink(groups, filters) {
+  const ends = []
   const shapes = new Map()
   const vertices = [],
     colors = []
@@ -43,6 +45,7 @@ function ink(groups) {
       for (let i = 0; i < edges.count; i++) {
         point(v.fromBufferAttribute(edges, i).applyMatrix4(matrixWorld), c)
       }
+      ends.push(vertices.length / 3)
     }
   }
 
@@ -68,6 +71,10 @@ function ink(groups) {
   const lines = new T.BufferGeometry()
   lines.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   lines.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  if (filters) {
+    ends.push(vertices.length / 3)
+    filters.push(visibility(lines, ends))
+  }
   return new T.LineSegments(lines, new T.LineBasicMaterial({ vertexColors: true }))
 }
 
@@ -144,7 +151,7 @@ function draftingSurface() {
 }
 
 // Reuse the coast's geometry and camera. Only the Three.js canvas changes.
-export function blueprintScene({ sky, sea, landscape, background, rim, staticSet, far }) {
+export function blueprintScene({ sky, sea, landscape, background, rim, staticSet, far, filters }) {
   const plan = new T.Scene()
   plan.fog = new T.FogExp2(0x123267, 0.022)
   const solid = draftingSurface()
@@ -156,7 +163,7 @@ export function blueprintScene({ sky, sea, landscape, background, rim, staticSet
     new T.Mesh(landscape.geometry, solid),
     new T.Mesh(background.geometry, solid),
     new T.Mesh(rim.geometry, new T.MeshBasicMaterial({ color: 0xddffff })),
-    ink([staticSet, far]),
+    ink([staticSet, far], filters),
   )
   return plan
 }
