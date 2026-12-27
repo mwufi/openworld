@@ -83,9 +83,23 @@ export function visibility(geometry, ends) {
 export function viewCuller() {
   const frustum = new T.Frustum()
   const matrix = new T.Matrix4()
-  return (camera, portal, filters) => {
+  const crop = new T.Matrix4()
+  return (camera, portal, filters, bounds) => {
     camera.updateMatrixWorld()
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    if (bounds) {
+      // The renderer keeps the original perspective and canvas. Narrow
+      // only the culling frustum, with a margin for motion between frames.
+      const l = Math.max(0, bounds[0] - 0.07),
+        t = Math.max(0, bounds[1] - 0.07)
+      const r = Math.min(1, bounds[2] + 0.07),
+        b = Math.min(1, bounds[3] + 0.07)
+      const w = r - l,
+        h = b - t
+      crop.makeScale(1 / w, 1 / h, 1)
+      crop.setPosition((1 - l - r) / w, (t + b - 1) / h, 0)
+      matrix.premultiply(crop)
+    }
     frustum.setFromProjectionMatrix(matrix)
     for (const filter of filters) filter(frustum, camera.position, portal)
   }

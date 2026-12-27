@@ -543,9 +543,10 @@ export function coast(canvas, secondArch = false) {
     resize(w, h) {
       renderer.setSize(w, h, false)
     },
-    render(t, portal = null) {
+    render(t, portal = null, bounds = null) {
       // Build the static shadow map from every caster before view culling.
-      if (filters && !renderer.shadowMap.needsUpdate) cull(camera, portal, blueprint ? lineFilters : filters)
+      if (filters && !renderer.shadowMap.needsUpdate)
+        cull(camera, portal, blueprint ? lineFilters : filters, bounds)
       if (blueprint) {
         renderer.render(plan, camera)
         return

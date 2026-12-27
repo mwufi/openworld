@@ -98,7 +98,7 @@ function render(now) {
     !door.occluded &&
     (redraw || previous !== key || (animated && now - lastPreview > (door.active ? 60 : 220)))
   ) {
-    scene.render(now / 1000, arch)
+    scene.render(now / 1000, arch, door.bounds)
     previous = key
     lastPreview = now
   }

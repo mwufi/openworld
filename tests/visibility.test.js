@@ -39,3 +39,22 @@ test('water behind the terrace can be skipped, but never the visible sea beyond 
   assert.ok(!belowTerrace(box(38, -3.9, 5), eye))
   assert.ok(!belowTerrace(box(4, 0, 9), eye))
 })
+
+test('a preview crops the culling frustum without shifting the camera', () => {
+  const camera = new PerspectiveCamera(90, 1, 0.01, 100)
+  const projection = camera.projectionMatrix.clone()
+  const cull = viewCuller()
+  const center = box(0, 0, -10)
+  const corner = box(7, 7, -10)
+  const visible = []
+  const filter = (f) => visible.push([f.intersectsBox(center), f.intersectsBox(corner)])
+  cull(camera, null, [filter], [0.7, 0.0, 1, 0.25])
+  cull(camera, null, [filter], [0.38, 0.3, 0.65, 0.72])
+  cull(camera, null, [filter], null)
+  assert.deepEqual(visible, [
+    [false, true],
+    [true, false],
+    [true, true],
+  ])
+  assert.ok(camera.projectionMatrix.equals(projection))
+})
