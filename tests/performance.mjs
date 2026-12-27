@@ -6,16 +6,53 @@ import { launch, client, games } from './web.mjs'
 
 test('measure the Rally doorway with all three games loaded', { timeout: 240000 }, async (t) => {
   const browser = await launch(t)
-  const page = await browser.newPage({ viewport: { width: 900, height: 580 } })
+  const [width, height] = (process.env.VIEWPORT || '900x580').split('x').map(Number)
+  const deviceScaleFactor = Number(process.env.DPR || 1)
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor })
+  console.log(
+    'Chromium',
+    browser.version(),
+    'SwiftShader',
+    width + 'x' + height,
+    'at',
+    deviceScaleFactor + 'x',
+  )
   page.setDefaultTimeout(70000)
   await page.addInitScript(() => {
     if (window !== window.top) {
       window.glCalls = 0
+      // Count a canvas once per animation tick in which it actually draws.
+      // A still view can reuse the previous image for many client ticks.
+      window.paints = []
+      let dirty = false,
+        stamp = 0
+      // Schedule this before the renderers schedule their own callbacks.
+      // A reset requested inside draw() might run after the next draw.
+      function begin(time) {
+        stamp = performance.timeOrigin + time
+        dirty = false
+        requestAnimationFrame(begin)
+      }
+      requestAnimationFrame(begin)
+      function paint() {
+        if (dirty) return
+        dirty = true
+        window.paints.push(stamp)
+      }
+      for (const op of ['fillRect', 'drawImage']) {
+        const proto = CanvasRenderingContext2D.prototype
+        const draw = proto[op]
+        proto[op] = function (...args) {
+          if (!dirty && this.canvas.isConnected) paint()
+          return draw.apply(this, args)
+        }
+      }
       for (const op of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
         const proto = WebGL2RenderingContext.prototype
         const draw = proto[op]
         proto[op] = function (...args) {
           window.glCalls++
+          paint()
           return draw.apply(this, args)
         }
       }
@@ -23,7 +60,7 @@ test('measure the Rally doorway with all three games loaded', { timeout: 240000 
     }
     window.samples = []
     function sample(time) {
-      window.samples.push(time)
+      window.samples.push(performance.timeOrigin + time)
       requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
@@ -39,10 +76,22 @@ test('measure the Rally doorway with all three games loaded', { timeout: 240000 
       .map((v, i) => v - times[i])
       .sort((a, b) => a - b)
     const ms = (times.at(-1) - times[0]) / durations.length
+    const paints = await Promise.all(
+      games.slice(1).map(async (game) => {
+        const frame = page.frames().find((f) => f.url().startsWith(game + 'play/'))
+        const count = await frame.evaluate(
+          ([start, end]) => window.paints.filter((t) => t > start && t <= end).length,
+          [times[0], times.at(-1)],
+        )
+        return +((count * 1000) / (times.at(-1) - times[0])).toFixed(1)
+      }),
+    )
     results.push({
       stage,
       frames: durations.length,
-      fps: +(1000 / ms).toFixed(1),
+      'client fps': +(1000 / ms).toFixed(1),
+      'coast paints/s': paints[0],
+      'rally paints/s': paints[1],
       'mean ms': +ms.toFixed(1),
       'p95 ms': +durations[Math.floor(durations.length * 0.95)].toFixed(1),
     })
