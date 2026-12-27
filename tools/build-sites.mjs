@@ -38,7 +38,7 @@ async function bundle(root, outDir) {
   })
 }
 await bundle('browser', 'dist/viewer')
-const licenses = ['@fontsource-variable/manrope', '@fontsource/ibm-plex-mono']
+const licenses = ['@simplewebauthn/browser', '@fontsource-variable/manrope', '@fontsource/ibm-plex-mono']
 for (const id of targets) {
   if (![...games, 'browser'].includes(id)) throw Error('Unknown site ' + id)
   const dir = 'dist/sites/' + id
@@ -61,7 +61,12 @@ for (const id of targets) {
   writeFileSync(
     dir + '/licenses.txt',
     [...licenses, ...(id === 'coast' ? ['three'] : [])]
-      .map((name) => name + '\n' + read('node_modules/' + name + '/LICENSE'))
+      .map(
+        (name) =>
+          name +
+          '\n' +
+          read('node_modules/' + name + '/LICENSE' + (name === '@simplewebauthn/browser' ? '.md' : '')),
+      )
       .join('\n\n'),
   )
   cpSync('sdk', dir + '/sdk', { recursive: true })

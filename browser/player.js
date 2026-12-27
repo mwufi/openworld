@@ -15,7 +15,7 @@ export function persist(key, value) {
     return false
   }
 }
-function slot(s = 'main') {
+export function slot(s = 'main') {
   if (typeof s !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,47}$/.test(s)) throw Error('Invalid slot.')
   return s
 }
@@ -36,7 +36,7 @@ export class Player {
     this.identity = null
     this.switch('guest')
   }
-  switch(id) {
+  switch(id, profile) {
     this.id = id
     this.key = 'door.local.2:' + id
     this.data = readStorage(this.key, {
@@ -47,6 +47,7 @@ export class Player {
       stars: [],
       grants: [],
     })
+    if (profile) Object.assign(this.data, { name: profile.name, color: profile.color })
     this.changes()
   }
   changes() {
@@ -60,8 +61,11 @@ export class Player {
   get bag() {
     return this.data.bag
   }
+  get grants() {
+    return this.data.grants
+  }
   permitted(origin) {
-    return this.data.grants.find((g) => g.world === origin)?.scopes ?? []
+    return this.grants.find((g) => g.world === origin)?.scopes ?? []
   }
   view(peer) {
     const scopes = this.permitted(peer.origin)
@@ -103,9 +107,9 @@ export class Player {
       const existing = this.bag.find((i) => i.world === world && i.id === next.id)
       if (existing) return existing
       if (this.bag.filter((i) => i.world === world).length >= 128) throw Error('Item limit reached.')
-      this.bag.push(next)
+      this.data.bag.push(next)
       this.changes()
-      this.reward(next)
+      this.reward?.(next)
       return next
     }
     if (method === 'load' || method === 'save') {
@@ -116,6 +120,8 @@ export class Player {
       if (method === 'load') return current
       if (args.version !== undefined && current.version !== args.version) throw Error('A newer save exists.')
       if (!Object.hasOwn(data, name) && Object.keys(data).length >= 32) throw Error('No save slots left.')
+      if (args.data !== null && (!args.data || typeof args.data !== 'object' || Array.isArray(args.data)))
+        throw Error('Save an object or null.')
       const content = JSON.stringify(args.data)
       if (!content || new TextEncoder().encode(content).length > 65536) throw Error('Save is too large.')
       data[name] = { version: current.version + 1, data: JSON.parse(content), updated: Date.now() }
