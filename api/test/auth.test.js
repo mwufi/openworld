@@ -25,6 +25,22 @@ test('challenges are one time, bound to an account and a caller, with no chain r
   await assert.rejects(request('/v1/me', { token }), { status: 401 })
 })
 
+test('initial profile choices only apply to a new account', async (t) => {
+  const { request, verify } = await launch(t)
+  const wallet = account()
+  const start = (color) =>
+    request('/v1/auth/challenge', {
+      body: { method: 'wallet', name: 'Zen', address: wallet.address, chainId: 8453, color },
+    })
+  const enter = async (color) => {
+    const { id, options } = await start(color)
+    return (await verify(id, await wallet.signMessage({ message: options.message }))).player
+  }
+  await assert.rejects(start('blue'), { status: 400 })
+  assert.equal((await enter('#87cbff')).color, '#87cbff')
+  assert.equal((await enter('#ffcf75')).color, '#87cbff')
+})
+
 test('a second login can be linked without taking over another player', async (t) => {
   const { login, request } = await launch(t)
   const { token, player } = await login()

@@ -107,10 +107,11 @@ export class Provider {
     if (!this.session) throw Error('Sign in again.')
     return this.send('/v1/' + path, method, body, this.session.token)
   }
-  async authenticate(method, name) {
+  async authenticate(method, name, color) {
     const prior = this.session
     const ethereum = window.ethereum
     const body = { method, name }
+    if (method === 'register' && !prior && color) body.color = color
     if (method === 'wallet') {
       if (!ethereum?.request) throw Error('Open Door in a browser with an Ethereum wallet or use a passkey.')
       const [account] = await ethereum.request({ method: 'eth_requestAccounts' })

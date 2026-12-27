@@ -67,14 +67,13 @@ export class Traveler extends Player {
   async signin(method, name, color) {
     if (!this.provider) throw Error('Open the Door browser to sign in.')
     const linking = !!this.identity
-    const profile = await this.provider.authenticate(method, name)
+    const profile = await this.provider.authenticate(method, name, color)
     if (linking) {
       this.identity = profile
       this.changes()
       return
     }
     try {
-      if (method === 'register' && color) await this.provider.account('me', 'PATCH', { color })
       await this.attach()
     } catch (error) {
       this.provider.forget()

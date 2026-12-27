@@ -12,6 +12,11 @@ import { bearer, check, digest, label, Problem, profile, secret, session } from 
 const ttl = 180_000
 const lifetime = 12 * 60 * 60 * 1000
 
+function profileColor(value) {
+  check(typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value), 'Use a six-digit hex color.')
+  return value
+}
+
 export function authentication({ store, client, issuer, route }) {
   const { one, run, all, write } = store
   const rpID = new URL(client).hostname
@@ -135,10 +140,11 @@ export function authentication({ store, client, issuer, route }) {
     const link = optionalSession(req)
     check(!(link && method === 'passkey'), 'Choose register to add another passkey.')
     const name = link ? profile(store, link.player).name : label(body.name ?? 'Explorer', 24)
+    const color = profileColor(body.color ?? '#55d5b2')
     const id = secret(),
       expires = Date.now() + ttl
     const entry = await methods[method].start({ name, link, body, expires })
-    pending.set(id, { ...entry, expires, method, name, session: link?.hash })
+    pending.set(id, { ...entry, expires, method, name, color, session: link?.hash })
     return { id, expires, options: entry.options }
   })
   route('POST', '/v1/auth/verify', 'browser', async ({ body, req }) => {
@@ -168,7 +174,7 @@ export function authentication({ store, client, issuer, route }) {
         return createSession(known.player)
       }
       const id = link?.player || randomUUID()
-      if (!link) run('INSERT INTO players VALUES(?,?,?,?)', id, entry.name, '#55d5b2', Date.now())
+      if (!link) run('INSERT INTO players VALUES(?,?,?,?)', id, entry.name, entry.color, Date.now())
       run(
         'INSERT INTO logins VALUES(?,?,?,?,?,?)',
         credential.id,
@@ -185,8 +191,7 @@ export function authentication({ store, client, issuer, route }) {
   route('PATCH', '/v1/me', 'account', ({ owner, body }) => {
     const old = profile(store, owner.player)
     const name = label(body.name ?? old.name, 24),
-      color = body.color ?? old.color
-    check(typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color), 'Use a six digit color.')
+      color = profileColor(body.color ?? old.color)
     run('UPDATE players SET name=?,color=? WHERE id=?', name, color, old.id)
     return me(old.id)
   })
