@@ -1,0 +1,10 @@
+{
+  "protocol": "doorway/2",
+  "name": "Test track",
+  "runtime": "./play/",
+  "start": { "z": 4 },
+  "doors": [
+    { "id": "launch", "name": "Clubhouse", "mode": "link", "href": "./?entry=track#lobby/1" },
+    { "id": "race", "z": 8, "yaw": 3.141592654, "href": "http://localhost:8083/#start" }
+  ]
+}

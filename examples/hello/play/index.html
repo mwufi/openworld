@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Test track</title>
+<style>
+  body {margin:0;overflow:hidden;background:#132545}
+  canvas {display:block;width:100vw;height:100vh}
+</style>
+<canvas></canvas>
+<script type="module">
+  import { createDoor } from '/sdk/door.js'
+  import { draw } from './draw.js'
+
+  const door = createDoor()
+  door.ready({ hint: 'Walk forward to open a link. Turn around to try a live door.' })
+  let last = 0
+  function frame(now) {
+    requestAnimationFrame(frame)
+    const dt = Math.min(0.1, (now - last) / 1000)
+    last = now
+    if (!door.visible) return
+    const camera = door.pose
+    if (door.active) camera.z -= Math.cos(camera.yaw) * door.axes.forward * 4 * dt
+    draw(camera)
+    door.present(camera)
+  }
+  requestAnimationFrame(frame)
+</script>
+</html>
