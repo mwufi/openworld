@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Sign in with Door</title>
+    <link rel="icon" href="./door.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./authorize.css" />
+  </head>
+  <body>
+    <main>
+      <div class="brand"><img src="./door.svg" alt="" /> Door</div>
+      <h1>Sign in to a game</h1>
+      <section id="content">
+        <p id="description">Checking the game’s address…</p>
+        <code id="world" hidden></code>
+        <div id="login" class="stack" hidden>
+          <button class="primary" id="passkey">Sign in with a passkey</button>
+          <button class="subtle" id="wallet">Use an Ethereum wallet</button>
+          <button class="subtle" id="register">Create a passkey</button>
+        </div>
+        <div id="approve" class="stack" hidden>
+          <div class="row"><i></i><span id="name"></span></div>
+          <p>
+            This game will get a player ID that only works at this address. Signing in won’t give it your
+            name, wallet, inventory or saves.
+          </p>
+          <button class="primary" id="allow">Allow sign-in</button>
+        </div>
+        <button class="subtle" id="cancel" hidden>Cancel</button>
+      </section>
+      <p id="message" role="alert" hidden></p>
+      <a href="./" id="home" hidden>Return to Door</a>
+    </main>
+    <script type="module" src="./authorize.js"></script>
+  </body>
+</html>

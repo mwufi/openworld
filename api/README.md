@@ -15,7 +15,32 @@ const { issuer, subject } = await verify(ticket)
 
 Use a configured issuer, the exact game origin as audience, type `door+jwt`, algorithm ES256 and the issuer’s JWKS. Require expiration. Each player has a different random subject per game origin. Two games that share an origin share a trust boundary. Put unrelated games on different origins.
 
+To request just the ID in a live game, put `"permissions": ["identity"]` in your manifest. Ask with `await door.connect()` when the player chooses to sign in. Use `const { token } = await door.ticket()` for the credential. This permission doesn't expose a name, color, keepsake, save or score.
+
 An offline verifier will accept an unexpired ticket even after sign-out. For live checks, send the ticket to `GET /v1/player` at the trusted provider and compare the returned world and issuer to your configuration. Revoking a grant or ending a session invalidates API access immediately. Revocation leaves saves intact. Reconnecting after revocation creates a new subject.
+
+## Sign in from an existing website
+
+Try the [Neon Rally drivers’ club](http://localhost:8083/club/) after starting Compose. It’s a regular page on the game’s origin. Its entire integration is in [club.js](../examples/club/club.js). The [optional helper](../sdk/login.js) works without the rest of Door.
+
+```js
+import { signInWithDoor } from './login.js'
+const login = signInWithDoor('http://localhost:8084')
+const player = await login.finish()
+if (player) await createYourSession(player.ticket)
+else signInButton.onclick = () => login.begin()
+```
+
+Implement `createYourSession` on your server using the verifier above. Trust the verified ticket, never the ID in client code. Use a dedicated callback page without third-party scripts or referrers, and omit callback query strings from logs. Serving this page doesn’t require a manifest or an iframe.
+
+For an existing OAuth client, use the [authorization server metadata](http://localhost:8084/.well-known/oauth-authorization-server). This is a public Authorization Code client with PKCE. It returns a bearer access token, with no refresh token or OpenID Connect ID token.
+
+1. Set `DOOR_REDIRECTS` on the provider to a JSON array of exact HTTPS callback URLs, for example `["https://play.example/door/"]`. Use a path without query or fragment. Loopback HTTP is supported for development. Compose registers only the drivers’ club.
+2. Use the game origin as `client_id`, the registered `redirect_uri`, `response_type=code`, `scope=identity`, a fresh random `state` of at least 16 characters, and a fresh S256 PKCE challenge. Navigate to the advertised authorization endpoint. The configured Door browser shows the game origin and asks the player to approve.
+3. Verify the returned `iss` and `state` against your original request. Exchange the code at `POST /oauth/token` within 60 seconds using form fields `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and `code_verifier`. A restart cancels pending codes.
+4. Verify the returned `access_token` as a game ticket or call `GET /v1/player`. The subject is the same as in a live game on this origin. This token only authorizes identity, even if the player has given the embedded game other permissions.
+
+The consent page uses the provider configured by the deployment. It never takes its issuer from the game. Keep it top-level and isolated from games with a `frame-ancestors 'none'` content security policy.
 
 ## Game API
 

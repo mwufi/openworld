@@ -31,6 +31,14 @@ async function bundle(root, outDir) {
     base: './',
     logLevel: 'warn',
     build: {
+      rolldownOptions:
+        root === 'browser' && targets.includes('browser')
+          ? {
+              input: ['index', 'authorize'].map((page) =>
+                fileURLToPath(new URL('../browser/' + page + '.html', import.meta.url)),
+              ),
+            }
+          : {},
       outDir: fileURLToPath(new URL('../' + outDir, import.meta.url)),
       emptyOutDir: true,
       chunkSizeWarningLimit: 800,
@@ -44,7 +52,10 @@ for (const id of targets) {
   const dir = 'dist/sites/' + id
   rmSync(dir, { force: true, recursive: true })
   mkdirSync(dir, { recursive: true })
-  cpSync('dist/viewer', dir, { recursive: true })
+  cpSync('dist/viewer', dir, {
+    recursive: true,
+    filter: (p) => id === 'browser' || !p.endsWith('authorize.html'),
+  })
   const settings = {
     client,
     api,
@@ -81,6 +92,7 @@ for (const id of targets) {
   }
   parseManifest(manifest, sites[id])
   save(dir + '/.well-known/door.json', manifest)
+  if (id === 'rally') cpSync('examples/club', dir + '/club', { recursive: true })
   const play = dir + '/play'
   if (id === 'coast') await bundle('worlds/coast', play)
   else {

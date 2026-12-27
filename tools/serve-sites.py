@@ -14,7 +14,7 @@ class World(SimpleHTTPRequestHandler):
     def end_headers(self):
         if self.path.startswith(("/.well-known/", "/sdk/")):
             self.send_header("Access-Control-Allow-Origin", "*")
-        if urlsplit(self.path).path in ("/", "/index.html"):
+        if urlsplit(self.path).path in ("/", "/index.html", "/authorize.html"):
             self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
         self.send_header("Cache-Control", "no-store")
         super().end_headers()

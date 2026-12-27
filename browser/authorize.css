@@ -1,0 +1,59 @@
+html {
+  touch-action: auto;
+}
+body {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: radial-gradient(ellipse at 65% -25%, #373165, transparent 70%), #101221;
+}
+main {
+  width: min(100%, 410px);
+  border: 1px solid var(--edge);
+  border-radius: 28px;
+  padding: 30px;
+  background: var(--glass);
+  box-shadow: 0 30px 100px #0004;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  font-size: 17px;
+  letter-spacing: -0.5px;
+  gap: 8px;
+  font-weight: 800;
+}
+.brand img {
+  width: 22px;
+}
+h1 {
+  font-size: 25px;
+  margin: 24px 0 12px;
+  letter-spacing: -0.8px;
+}
+#content code {
+  font-size: 13px;
+  color: var(--acid);
+  margin-bottom: 10px;
+}
+#content .row {
+  border: 1px solid #ffffff21;
+  gap: 10px;
+}
+#content .row i {
+  background: var(--accent);
+  height: 13px;
+  width: 13px;
+  border-radius: 100%;
+}
+#content .row span {
+  overflow-wrap: anywhere;
+}
+#content .primary {
+  margin-top: 8px;
+}
+#home {
+  display: block;
+  margin-top: 16px;
+}

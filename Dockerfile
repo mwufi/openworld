@@ -20,6 +20,7 @@ COPY worlds/coast/ worlds/coast/
 RUN node tools/build-sites.mjs coast
 
 FROM viewer AS rally-build
+COPY examples/club/ examples/club/
 COPY worlds/rally/ worlds/rally/
 RUN node tools/build-sites.mjs rally
 

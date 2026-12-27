@@ -1,0 +1,98 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { launch, games, capture, client, api } from './web.mjs'
+import { gameVerifier } from '../api/examples/verify.js'
+
+test(
+  'an ordinary game site can sign in, cancel and return without a game frame',
+  { timeout: 90000 },
+  async (t) => {
+    const browser = await launch(t)
+    const page = await browser.newPage({ viewport: { width: 900, height: 680 } })
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('WebAuthn.enable')
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    })
+    page.setDefaultTimeout(18000)
+    const club = games[2] + 'club/'
+    const origin = new URL(club).origin
+    const traffic = [],
+      tickets = [],
+      errors = []
+    page.on('request', (req) => {
+      traffic.push(req.url())
+      if (req.url() === api + 'v1/player') tickets.push(req.headers().authorization.slice(7))
+    })
+    page.on('pageerror', (e) => errors.push(e.message))
+    const press = (name) => page.getByRole('button', { name, exact: true }).click()
+    const go = () => press('Continue with Door')
+    const atClub = async () => {
+      await page.waitForURL(club)
+      assert.equal(page.frames().length, 1)
+    }
+    try {
+      await page.goto(club)
+      await go()
+      await page.waitForURL(client + 'authorize.html?**')
+      await press('Cancel')
+      await atClub()
+      await page.getByText('Sign-in canceled.').waitFor()
+      assert.equal(tickets.length, 0)
+      await go()
+      await press('Create a passkey')
+      await page.getByText(origin, { exact: true }).waitFor()
+      await page.locator('#allow').waitFor()
+      if (capture) await page.screenshot({ path: 'previews/standalone-consent.png' })
+      assert.equal(page.frames().length, 1)
+      await press('Allow sign-in')
+      await atClub()
+      await page.getByText(/You’re signed in/).waitFor()
+      const subject = await page.locator('code').innerText()
+      const verify = gameVerifier(new URL(api).origin, origin)
+      const verified = await verify(tickets[0])
+      assert.equal(verified.subject, subject)
+      assert.deepEqual(verified.scopes, ['identity'])
+      if (capture) await page.screenshot({ path: 'previews/club.png' })
+      assert.equal(await page.evaluate(() => sessionStorage.length), 0)
+      await page.reload()
+      await go()
+      await press('Allow sign-in')
+      await atClub()
+      await page.getByText(subject, { exact: true }).waitFor()
+      assert.equal(tickets.length, 2)
+      assert.ok(
+        !traffic.some(
+          (url) =>
+            url.includes('/play/') || url.includes('access_token') || tickets.some((t) => url.includes(t)),
+        ),
+      )
+      assert.deepEqual(errors, [])
+      // Delete just the fresh virtual account created in this test.
+      await page.reload()
+      await go()
+      await page.locator('#allow').waitFor()
+      await page.evaluate(async () => {
+        const { issuer, token } = JSON.parse(sessionStorage.getItem('door.session.1'))
+        const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }
+        const me = await fetch(issuer + '/v1/me', { headers }).then((r) => r.json())
+        const result = await fetch(issuer + '/v1/me', {
+          method: 'DELETE',
+          headers,
+          body: JSON.stringify({ confirm: me.id }),
+        })
+        if (!result.ok) throw Error('Test cleanup failed.')
+      })
+    } catch (e) {
+      console.log(await page.locator('body').innerText(), errors)
+      throw e
+    }
+  },
+)
