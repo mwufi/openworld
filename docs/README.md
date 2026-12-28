@@ -6,6 +6,8 @@ Door lets a player walk from one web game into another. Keep your engine, hostin
 
 [What Door can learn from Roblox](platform.md) maps an open platform to 54 testable requirements. Explore them in the [local guide](http://localhost:8080/docs/platform/) or try the [player-built market](../examples/market/) with Three.js or Unreal Data Table rows.
 
+[What Door could give an AI-built game](ai-games.md) compares WeChat Mini Games and Roblox and sketches a challenge that two people could play at different times.
+
 ## Pick the smallest integration
 
 | Goal | Start here |
