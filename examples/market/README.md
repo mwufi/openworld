@@ -18,7 +18,7 @@ Try this task with a coding agent.
 
 ## Add it to Three.js
 
-Copy [plot.js](../../sdk/plot.js) and [three.js](../../sdk/three.js) together. Load the kit from your own game and supply local models with their floor pivots centered. A model starts facing north, along negative Z.
+Copy [plot.js](../../sdk/plot.js), [links.js](../../sdk/links.js), [workshop.js](../../sdk/workshop.js) and [three.js](../../sdk/three.js) together. Load the kit from your own game and supply local models with their floor pivots centered. A model starts facing north, along negative Z.
 
 ```js
 import { Group } from 'three'
@@ -36,6 +36,28 @@ marketAnchor.add(district)
 
 The helper validates the entire proposal and returns a detached group. If it throws, leave the current district in place. Your game decides when to swap groups and how to handle navigation, collision and disposal of shared materials.
 
+To get an approved layout from a running Workshop, replace the local data before building the group.
+
+```js
+import { loadDistrict } from './sdk/workshop.js'
+import rules from './kit.json' with { type: 'json' }
+import fallback from './layout.json' with { type: 'json' }
+
+const url = 'http://localhost:8087/v1/projects/market'
+const { kit, layout, assets } = await loadDistrict(url, rules)
+  .catch(() => ({ kit: rules, layout: fallback, assets: {} }))
+```
+
+Append `/revisions/7` to pin a release. The game uses its own rules to check every update. `assets.sign?.href` gives you a reviewed sign texture when present. A door can work on its own too. Pass the existing mesh to `linkZone` and check the player's world position in your update loop.
+
+```js
+import { linkZone } from './sdk/three.js'
+const exit = linkZone(arch, 'http://localhost:8083/#start')
+play.onclick = () => window.open(exit.href, '_blank', 'noopener,noreferrer')
+// Each frame, with the player's position in world coordinates
+play.hidden = !exit.near(playerPosition)
+```
+
 ## Prepare rows for Unreal
 
 ```sh
@@ -50,4 +72,4 @@ Use the output only on success. Import the JSON as a Data Table. Use a row struc
 - Coordinates are integer cells measured from the northwest. X grows east and Z grows south. The anchor is the center of cell (0, 0). A placement starts at the northwest cell of its rotated footprint. Each `turn` rotates clockwise by 90 degrees from north. Turns 1 and 3 swap width and depth.
 - The checker returns meters at the footprint center for Three.js. The Unreal export maps (x, z) to (−100z, 100x, 0) in centimeters and multiplies the turn by 90 for yaw.
 - All pieces are solid rectangles. Reserved cells stay empty and walkable. The route assumes a one-cell player and no diagonal moves. The test says nothing about a character’s real capsule, height, navigation mesh, animation or frame rate. Test these in the actual game.
-- Treat submissions as data. Never use a piece ID as a module name, remote URL or free-form class path. A successful check says the proposal fits the kit. It grants no right to publish. A hosting service would need to recheck the trusted kit and current revision, review the composition and preserve the last accepted layout.
+- Treat submissions as data. Never use a piece ID as a module name, remote URL or free-form class path. A successful check says the proposal fits the kit. Workshop checks it again on submission and publication. Only the owner can publish.

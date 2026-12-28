@@ -1,4 +1,19 @@
 import { checkPlot } from './plot.js'
+import { doorURL } from './links.js'
+
+// Attach to any existing Object3D. Let the game choose when to show its
+// interaction button. Only a player gesture should open the link.
+export function linkZone(object, destination, { viewer, reach = 2 } = {}) {
+  if (!object?.isObject3D || !Number.isFinite(reach) || reach <= 0)
+    throw Error('Supply a door object and a positive interaction radius.')
+  const center = object.position.clone()
+  return {
+    href: doorURL(destination, viewer),
+    near(worldPosition) {
+      return object.getWorldPosition(center).distanceToSquared(worldPosition) <= reach * reach
+    },
+  }
+}
 
 // Pass Three's Group constructor from the game. No extra engine copy or renderer.
 // A factory returns a fresh, north-facing Object3D with a centered floor pivot.
