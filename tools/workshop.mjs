@@ -12,7 +12,7 @@ const help = `Use node tools/workshop.mjs with one of these commands
   create DIR [source.json]     Make a copy of the market or import a kit and layout
   pull PROJECT_URL DIR         Check out an approved version without a key
   propose DIR "short note"     Submit layout.json and assets.json using DOOR_INVITE
-  invite DIR                   Save a one-use link in a private file
+  invite DIR [scope]           Save a one-use link for district, layout or texture:sign
   review DIR [change]          List pending changes or inspect one before publishing
   publish DIR change base      Approve exactly one change at the reviewed version
   restore DIR revision base    Publish an older snapshot as a new version
@@ -188,13 +188,14 @@ async function run([cmd, dir, arg, base, extra]) {
   const { url: project, id } = projectURL(url)
   if (!/^dwo_[\w-]{43}$/.test(ownerKey)) throw Error('Use the owner’s original private key file.')
   if (cmd === 'invite') {
+    if (base) throw Error(help)
     const { revision } = await request(url)
-    const result = await request(url + '/invites', ownerKey, { base: revision })
+    const result = await request(url + '/invites', ownerKey, { base: revision, scope: arg })
     if (!/^[\w-]{16}$/.test(result.id) || !/^dwi_[\w-]{43}$/.test(result.key))
       throw Error('Unexpected invite.')
     const inviteFile = join(dir, '.door-invite-' + result.id + '.txt')
     await writeFile(inviteFile, project.origin + '/p/' + id + '#invite=' + result.key + '\n', privateFile)
-    return { inviteFile, expires: result.expires, project: url }
+    return { inviteFile, expires: result.expires, scope: result.scope, project: url }
   }
   if (cmd === 'review') return request(url + (arg ? '/proposals/' + change(arg) : '/review'), ownerKey)
   if (cmd === 'publish')

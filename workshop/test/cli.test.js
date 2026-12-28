@@ -38,7 +38,8 @@ test('a developer and an agent exchange only a scoped invitation and review the 
   const path = join(dir, created.privateKeyFile)
   assert.equal((await stat(path)).mode & 0o777, 0o600)
   await assert.rejects(run(['create', 'owner']), /exist/)
-  const { inviteFile } = await run(['invite', 'owner'])
+  const { inviteFile, scope } = await run(['invite', 'owner', 'layout'])
+  assert.equal(scope, 'layout')
   const key = (await readFile(join(dir, inviteFile), 'utf8')).trim()
   await run(['pull', created.url, 'friend'])
   await assert.rejects(

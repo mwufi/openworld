@@ -169,3 +169,29 @@ test('an exported snapshot is sufficient to move to a new provider', (t) => {
   assert.equal(reopened.access(copy.id, copy.ownerKey).role, 'owner')
   assert.equal(reopened.access(copy.id, token.key).role, 'contributor')
 })
+
+test('a one-slot invite can replace or clear only that texture, even with a full checkout', (t) => {
+  const { repo, initial, draft, base } = make(t)
+  const kit = { ...initial.kit, textures: ['sign', 'flag'] }
+  const { layout } = initial
+  const art = { sign: pngPixel, flag: pngPixel }
+  const { id, ownerKey } = repo.create({ kit, layout, assets: art })
+  for (const scope of [null, {}, 'texture', 'texture:roof', 'texture:*', 'owner'])
+    assert.throws(() => repo.invite(id, ownerKey, { base, scope }), error('scope'))
+  const invite = (scope) => repo.invite(id, ownerKey, { base, scope }).key
+  const sign = invite('texture:sign')
+  assert.equal(repo.access(id, sign).scope, 'texture:sign')
+  const arrange = invite('layout')
+  assert.throws(() => repo.propose(id, sign, draft), error('scope'))
+  const proposal = { layout, note: 'Remove my artwork' }
+  assert.throws(() => repo.propose(id, sign, { ...proposal, assets: { flag: null } }), error('scope'))
+  assert.throws(() => repo.propose(id, arrange, { ...draft, assets: { sign: null } }), error('scope'))
+  const first = repo.propose(id, arrange, { ...draft, assets: { ...art } })
+  const second = repo.propose(id, sign, { ...proposal, assets: { ...art, sign: null } })
+  assert.equal(repo.proposal(id, ownerKey, first.id).scope, 'layout')
+  assert.equal(repo.proposal(id, ownerKey, second.id).scope, 'texture:sign')
+  repo.publish(id, ownerKey, second.id, { base })
+  assert.deepEqual(repo.read(id).assets, { flag: pngPixel })
+  assert.deepEqual(repo.read(id).layout.items, layout.items)
+  assert.throws(() => repo.publish(id, ownerKey, first.id, { base }), error('stale'))
+})

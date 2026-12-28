@@ -234,6 +234,7 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
           sample: '/v1/projects/market',
           creation: allowLocal ? 'local' : 'operator',
           formats: ['door-plot/draft-1'],
+          inviteScopes: ['district', 'layout', 'texture:{slot}'],
           media: media ? ['image/png', ...(media.video ? ['video/mp4'] : [])] : [],
           limits: { bodyBytes: maxBody, textureEdge: 128, textureSlots: 8, revisionCount: repo.maxRevisions },
         },

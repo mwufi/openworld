@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
+import { isDeepStrictEqual } from 'node:util'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { fail, label, only, textures, validBase, validateScene } from './validation.js'
 import kit from '../examples/market/kit.json' with { type: 'json' }
@@ -44,15 +45,20 @@ export class Repository {
       CREATE TABLE IF NOT EXISTS invites (
         project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
         id TEXT NOT NULL, token TEXT NOT NULL, base INTEGER NOT NULL,
-        expires INTEGER NOT NULL, used TEXT, PRIMARY KEY (project,id)
+        expires INTEGER NOT NULL, used TEXT, scope TEXT NOT NULL DEFAULT 'district', PRIMARY KEY (project,id)
       ) STRICT;
       CREATE TABLE IF NOT EXISTS proposals (
         project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
         id TEXT NOT NULL, invite TEXT, base INTEGER NOT NULL, layout TEXT NOT NULL,
-        assets TEXT NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL,
+        assets TEXT NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL, scope TEXT NOT NULL DEFAULT 'district',
         PRIMARY KEY (project,id)
       ) STRICT;
     `)
+    // Existing links were issued for the whole district.
+    for (const name of ['invites', 'proposals']) {
+      if (!this.one("SELECT 1 FROM pragma_table_info(?) WHERE name='scope'", name))
+        this.db.exec("ALTER TABLE " + name + " ADD COLUMN scope TEXT NOT NULL DEFAULT 'district'")
+    }
     if (!this.one("SELECT 1 FROM projects WHERE id = 'market'")) this.create({}, true)
     this.prune()
   }
@@ -96,7 +102,7 @@ export class Repository {
     const p = this.project(id)
     if (matches(key, p.owner)) return { role: 'owner', base: p.head }
     const invite = this.one(
-      'SELECT id,base,expires,used FROM invites WHERE project=? AND token=?',
+      'SELECT id,base,expires,used,scope FROM invites WHERE project=? AND token=?',
       id,
       digest(key || ''),
     )
@@ -162,11 +168,11 @@ export class Repository {
         id,
       ),
       proposals: this.all(
-        'SELECT id,base,note,created,invite FROM proposals WHERE project=? ORDER BY created DESC',
+        'SELECT id,base,note,created,invite,scope FROM proposals WHERE project=? ORDER BY created DESC',
         id,
       ),
       invites: this.all(
-        'SELECT id,expires,used,base FROM invites WHERE project=? AND expires>? ORDER BY expires DESC',
+        'SELECT id,expires,used,base,scope FROM invites WHERE project=? AND expires>? ORDER BY expires DESC',
         id,
         this.now(),
       ),
@@ -174,19 +180,24 @@ export class Repository {
   }
   invite(id, key, body) {
     const p = this.owner(id, key)
-    only(body, ['base'])
+    only(body, ['base', 'scope'])
     validBase(body.base, p.head)
+    const { scope = 'district' } = body
+    const slots = JSON.parse(p.kit).textures || []
+    if (!['district', 'layout', ...slots.map((slot) => 'texture:' + slot)].includes(scope))
+      fail(422, 'scope', 'Choose a district, layout or a texture slot in this kit.', 'scope')
     this.prune()
     if (this.one('SELECT count(*) AS n FROM invites WHERE project=?', id).n >= 24)
       limit('Revoke an existing invite before making another.')
-    const invite = { id: random(), base: p.head, expires: this.now() + day, key: secret('dwi') }
+    const invite = { id: random(), base: p.head, scope, expires: this.now() + day, key: secret('dwi') }
     this.run(
-      'INSERT INTO invites VALUES (?,?,?,?,?,NULL)',
+      'INSERT INTO invites VALUES (?,?,?,?,?,NULL,?)',
       id,
       invite.id,
       digest(invite.key),
       p.head,
       invite.expires,
+      invite.scope,
     )
     return invite
   }
@@ -211,11 +222,22 @@ export class Repository {
   propose(id, key, body) {
     const who = this.access(id, key)
     only(body, ['layout', 'note', 'assets'])
-    const { kit, assets, revision } = this.read(id)
+    const { kit, assets, revision, layout: live } = this.read(id)
     const { layout } = body
     const note = label(body.note, 'note', 100)
     const { cost } = validateScene(kit, layout)
     const next = textures(kit, assets, body.assets ?? {})
+    // Compare the merged snapshot so that sending an unmodified checkout is safe.
+    // Omitting a texture means keep it. An explicit null means remove it.
+    const scope = who.scope ?? 'district'
+    if (scope !== 'district') {
+      if (scope !== 'layout' && !isDeepStrictEqual(layout, live))
+        fail(403, 'scope', 'This invite only covers artwork. Keep the published layout.', 'layout')
+      for (const slot of kit.textures ?? []) {
+        if (scope !== 'texture:' + slot && !isDeepStrictEqual(assets[slot], next[slot]))
+          fail(403, 'scope', 'This invite doesn’t allow changes to ' + slot + '.', 'assets.' + slot)
+      }
+    }
     const author = who.id ?? null
     const change = digest(JSON.stringify([id, author, layout, next, note])).slice(0, 32)
     if (who.used && who.used !== change) fail(409, 'used', 'This invite has already been used.')
@@ -236,7 +258,7 @@ export class Repository {
         if (result.changes !== 1) denied()
       }
       this.run(
-        'INSERT INTO proposals VALUES (?,?,?,?,?,?,?,?)',
+        'INSERT INTO proposals VALUES (?,?,?,?,?,?,?,?,?)',
         id,
         change,
         author,
@@ -245,6 +267,7 @@ export class Repository {
         JSON.stringify(next),
         note,
         this.now(),
+        scope,
       )
       return saved
     })

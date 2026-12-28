@@ -33,7 +33,7 @@ export function checkPlot(kit, draft) {
     (!Array.isArray(kit.textures) ||
       kit.textures.length > 8 ||
       new Set(kit.textures).size !== kit.textures.length ||
-      !kit.textures.every((slot) => id(slot) && slot.length <= 32))
+      !kit.textures.every((slot) => id(slot) && slot !== 'constructor' && slot.length <= 32))
   )
     return fail('textures', 'kit.textures', 'List up to eight distinct texture slots with lowercase names.')
   const { columns, rows, entry, exit } = kit
