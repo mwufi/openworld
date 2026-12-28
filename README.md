@@ -2,6 +2,8 @@
 
 Walk from a Godot garden through a Three.js village and into a Canvas 2D race. **Door** is the web client that lets the three games meet. Each game has its own URL, renderer, controls and rules. Your device runs the games locally. The door carries camera and input messages, with no video stream.
 
+[Community roadmap](ROADMAP.md) · [Protocol guide](PROTOCOL.md) · [Player services](api/README.md)
+
 ## Run Door with OrbStack
 
 Start OrbStack and run these commands in Terminal. You only need Git and OrbStack on your Mac.
