@@ -5,6 +5,21 @@ const slot = (id) => 'door.workshop.invite.' + id
 export const id = location.pathname.match(/^\/p\/([\w-]+)/)?.[1] || 'market'
 export const endpoint = '/v1/projects/' + id
 export const url = location.origin + endpoint
+const creation = 'door.workshop.creator'
+export function creatorPass() {
+  const pass = /^#create=(dwc_[\w-]{43})$/.exec(location.hash)?.[1]
+  try {
+    if (pass) sessionStorage.setItem(creation, pass)
+    return pass || sessionStorage.getItem(creation)
+  } catch {
+    return pass
+  }
+}
+export function clearPass() {
+  try {
+    sessionStorage.removeItem(creation)
+  } catch {}
+}
 export function invitation() {
   const token = /^#invite=(dwi_[\w-]{43})$/.exec(location.hash)?.[1]
   if (location.hash) history.replaceState(null, '', location.pathname)

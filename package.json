@@ -33,6 +33,7 @@
     "test:links": "node --test tests/links.mjs",
     "test:device": "node --test tests/device.mjs",
     "test:workshop": "node --test tests/workshop.mjs",
+    "test:creator": "node --test tests/creator.mjs",
     "test:market": "node --test tests/market.mjs",
     "bench": "node --test tests/performance.mjs"
   },

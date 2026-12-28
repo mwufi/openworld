@@ -19,11 +19,12 @@ import {
 import { builder, difference } from './board.js'
 import { validateArt, assetRow } from './art.js'
 import { api, id, url, endpoint, invitation, forgetInvite, projects, remember, projectKey } from './client.js'
+import { creatorPass, clearPass } from './client.js'
 import { checkPlot, unrealRows } from '../../sdk/plot.js'
 import { isMarket } from '../../examples/market/draw.js'
 
 const inline = $('snapshot')
-let scene, config, role, token, board, access, roleNotice
+let scene, config, role, token, board, access, roleNotice, pass
 let tab = 'Build',
   selected,
   review,
@@ -35,6 +36,7 @@ const del = (path) => api(endpoint + path, token, undefined, true)
 const source = () => api(endpoint + '/source')
 const owner = () => role === 'owner'
 const local = () => config?.local
+const canCreate = () => local() || !!pass
 const play = () => (config?.game && isMarket(scene.kit) ? config.game + '/p/' + id + '/' : null)
 const editURL = (id) => '/p/' + id
 const canEdit = () => ['sample', 'owner', 'invited', 'offline'].includes(role)
@@ -59,13 +61,30 @@ function check(data, kit = scene.kit) {
 }
 
 async function init() {
+  const needsBackup = location.hash === '#backup'
   if (inline) {
     scene = JSON.parse(inline.textContent)
     role = 'offline'
   } else {
+    pass = creatorPass()
     const invite = invitation()
     ;[config, scene] = await Promise.all([api('/settings.json'), source()])
-    role = id === 'market' && local() ? 'sample' : 'visitor'
+    if (pass) {
+      try {
+        const { expires } = await api('/v1/creator-invites/access', pass)
+        if (id === 'market')
+          roleNotice =
+            'You can make one project before ' +
+            when(expires) +
+            '. Edit this example or import a district from My projects.'
+      } catch (err) {
+        if (err.status !== 403) throw err
+        clearPass()
+        pass = null
+        roleNotice = err.message
+      }
+    }
+    role = id === 'market' && canCreate() ? 'sample' : 'visitor'
     token = invite || projects()[id]?.ownerKey
     if (token) {
       try {
@@ -83,6 +102,25 @@ async function init() {
   check(scene, scene.kit)
   render()
   if (owner()) {
+    if (needsBackup) {
+      modal(
+        'Save your owner key',
+        p(
+          'Your project is live. Save this file somewhere private. You’ll need it to manage the district on another device or after clearing browser data.',
+        ),
+        p('Anyone with the file can publish or delete this project. Use Share & invite for collaborators.'),
+        button(
+          'Download owner key',
+          'export',
+          () => {
+            backup(id, token)
+            close()
+          },
+          'primary',
+        ),
+        button('Later in project settings', null, close, 'quiet'),
+      )
+    }
     clearInterval(watch)
     watch = setInterval(() => {
       if (!document.hidden && !$('modal').open && !selected) refreshReview(true).catch(() => {})
@@ -161,7 +199,7 @@ function update() {
   primary.replaceChildren()
   const launch = play()
   if (launch) primary.append(link('Play live', launch, 'play'))
-  if (role === 'sample' || (role === 'visitor' && local()))
+  if (role === 'sample' || (role === 'visitor' && canCreate()))
     primary.append(button('Make a copy', 'copy', () => newProject({ ...scene, ...board.draft }), 'primary'))
   if (owner()) primary.append(button('Share & invite', 'user', share, 'primary'))
   if (role === 'offline' || role === 'invited') {
@@ -171,8 +209,6 @@ function update() {
     b.disabled = !isDirty && scene.id !== 'market'
     primary.append(b)
   }
-  if (!canEdit() && !local())
-    primary.append(button('Get layout', 'export', () => download('district.json', scene), 'primary'))
   $('tabs').replaceChildren()
   const panel = $('panel')
   panel.replaceChildren()
@@ -257,20 +293,25 @@ function newProject(snapshot) {
         check(snapshot, snapshot.kit)
         Object.assign(data, { kit: snapshot.kit, layout: snapshot.layout, assets: snapshot.assets })
       }
-      const { id, ownerKey } = await api('/v1/projects', null, data)
-      await ownProject(id, ownerKey, data.name)
+      const { id, ownerKey } = await api('/v1/projects', pass, data)
+      clearPass()
+      pass = null
+      await ownProject(id, ownerKey, data.name, !local())
     },
     'primary',
   )
   modal(
     'Create a project',
-    p('The first version will be public to anyone with the game link. You’ll control all future edits.'),
+    p(
+      (pass ? 'This uses your one-project invite. ' : '') +
+        'Anyone with the link can see the first version. You’ll control future edits.',
+    ),
     node,
     create,
   )
   input.select()
 }
-async function ownProject(id, key, name) {
+async function ownProject(id, key, name, needsBackup = false) {
   try {
     remember(id, key, name)
   } catch {
@@ -281,7 +322,7 @@ async function ownProject(id, key, name) {
     )
     return
   }
-  leave(editURL(id))
+  leave(editURL(id) + (needsBackup ? '#backup' : ''))
 }
 function backup(id, ownerKey) {
   download('door-owner-' + id + '.json', { url: location.origin + '/v1/projects/' + id, ownerKey })
@@ -296,7 +337,7 @@ function openProjects() {
     'My projects',
     p('Owner keys saved in this browser let you manage these projects.'),
     list,
-    ...(local()
+    ...(canCreate()
       ? [
           button('Create a market', 'plus', () => newProject(), 'primary'),
           fileButton('Import a district', async (file) => {
@@ -813,7 +854,7 @@ function settings() {
         async () => {
           const result = await send('/rotate', {})
           token = result.ownerKey
-          await ownProject(id, token, scene.name)
+          await ownProject(id, token, scene.name, true)
         },
         'danger',
       ),
