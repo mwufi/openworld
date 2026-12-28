@@ -1,0 +1,35 @@
+# Build with Door
+
+Door lets a player walk from one web game into another. Keep your engine, hosting and rules. Both games run on the player’s device. The Door browser lines up their cameras and hands over control.
+
+[Protocol](../PROTOCOL.md) · [For coding agents](llms.txt) · [Player services](../api/README.md) · [Community roadmap](../ROADMAP.md)
+
+## Pick the smallest integration
+
+| Goal | Start here |
+| --- | --- |
+| Link from a Door game | Add `{ "id": "race", "href": "http://localhost:8083/#start" }` to its doors. Draw an arch at that position. |
+| Link an ordinary page | Add `"mode": "link"` to the exit. The player confirms before the page opens in a new tab. |
+| Receive travelers | Start with the [manifest](../examples/hello/.well-known/door.json), [runtime](../examples/hello/play/index.html) and [hosting guide](../PROTOCOL.md#host-a-world). |
+| Let players sign in on your site | Use the [login helper](../sdk/login.js) and [verify tickets on your server](../api/README.md#for-an-existing-game-backend). |
+
+## Try a fourth game
+
+Use Docker Compose and Node 24. In a terminal, run
+
+```sh
+git clone https://github.com/mwufi/openworld.git
+cd openworld
+docker compose up --build --wait
+npm run example
+```
+
+Open the [test track in Door](http://localhost:8080/#visit=http%3A%2F%2Flocalhost%3A8085%2F). Turn with **T**, hold **W** to enter Neon Rally, release **W**, then repeat to return. Rally has no reference to the test track. Door remembers the way back.
+
+Open the [developer site](http://localhost:8080/docs/) for the walkthrough and manifest builder. To preview the site alone, run `python3 -m http.server 8090 --directory docs --bind 127.0.0.1` from the repository root and open [localhost:8090](http://localhost:8090/).
+
+## Check your game
+
+In another terminal at the repository root, run `npm run check:world -- http://localhost:8085/`. Substitute your game’s URL. The checker tests discovery, entrance names and embedding headers. Follow the printed link to test the handshake, crossing and return in a browser.
+
+[Share a test case](https://github.com/mwufi/openworld/issues/new) with the engine and browser versions, expected result and actual result. Remove access tokens, invites and personal data. Please read the [licensing note](../ROADMAP.md#help-shape-it) before reusing code.
