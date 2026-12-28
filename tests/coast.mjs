@@ -69,7 +69,11 @@ test('a guest can light the beacon, ride both ways and return later', { timeout:
   assert.ok(Math.abs((await frame().evaluate(() => window.eye.y)) - 2.95) < 0.01)
   await page.reload()
   await ready()
-  await walk('w', 'x', 5, 1)
+  // Reload can restore the lift and the direction the player last faced.
+  // Restart from the promenade to verify the saved beacon from a fresh visit.
+  await page.keyboard.press('r')
+  await frame().waitForFunction(() => window.eye.x < 0)
+  await walk('w', 'x', 8, 1)
   await frame().getByText('Beacon lit', { exact: true }).waitFor()
   assert.equal(await page.locator('#count').textContent(), '1')
   assert.deepEqual(errors, [])
