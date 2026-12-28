@@ -37,7 +37,7 @@ If you only want to play as a guest, download **OpenWorld** from a [successful b
 
 ## Add a player-built district
 
-1. Open [Workshop](http://localhost:8087/), choose **Make a copy** and back up your owner key in **Project settings**.
+1. Open [Workshop](http://localhost:8087/). Choose **My projects → Neon Heights** to start with a neon city, **Night Market** for a street festival or **New district** to define your own grid, pieces and budget. Choose **Create project** and back up your owner key in **Project settings**.
 2. Choose **Share & invite → Offline file** to send a friend an editor that works without Docker. They send back a proposal. On a [shared host](workshop/HOSTING.md), an invite link can limit a friend or coding agent to the layout or just the sign.
 3. Open **Review → Import proposal**. Choose **Play in 3D** to walk through the proposal before publishing. **Save HTML** gives a friend a single offline game. **Play live** opens the approved version. **History** can restore an earlier one.
 4. Choose **Use in a game → Download game kit**. Copy the `door` folder into an existing Three.js game with lights and a floor.
@@ -49,7 +49,7 @@ scene.add(await createDistrict())
 
 The game checks for approved changes at startup and falls back to its bundled release. The kit also includes an offline 3D preview and [Unreal Data Table rows](examples/market/#prepare-rows-for-unreal). For custom pieces, publishing from an agent, storage, backups and versioning, see [Workshop](workshop/) and its [open HTTP contract](workshop/PROTOCOL.md). Only need the editor and the market? Start `docker compose up --build --wait workshop`. Add `rally` to race through the exit.
 
-Want to send friends a game of their own? Choose **Export playable site** for a complete static Night Market with an optional exit to a URL you choose. [Run it locally or host it independently](workshop/#give-your-market-its-own-url).
+Want to send friends a game of their own? Choose **Export playable site** to package a complete static game with an optional exit to another URL. [Run it locally or host it independently](workshop/#give-your-market-its-own-url). [Neon Heights](examples/market/neon-heights.json) shows the entire input file for a custom district.
 
 Choose **History → Download history** to [move every published version](workshop/#take-your-history-with-you) to another Workshop or store it in Git. The file excludes private notes, invitations and project keys.
 
