@@ -111,3 +111,35 @@ test('creation is restricted to the local demo or an operator with an explicit k
   await local(path, post({}, null, { Host: 'localhost:8087', Origin: 'http://localhost:8082' }), 403)
   await local(path, post({}, null, { Host: 'example.org' }), 421)
 })
+
+test('creator links start one project and never grant operator, publishing or review rights', async (t) => {
+  const call = await serve(t)
+  const start = '/v1/creator-invites'
+  await call(start, post({}, null), 403)
+  await call(start, post({}, operator, { Origin: 'https://other.example' }), 403)
+  const { body: first } = await call(start, post({}), 201)
+  const { body: other } = await call(start, post({}), 201)
+  const info = await call(start + '/access', { bearer: first.key })
+  assert.deepEqual(info.body, { id: first.id, expires: first.expires })
+  assert.equal(info.headers['access-control-allow-origin'], undefined)
+  await call(start, post({}, first.key), 403)
+  await call(start, { bearer: first.key }, 403)
+  await call(path, post({ script: 'unknown' }, first.key), 400)
+  const responses = await Promise.all([
+    call(path, post({ name: 'One' }, first.key), 201),
+    call(path, post({ name: 'Two' }, other.key), 201),
+  ])
+  const [a, b] = responses.map((r) => r.body)
+  await call(path, post({}, first.key), 403)
+  await call(start + '/access', { bearer: first.key }, 403)
+  for (const bearer of [first.key, other.key, operator, b.ownerKey]) {
+    await call(path + '/' + a.id + '/review', { bearer }, 403)
+  }
+  await call(path + '/' + a.id + '/review', { bearer: a.ownerKey })
+  const { body: third } = await call(start, post({}), 201)
+  const list = (await call(start, { bearer: operator })).body
+  assert.deepEqual(list.invites, [{ id: third.id, expires: third.expires }])
+  await call(start + '/' + third.id, { method: 'DELETE', bearer: b.ownerKey }, 403)
+  await call(start + '/' + third.id, { method: 'DELETE', bearer: operator })
+  await call(path, post({}, third.key), 403)
+})

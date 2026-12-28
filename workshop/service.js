@@ -232,7 +232,8 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
           origin,
           projects: '/v1/projects',
           sample: '/v1/projects/market',
-          creation: allowLocal ? 'local' : 'operator',
+          creation: allowLocal ? 'local' : admin ? 'operator' : 'closed',
+          ...(admin ? { creatorInvites: '/v1/creator-invites' } : {}),
           formats: ['door-plot/draft-1'],
           inviteScopes: ['district', 'layout', 'texture:{slot}'],
           media: media ? ['image/png', ...(media.video ? ['video/mp4'] : [])] : [],
@@ -254,10 +255,28 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
     if (route && verb !== 'DELETE') return servePublic(req, res, repo, id, route, media)
     if (req.headers.origin && req.headers.origin !== origin)
       fail(403, 'origin', 'Open this Workshop directly.')
+    if (pathname === '/v1/creator-invites/access' && verb === 'GET' && admin) {
+      return send(req, res, 200, repo.creator(key))
+    }
+    if (pathname === '/v1/creator-invites' || pathname.startsWith('/v1/creator-invites/')) {
+      if (!matches(key, admin)) fail(403, 'operator', 'Only a Workshop operator can issue creator links.')
+      if (pathname === '/v1/creator-invites') {
+        if (verb === 'GET') return send(req, res, 200, { invites: repo.grants() })
+        if (verb !== 'POST') method()
+        only(await json(req), [])
+        return send(req, res, 201, repo.grant())
+      }
+      const invitation = /^\/v1\/creator-invites\/([\w-]{16})$/.exec(pathname)
+      if (!invitation || verb !== 'DELETE') missing()
+      return send(req, res, 200, repo.cancel(invitation[1]))
+    }
     if (pathname === '/v1/projects' && verb === 'POST') {
-      if (!allowLocal && !matches(key, admin))
+      const operator = matches(key, admin)
+      const pass = !operator && admin && /^dwc_[\w-]{43}$/.test(key) ? key : undefined
+      if (pass) repo.creator(pass)
+      else if (!allowLocal && !operator)
         fail(403, 'operator', 'Ask the Workshop operator to create a district.')
-      return send(req, res, 201, repo.create(await json(req)))
+      return send(req, res, 201, repo.create(await json(req), false, pass))
     }
     if (!id) missing()
     if (!key) fail(401, 'key', 'Supply a Workshop key.')

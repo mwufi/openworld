@@ -36,6 +36,9 @@ export class Repository {
       CREATE TABLE IF NOT EXISTS projects (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT, kit TEXT NOT NULL, head INTEGER NOT NULL
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS creators (
+        id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS revisions (
         project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
         revision INTEGER NOT NULL, layout TEXT NOT NULL, assets TEXT NOT NULL,
@@ -57,7 +60,7 @@ export class Repository {
     // Existing links were issued for the whole district.
     for (const name of ['invites', 'proposals']) {
       if (!this.one("SELECT 1 FROM pragma_table_info(?) WHERE name='scope'", name))
-        this.db.exec("ALTER TABLE " + name + " ADD COLUMN scope TEXT NOT NULL DEFAULT 'district'")
+        this.db.exec('ALTER TABLE ' + name + " ADD COLUMN scope TEXT NOT NULL DEFAULT 'district'")
     }
     if (!this.one("SELECT 1 FROM projects WHERE id = 'market'")) this.create({}, true)
     this.prune()
@@ -87,6 +90,7 @@ export class Repository {
   }
 
   prune() {
+    this.run('DELETE FROM creators WHERE expires <= ?', this.now())
     this.run('DELETE FROM invites WHERE expires <= ?', this.now())
     this.run('DELETE FROM proposals WHERE created <= ?', this.now() - 7 * day)
   }
@@ -110,7 +114,33 @@ export class Repository {
     validBase(invite.base, p.head)
     return { role: 'contributor', ...invite }
   }
-  create(body, sample = false) {
+  // An operator can let a creator start one project without ever receiving
+  // that project's owner key or sharing an operator credential.
+  grant() {
+    this.prune()
+    if (this.one('SELECT count(*) AS n FROM creators').n >= 100)
+      limit('Revoke an unused creator link before making another.')
+    const pass = { id: random(), key: secret('dwc'), expires: this.now() + day }
+    this.run('INSERT INTO creators VALUES (?,?,?)', pass.id, digest(pass.key), pass.expires)
+    return pass
+  }
+  creator(key) {
+    const row = this.one(
+      'SELECT id,expires FROM creators WHERE token=? AND expires>?',
+      digest(key || ''),
+      this.now(),
+    )
+    if (!row) fail(403, 'creator', 'This creator link expired or was used. Ask the operator for a new one.')
+    return row
+  }
+  grants() {
+    return this.all('SELECT id,expires FROM creators WHERE expires>? ORDER BY expires', this.now())
+  }
+  cancel(id) {
+    this.run('DELETE FROM creators WHERE id=?', id)
+    return { revoked: true }
+  }
+  create(body, sample = false, pass) {
     only(body, ['name', 'kit', 'layout', 'assets'])
     const { kit, layout } = body.kit === undefined && body.layout === undefined ? market : body
     validateScene(kit, layout)
@@ -119,6 +149,8 @@ export class Repository {
     const id = sample ? 'market' : random()
     const key = sample ? null : secret('dwo')
     return this.transaction(() => {
+      // Consume the pass only if all validation and both inserts succeed.
+      if (pass) this.cancel(this.creator(pass).id)
       if (
         !sample &&
         this.one('SELECT count(*) AS n FROM projects WHERE owner IS NOT NULL').n >= this.maxProjects

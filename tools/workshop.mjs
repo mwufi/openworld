@@ -16,9 +16,10 @@ const help = `Use node tools/workshop.mjs with one of these commands
   review DIR [change]          List pending changes or inspect one before publishing
   publish DIR change base      Approve exactly one change at the reviewed version
   restore DIR revision base    Publish an older snapshot as a new version
+  invite-creator DIR           As operator, save a one-project starter link privately
 
 Use an empty new path for create or pull. Set WORKSHOP_ORIGIN to choose the service.
-Provide WORKSHOP_ADMIN_KEY only for operator creation on an explicitly configured host.
+Provide WORKSHOP_ADMIN_KEY only for operator actions on an explicitly configured host.
 Keep the entire owner directory private. Send only the invite link to a contributor.`
 
 const privateFile = { flag: 'wx', mode: 0o600 }
@@ -140,13 +141,24 @@ async function run([cmd, dir, arg, base, extra]) {
     return
   }
   if (!dir || extra) throw Error(help)
-  if (cmd === 'create') {
+  if (cmd === 'create' || cmd === 'invite-creator') {
     const key = process.env.WORKSHOP_ADMIN_KEY
     if (key && !process.env.WORKSHOP_ORIGIN)
       throw Error('Set WORKSHOP_ORIGIN explicitly before using an operator key.')
     const host = origin(
       process.env.WORKSHOP_ORIGIN || 'http://localhost:' + (process.env.WORKSHOP_PORT || 8087),
     )
+    if (cmd === 'invite-creator') {
+      if (!key || arg) throw Error('Set WORKSHOP_ADMIN_KEY and supply a new private directory.')
+      await mkdir(dir, { mode: 0o700 })
+      await writeFile(join(dir, '.gitignore'), '.door-*\n', privateFile)
+      const result = await request(host + '/v1/creator-invites', key, {})
+      if (!/^[\w-]{16}$/.test(result.id) || !/^dwc_[\w-]{43}$/.test(result.key))
+        throw Error('Unexpected creator invite.')
+      const inviteFile = join(dir, '.door-creator-' + result.id + '.txt')
+      await writeFile(inviteFile, host + '/#create=' + result.key + '\n', privateFile)
+      return { id: result.id, inviteFile, expires: result.expires }
+    }
     let input = {}
     if (arg) {
       const { name, kit, layout, assets } = await file(arg)
@@ -207,5 +219,5 @@ try {
   if (result) process.stdout.write(format(result))
 } catch (error) {
   process.exitCode = 1
-  console.error(error.message.replace(/(?:dwo|dwi)_[\w-]+/g, '[private key]'))
+  console.error(error.message.replace(/dw[oic]_[\w-]+/g, '[private key]'))
 }

@@ -195,3 +195,19 @@ test('a one-slot invite can replace or clear only that texture, even with a full
   assert.deepEqual(repo.read(id).layout.items, layout.items)
   assert.throws(() => repo.publish(id, ownerKey, first.id, { base }), error('stale'))
 })
+
+test('a failed creation leaves a link usable until it expires', (t) => {
+  let now = 0
+  const { repo, id, key } = make(t, { now: () => now, maxProjects: 1 })
+  const a = repo.grant()
+  assert.throws(() => repo.create({}, false, a.key), error('limit'))
+  assert.equal(repo.creator(a.key).id, a.id)
+  repo.remove(id, key)
+  const created = repo.create({}, false, a.key)
+  assert.ok(created.ownerKey)
+  assert.throws(() => repo.create({}, false, a.key), error('creator'))
+  const b = repo.grant()
+  now = b.expires
+  assert.throws(() => repo.creator(b.key), error('creator'))
+  assert.deepEqual(repo.grants(), [])
+})
