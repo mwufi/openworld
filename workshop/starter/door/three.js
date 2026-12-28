@@ -2,7 +2,7 @@ import * as T from 'three'
 import { readDistrict } from './district.js'
 import { market } from './project.js'
 import { plotGroup } from './sdk/three.js'
-import { canvasMap, signArt } from './art.js'
+import { localSign, signArt } from './art.js'
 import { models } from './models.js'
 
 export { linkZone } from './sdk/three.js'
@@ -27,15 +27,6 @@ export async function createDistrict({ factories, ...options } = {}) {
     art.finish()
   }
   return group
-}
-
-function localSign({ width, height, rgba }) {
-  const map = canvasMap(width, height, (ctx) => {
-    const bytes = Uint8ClampedArray.from(atob(rgba), (c) => c.charCodeAt(0))
-    ctx.putImageData(new ImageData(bytes, width, height), 0, 0)
-  })
-  map.magFilter = T.NearestFilter
-  return map
 }
 
 // For a new kit, replace these blocks with your own map of local constructors.

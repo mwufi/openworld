@@ -4,7 +4,7 @@ import { loadDistrict } from '../../../sdk/workshop.js'
 import { checkPlot } from '../../../sdk/plot.js'
 import { walk, colliders } from './walk.js'
 import { square } from './square.js'
-import { signArt } from './art.js'
+import { localSign, signArt } from './art.js'
 import kit from '../kit.json' with { type: 'json' }
 import layout from '../layout.json' with { type: 'json' }
 
@@ -18,19 +18,29 @@ else
   })
 
 async function start() {
-  const { project } = await fetch('../game.json', {
+  const { project, bundled } = await fetch('../game.json', {
     credentials: 'omit',
     redirect: 'error',
     cache: 'no-store',
   }).then((r) => r.json())
-  const district = await loadDistrict(project, kit).catch(() => ({
-    kit,
-    layout,
-    ...checkPlot(kit, layout),
-    fallback: true,
-    assets: {},
-  }))
-  const art = district.assets.sign ? await signArt(district.assets.sign).catch(() => null) : null
+  let district, art
+  if (bundled) {
+    // The exported site has no provider dependency, even on a fresh device.
+    const trusted = { ...kit, revision: bundled.revision }
+    const result = checkPlot(trusted, bundled.layout)
+    if (!result.ok) throw Error(result.error.message)
+    district = { ...result, kit: trusted, layout: bundled.layout, revision: bundled.revision }
+    art = bundled.sign ? localSign(bundled.sign) : null
+  } else {
+    district = await loadDistrict(project, kit).catch(() => ({
+      kit,
+      layout,
+      ...checkPlot(kit, layout),
+      fallback: true,
+      assets: {},
+    }))
+    art = district.assets.sign ? await signArt(district.assets.sign).catch(() => null) : null
+  }
   const blocks = colliders(kit, district.layout)
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setClearColor(0x191237, 1)
@@ -145,6 +155,8 @@ async function start() {
     engine: 'Three.js',
     composite: 'cutout',
     action: 'Festival',
-    hint: 'Follow the lights to Neon Rally. Collect all three gems for a lantern.',
+    hint: bundled
+      ? 'Follow the lights. Collect three gems to start the festival.'
+      : 'Follow the lights to Neon Rally. Collect all three gems for a lantern.',
   })
 }

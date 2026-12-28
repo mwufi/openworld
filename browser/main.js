@@ -12,6 +12,11 @@ import { $, el, button, icon, symbols } from './icons.js'
 
 if (window !== window.top) throw Error('Open the browser directly.')
 const settings = await fetch('./client.json', { cache: 'no-store' }).then((r) => r.json())
+// A static guest game can move between domains or subdirectories unchanged.
+if (settings.site === true && settings.api === null && settings.home === './') {
+  settings.home = new URL('./', location.href).href
+  for (const world of settings.worlds) if (world.href === './') world.href = settings.home
+}
 const player = new Traveler(settings)
 addEventListener('storage', ({ key }) => player.refreshGuestAccess(key))
 const panel = $('panel'),

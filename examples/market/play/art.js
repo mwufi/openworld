@@ -201,3 +201,18 @@ export async function signArt(slot) {
   image.close()
   return map
 }
+
+export function localSign({ width, height, rgba }) {
+  if (
+    ![width, height].every((n) => Number.isInteger(n) && n >= 1 && n <= 128) ||
+    typeof rgba !== 'string' ||
+    rgba.length !== 4 * Math.ceil((width * height * 4) / 3)
+  )
+    throw Error('Invalid sign dimensions.')
+  const map = canvasMap(width, height, (ctx) => {
+    const bytes = Uint8ClampedArray.from(atob(rgba), (c) => c.charCodeAt(0))
+    ctx.putImageData(new ImageData(bytes, width, height), 0, 0)
+  })
+  map.magFilter = T.NearestFilter
+  return map
+}
