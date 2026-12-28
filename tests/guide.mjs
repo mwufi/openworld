@@ -23,6 +23,8 @@ test('the developer site generates a valid manifest and stays usable on a phone'
   const guide = client + 'docs/'
   const example = 'http://localhost:8086/'
   await page.goto(guide)
+  assert.equal(await page.locator('#play-local').getAttribute('href'), client)
+  assert.equal(await page.locator('#play-local').isVisible(), true)
   const landing = JSON.parse(await page.locator('#example-welcome').textContent())
   assert.equal(parseManifest(landing, example).entrance, 'pier')
   await page.getByRole('button', { name: 'Next view' }).click()

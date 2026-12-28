@@ -55,6 +55,13 @@ if (film) {
   film.addEventListener('close', () => video.pause())
 }
 
+const localDemo =
+  location.pathname.startsWith('/docs/') && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+if (localDemo && select('#play-local')) {
+  select('#play-local').href = location.origin + '/'
+  select('#play-local').hidden = false
+}
+
 const form = select('#builder')
 if (form) {
   const name = select('#game-name')
@@ -115,10 +122,7 @@ if (form) {
   update()
 
   // A Compose build can move the viewer away from port 8080.
-  if (
-    location.pathname.startsWith('/docs/') &&
-    ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  ) {
+  if (localDemo) {
     select('#track').href = location.origin + '/#visit=' + encodeURIComponent('http://localhost:8085/')
   }
 }

@@ -1017,3 +1017,22 @@ input[aria-invalid='true'] {
   cursor: default;
   transform: none;
 }
+#starter {
+  margin-top: 20px;
+}
+#starter-tip {
+  margin-top: 18px;
+}
+#starter-tip[hidden] + .cli {
+  margin: 18px 0;
+}
+.demo-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.demo-line a {
+  white-space: nowrap;
+}

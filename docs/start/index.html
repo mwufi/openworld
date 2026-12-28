@@ -105,9 +105,8 @@ npm run example</code></pre>
             <span class="eyebrow">Step 02</span>
             <h2>Give your game an address.</h2>
             <p>
-              Start with the first room below. Players land at <code>#pier</code> and walk forward to the
-              exit. Use the local race for testing or enter another compatible game URL. These fields stay on
-              your device.
+              Players arrive at <code>#pier</code> and walk forward to your exit. Use the local race for
+              testing or enter another compatible game URL. These fields stay on your device.
             </p>
             <form id="builder" autocomplete="off">
               <label
@@ -131,25 +130,25 @@ npm run example</code></pre>
               /></label>
             </form>
             <p role="status" id="problem"></p>
-            <section class="snippet" aria-label=".well-known/door.json">
-              <div class="bar">
-                <span>.well-known/door.json</span><a id="download" download="door.json" hidden>Download</a
-                ><button type="button" data-copy="manifest-code">Copy</button>
-              </div>
-              <pre tabindex="0"><code id="manifest-code">{
-  "protocol": "doorway/2",
-  "name": "Pier",
-  "runtime": "./play/",
-  "start": { "z": 4, "yaw": 3.141592654 },
-  "doors": [
-    { "id": "pier" },
-    { "id": "exit", "z": 8, "yaw": 3.141592654, "href": "http://localhost:8083/#start" }
-  ]
-}</code></pre>
-            </section>
-            <button type="button" id="starter" class="btn filled" hidden>Download this game ↓</button>
+            <button type="button" id="starter" class="btn filled" hidden>
+              Download this game
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+              >
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+              </svg>
+            </button>
             <p class="tip" id="starter-tip" hidden>
-              Unzip the game, run <code>node serve.mjs</code> in its folder and open
+              The ZIP includes the renderer, Door adapter and local server. Extract it, run
+              <code>node serve.mjs</code> in its folder and open
               <a href="http://localhost:8086/" target="_blank" rel="noopener">localhost:8086</a>. Choose
               <strong>Open in Door</strong> and hold <kbd>W</kbd> to cross.
             </p>
@@ -169,8 +168,24 @@ node ../pier/serve.mjs</code></pre>
                 supply the downloaded file path after <code>../pier</code> when creating the folder.
               </p>
             </details>
+            <section class="snippet" aria-label=".well-known/door.json">
+              <div class="bar">
+                <span>.well-known/door.json</span><a id="download" download="door.json" hidden>Download</a
+                ><button type="button" data-copy="manifest-code">Copy</button>
+              </div>
+              <pre tabindex="0"><code id="manifest-code">{
+  "protocol": "doorway/2",
+  "name": "Pier",
+  "runtime": "./play/",
+  "start": { "z": 4, "yaw": 3.141592654 },
+  "doors": [
+    { "id": "pier" },
+    { "id": "exit", "z": 8, "yaw": 3.141592654, "href": "http://localhost:8083/#start" }
+  ]
+}</code></pre>
+            </section>
             <p>
-              At <code>https://play.example/game/</code>, serve this file as
+              At <code>https://play.example/game/</code>, serve the manifest as
               <code>/game/.well-known/door.json</code> with anonymous CORS, for example
               <code>Access-Control-Allow-Origin: *</code>. Serve it directly without a redirect. Keep the
               trailing slash on a game directory URL.
