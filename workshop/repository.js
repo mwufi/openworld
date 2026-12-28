@@ -146,10 +146,24 @@ export class Repository {
     validateScene(kit, layout)
     const name = label(body.name ?? market.name, 'name', 56)
     const assets = textures(kit, {}, body.assets ?? {})
+    const rows = [
+      {
+        revision: kit.revision,
+        layout: JSON.stringify(layout),
+        assets: JSON.stringify(assets),
+        note: 'First version',
+        created: this.now(),
+        source: null,
+      },
+    ]
+    return this.insert({ name, kit, rows }, pass, sample)
+  }
+  insert({ name, kit, rows }, pass, sample = false) {
+    const head = rows.at(-1).revision
     const id = sample ? 'market' : random()
     const key = sample ? null : secret('dwo')
     return this.transaction(() => {
-      // Consume the pass only if all validation and both inserts succeed.
+      // Consume the pass only if all validation and every insert succeed.
       if (pass) this.cancel(this.creator(pass).id)
       if (
         !sample &&
@@ -162,18 +176,11 @@ export class Repository {
         name,
         key && digest(key),
         JSON.stringify(kit),
-        kit.revision,
+        head,
       )
-      this.run(
-        'INSERT INTO revisions VALUES (?,?,?,?,?,?,NULL,NULL)',
-        id,
-        kit.revision,
-        JSON.stringify(layout),
-        JSON.stringify(assets),
-        'First version',
-        this.now(),
-      )
-      return { id, ownerKey: key, revision: kit.revision }
+      const write = this.db.prepare('INSERT INTO revisions VALUES (?,?,?,?,?,?,?,NULL)')
+      for (const r of rows) write.run(id, r.revision, r.layout, r.assets, r.note, r.created, r.source)
+      return { id, ownerKey: key, revision: head }
     })
   }
   // Only published snapshots have public addresses. Never resolve an ID from a draft here.

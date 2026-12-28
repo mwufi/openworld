@@ -48,6 +48,20 @@ A contributor scope is `district` (default), `layout` or `texture:NAME`. An art 
 
 A private editor invite uses `/p/PROJECT_ID#invite=KEY`. A creator invite uses `/#create=KEY`. The editor removes the fragment before other navigation and keeps an unused link in session storage when available. Treat the entire link as a secret. Use `POST /v1/creator-invites` with `{}` to issue one, `GET` on the same path to list unspent IDs, and `DELETE /v1/creator-invites/ID` to revoke. These are operator actions. A creator can check their own link with `GET /v1/creator-invites/access`.
 
+## Move a published history
+
+When discovery advertises `history.format` as `door-history/1`, an owner can fetch `GET /v1/projects/ID/history` with their key. The response uses `application/x-ndjson`. It fixes the head at the start of the download. It excludes unpublished changes, notes, invitations and secrets. The files contain every approved version, including earlier art that may no longer be live.
+
+Send the file unchanged to `POST /v1/projects/import` using the same content type and creation permissions as the destination's `POST /v1/projects`. The destination checks the whole history, validates each layout and texture and commits a fresh project in one transaction. A successful response is HTTP 201 with `{ id, revision, ownerKey }`. Existing project URLs and keys stay unchanged. A failed validation doesn't consume a creator link. An import makes **all** included versions public.
+
+The file is UTF-8 with one compact JSON object per line. Use LF after each record. Readers also accept CRLF and an omitted final newline.
+
+1. The first record has `protocol` set to `door-history/1`, the original project `id` and `name`, and integer revision numbers `first` and `head`.
+2. Each release from `first` to `head` is its public `/source` object with one extra field, `restoredFrom`. Use null for an ordinary release or the earlier revision number whose layout and art were restored. Every version uses the same kit except for its revision. Publication times are imported metadata.
+3. The final record contains only `sha256`, the lowercase hex SHA-256 of all preceding bytes including the line breaks, normalized to LF. It detects accidental damage. Verify who sent a file separately.
+
+Use at most 384 KiB per line, 48 MiB per file and 128 releases on the reference provider. The host accepts one upload at a time. Ordinary JSON requests keep their smaller limit.
+
 ## Limits and recovery
 
 - Invites expire in 24 hours. Drafts expire after seven days. A successful release closes contributor invites and makes other pending proposals stale. Reapply wanted changes to a fresh pull. Do not change just the base number.

@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
 import { webAddress } from '../sdk/links.js'
 import { checkPlot, unrealRows } from '../sdk/plot.js'
 import { protocol, matches } from './repository.js'
 import { Problem, fail, only } from './validation.js'
 import { openAPI, instructions } from './contract.js'
+import { format, historyLimit, historyType, exportHistory, parseHistory } from './history.js'
 
 const maxBody = 384 * 1024
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -215,6 +217,8 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
   if (adminKey && !/^[a-zA-Z0-9_-]{32,192}$/.test(adminKey))
     throw Error('Use a long random Workshop operator key.')
   const admin = adminKey && hash(adminKey)
+  let importing = false
+  let downloading = 0
   const developer = new Map([
     [
       '/openapi.json',
@@ -249,6 +253,7 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
           openapi: '/openapi.json',
           agents: '/llms.txt',
           projects: '/v1/projects',
+          history: { format, type: historyType, maxBytes: historyLimit, import: '/v1/projects/import' },
           sample: '/v1/projects/market',
           creation: allowLocal ? 'local' : admin ? 'operator' : 'closed',
           ...(admin ? { creatorInvites: '/v1/creator-invites' } : {}),
@@ -288,16 +293,43 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
       if (!invitation || verb !== 'DELETE') missing()
       return send(req, res, 200, repo.cancel(invitation[1]))
     }
-    if (pathname === '/v1/projects' && verb === 'POST') {
+    if ((pathname === '/v1/projects' || pathname === '/v1/projects/import') && verb === 'POST') {
       const operator = matches(key, admin)
       const pass = !operator && admin && /^dwc_[\w-]{43}$/.test(key) ? key : undefined
       if (pass) repo.creator(pass)
       else if (!allowLocal && !operator)
         fail(403, 'operator', 'Ask the Workshop operator to create a district.')
+      if (pathname === '/v1/projects/import') {
+        if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== historyType)
+          fail(415, 'type', 'Send an NDJSON history file.')
+        if (Number(req.headers['content-length']) > historyLimit)
+          fail(413, 'history', 'History exceeds 48 MiB.')
+        if (importing) fail(429, 'busy', 'Another import is running. Try again in a minute.')
+        importing = true
+        try {
+          const data = await parseHistory(req.iterator({ destroyOnReturn: false }), repo.maxRevisions)
+          return send(req, res, 201, repo.insert(data, pass))
+        } finally {
+          importing = false
+          req.resume()
+        }
+      }
       return send(req, res, 201, repo.create(await json(req), false, pass))
     }
     if (!id) missing()
     if (!key) fail(401, 'key', 'Supply a Workshop key.')
+    if (verb === 'GET' && path === 'history') {
+      const { head, records } = exportHistory(repo, id, key)
+      if (downloading >= 3) fail(429, 'busy', 'History exports are busy. Try again in a minute.')
+      res.setHeader('Content-Type', historyType)
+      res.setHeader('Content-Disposition', 'attachment; filename="Door-' + id + '-v' + head + '.ndjson"')
+      downloading++
+      try {
+        return await pipeline(records, res)
+      } finally {
+        downloading--
+      }
+    }
     if (verb === 'DELETE' && !path) {
       const result = repo.remove(id, key, matches(key, admin))
       media?.purge().catch(() => console.error('Workshop will retry object cleanup.'))

@@ -181,10 +181,72 @@ test('the public API description resolves every schema, path parameter and crede
         for (const key of Object.keys(auth)) assert.ok(api.components.securitySchemes[key])
     }
   }
-  assert.equal(ids.size, 31)
+  assert.equal(ids.size, 33)
   assert.match((await call(meta.agents)).body, /https:\/\/workshop.example\/openapi.json/)
   const sdk = await call('/sdk/workshop.js')
   assert.match(sdk.body, /export async function loadDistrict/)
   assert.equal(sdk.headers['access-control-allow-origin'], '*')
   await call('/sdk/repository.js', {}, 404)
+})
+
+test('a history moves all releases between providers without moving credentials or private reviews', async (t) => {
+  const a = await serve(t),
+    b = await serve(t)
+  const {
+    body: { id, ownerKey, revision },
+  } = await a(path, post({ name: 'Night 🚉' }), 201)
+  const project = path + '/' + id
+  const { body: live } = await a(project)
+  const body = {
+    layout: { ...live.layout, items: [] },
+    note: 'Private review note',
+    assets: { sign: { width: 1, height: 1, rgba: 'AQIDBA==' } },
+  }
+  const { body: draft } = await a(project + '/proposals', post(body, ownerKey))
+  await a(project + '/proposals/' + draft.id + '/publish', post({ base: revision }, ownerKey))
+  await a(project + '/restore', post({ base: revision + 1, revision }, ownerKey))
+  const { body: invite } = await a(project + '/invites', post({ base: revision + 2 }, ownerKey))
+  await a(
+    project + '/proposals',
+    post({ ...body, note: 'Pending change', layout: { ...body.layout, base: revision + 2 } }, invite.key),
+  )
+  const history = project + '/history'
+  await a(history, {}, 401)
+  await a(history, { bearer: invite.key }, 403)
+  await a(history, { bearer: ownerKey, headers: { Origin: 'https://example.org' } }, 403)
+  const { headers, body: data } = await a(history, { bearer: ownerKey })
+  assert.equal(headers['content-type'], 'application/x-ndjson')
+  assert.equal(headers['cache-control'], 'no-store')
+  assert.equal(headers['access-control-allow-origin'], undefined)
+  assert.doesNotMatch(data, /dwo_|dwi_|Private review note|Pending change/)
+  assert.equal(data.trim().split('\n').length, 5)
+  const { body: pass } = await b('/v1/creator-invites', post({}), 201)
+  const copy = path + '/import'
+  const send = (payload) => post(payload, pass.key, { 'Content-Type': 'application/x-ndjson' })
+  await b(copy, post(data, invite.key), 403)
+  await b(copy, post(data, pass.key), 415)
+  await b(copy, send(data.slice(0, -49)), 422)
+  await b(copy, send(data.replace('AQIDBA==', 'AQIDBQ==')), 422)
+  await b(copy, send(data + 'more\n'), 422)
+  await b(copy, send(' '.repeat(384 * 1024 + 1)), 413)
+  await b('/v1/creator-invites/access', { bearer: pass.key })
+  const { body: moved } = await b(copy, send(data.replaceAll('\n', '\r\n')), 201)
+  assert.notEqual(moved.id, id)
+  assert.notEqual(moved.ownerKey, ownerKey)
+  assert.equal(moved.revision, revision + 2)
+  await b(copy, send(data), 403)
+  const dest = path + '/' + moved.id
+  await b(dest + '/review', { bearer: ownerKey }, 403)
+  const { body: review } = await b(dest + '/review', { bearer: moved.ownerKey })
+  assert.deepEqual(review.proposals, [])
+  assert.deepEqual(review.invites, [])
+  assert.equal(review.history[0].source, revision)
+  for (let i = revision; i <= revision + 2; i++) {
+    const file = '/revisions/' + i + '/source'
+    const { body: prior } = await a(project + file)
+    assert.deepEqual((await b(dest + file)).body, { ...prior, id: moved.id })
+  }
+  await a(project, { method: 'DELETE', bearer: ownerKey })
+  await b(dest + '/restore', post({ base: moved.revision, revision: revision + 1 }, moved.ownerKey))
+  assert.deepEqual((await b(dest + '/source')).body.assets, body.assets)
 })

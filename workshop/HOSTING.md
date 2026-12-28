@@ -57,6 +57,8 @@ The renderer uses a built-in scene and an allowlist of pieces. Unknown kits get 
 
 For an in-engine video, [record the game](../PROTOCOL.md#record-a-preview) on its own trusted build worker. Publish that clip on the game origin.
 
+If you allow [history imports](PROTOCOL.md#move-a-published-history), configure your proxy for up to 48 MiB on `POST /v1/projects/import` only. A buffering proxy can receive slower uploads before forwarding to the server. Keep the 384 KiB limit for ordinary JSON. Each import makes an independent public copy. Check that the creator has the right to republish old versions.
+
 ## Back up and restore
 
 Take a consistent snapshot while the service is running. Give the backup a unique filename and protect it as private data. Allow room for another copy of the database on the volume during backup.

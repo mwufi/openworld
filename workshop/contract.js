@@ -173,7 +173,7 @@ export function openAPI(origin, { local = false } = {}) {
     operationId,
     summary,
     response,
-    { body, keys = [], status = 200, mime = json } = {},
+    { body, keys = [], status = 200, mime = json, requestType = json } = {},
   ) {
     const parameters = [...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
       name,
@@ -188,7 +188,7 @@ export function openAPI(origin, { local = false } = {}) {
       summary,
       parameters,
       security,
-      ...(body && { requestBody: { required: true, content: content(body) } }),
+      ...(body && { requestBody: { required: true, content: content(body, requestType) } }),
       responses: {
         [status]: { description: summary, content: content(response, mime) },
         default: {
@@ -212,6 +212,29 @@ export function openAPI(origin, { local = false } = {}) {
     body: 'Create',
     status: 201,
   })
+  const archive = {
+    type: 'string',
+    description:
+      'Door history v1 in UTF-8. One header, a line per published source with restoredFrom, and one SHA-256 checksum. Up to 48 MiB.',
+  }
+  const historyType = 'application/x-ndjson'
+  add('get', p + '/history', 'exportHistory', 'Download published versions without private notes', archive, {
+    keys: owner,
+    mime: historyType,
+  })
+  add(
+    'post',
+    base + '/import',
+    'importHistory',
+    'Create a new project with all published versions',
+    'Created',
+    {
+      keys: local ? [null, 'operator', 'creator'] : ['operator', 'creator'],
+      body: archive,
+      requestType: historyType,
+      status: 201,
+    },
+  )
   for (const [version, prefix] of [
     ['Latest', p],
     ['Pinned', p + '/revisions/{revision}'],
