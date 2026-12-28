@@ -19,7 +19,7 @@ const media = new Media(repo, store(data), { video: env.WORKSHOP_VIDEO !== '0' }
 const dist = fileURLToPath(new URL('../dist/workshop/', import.meta.url))
 const local = env.WORKSHOP_DEMO === '1'
 const site = existsSync(join(dist, 'editor/index.html'))
-  ? editor(dist, repo, { local, video: media.video, game: env.MARKET_ORIGIN || null })
+  ? editor(dist, repo, { local, origin, video: media.video, game: env.MARKET_ORIGIN || null })
   : undefined
 const server = service({
   repo,

@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { unzipSync } from 'fflate'
 import { launch, origin } from './web.mjs'
 
 const workshop = origin(process.env.WORKSHOP_PORT || 8087)
@@ -14,8 +17,8 @@ async function download(page, action) {
   return readFile(await (await pending).path())
 }
 
-async function setup(t) {
-  const browser = await launch(t, { webgl: false })
+async function setup(t, webgl = false) {
+  const browser = await launch(t, { webgl })
   const errors = []
   async function player(w = 1100, h = 790) {
     const page = await browser.newPage({ viewport: { width: w, height: h } })
@@ -179,5 +182,82 @@ test('a sign painter can preview artwork without being able to move or remove pi
     assert.deepEqual(errors, [])
   } finally {
     await owner.request.delete(project, { headers: { Authorization: 'Bearer ' + token } })
+  }
+})
+
+test('a public kit works in a separate Three.js project and its bundled preview needs no network', async (t) => {
+  const { owner, player, project, token, errors } = await setup(t, true)
+  const headers = { Authorization: 'Bearer ' + token }
+  try {
+    const start = await api(owner, project)
+    const layout = { ...start.layout, items: start.layout.items.slice(1) }
+    const pending = await owner.request.post(project + '/proposals', {
+      headers,
+      data: { layout, note: 'Unpublished changes' },
+    })
+    const proposal = await pending.json()
+    await click(owner, 'Use in a game')
+    await click(owner, 'Web & API')
+    assert.equal(await owner.getByLabel('Project URL').inputValue(), project)
+    await click(owner, 'Unreal')
+    assert.match(await owner.locator('dialog').textContent(), /centimeters/)
+    const buffer = await download(owner, () => owner.getByText('Download game kit').click())
+    assert.ok(!buffer.includes(token))
+    const files = unzipSync(buffer)
+    const text = (key) => new TextDecoder().decode(files[key])
+    assert.deepEqual(JSON.parse(text('District.json')).layout, start.layout)
+    assert.ok(!text('District.json').includes('Unpublished changes'))
+    assert.equal(JSON.parse(text('Unreal.json')).length, 8)
+    const offline = await player(390, 800)
+    const requests = []
+    offline.on('request', (req) => requests.push(req.url()))
+    await offline.context().setOffline(true)
+    await offline.setContent(text('Preview.html'))
+    const model = offline.locator('canvas[data-ready]')
+    await model.waitFor({ timeout: 20000 })
+    assert.equal(await offline.locator('h1').textContent(), 'Night <district>')
+    const before = await model.screenshot()
+    await model.press('ArrowRight')
+    assert.notDeepEqual(await model.screenshot(), before)
+    assert.deepEqual(requests, [])
+
+    const publish = await owner.request.post(project + '/proposals/' + proposal.id + '/publish', {
+      headers,
+      data: { base: proposal.base },
+    })
+    assert.ok(publish.ok())
+    // A new project supplies only Three.js. Everything else must come from the zip.
+    const game = await player()
+    for (const name of ['three.module.js', 'three.core.js']) {
+      files[name] = await readFile('node_modules/three/build/' + name)
+    }
+    const server = createServer((req, res) => {
+      const name = req.url.slice(1)
+      if (!name) {
+        res.writeHead(200, { 'Content-Type': 'text/html' })
+        return res.end('<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>')
+      }
+      if (!Object.hasOwn(files, name)) return res.writeHead(404).end()
+      res.writeHead(200, { 'Content-Type': 'text/javascript' })
+      res.end(files[name])
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => server.close())
+    await game.goto(origin(server.address().port))
+    const inspect = (source) =>
+      game.evaluate(async (source) => {
+        const { createDistrict } = await import('/door/three.js')
+        const obj = await createDistrict({ source })
+        const { placements, revision, source: read } = obj.userData
+        return [obj.isGroup, obj.children.some((c) => c.isInstancedMesh), read, revision, placements.length]
+      }, source)
+    assert.deepEqual(await inspect('latest'), [true, true, 'latest', 8, 7])
+    assert.deepEqual(await inspect('pinned'), [true, true, 'pinned', 7, 8])
+    await game.context().setOffline(true)
+    assert.deepEqual(await inspect('latest'), [true, true, 'bundled', 7, 8])
+    assert.deepEqual(errors, [])
+  } finally {
+    await owner.request.delete(project, { headers })
   }
 })

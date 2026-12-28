@@ -328,32 +328,83 @@ function movie() {
 }
 function connect() {
   const version = url + '/revisions/' + scene.revision
-  const text =
-    "import { loadDistrict } from './sdk/workshop.js'\n\nconst district = await loadDistrict(\n  " +
-    JSON.stringify(url) +
-    ',\n  localKit\n)'
+  const kit = el('a', 'primary', icon('export'), 'Download game kit')
+  kit.href = editURL(id) + '/starter/' + scene.revision + '.zip'
+  kit.download = ''
+  const tabs = el('div', 'chooser')
+  const panel = el('div', 'stack')
+  const agency = isMarket(scene.kit)
+    ? 'Ready-made shops, trees and lamps are included.'
+    : 'The kit draws blocks until you add your own models.'
+  const choose = (i) => {
+    Array.from(tabs.children).forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)))
+    if (i === 0)
+      panel.replaceChildren(
+        p('Copy the door folder into your Three.js project. Add these lines when you set up the scene.'),
+        el(
+          'pre',
+          '',
+          "import { createDistrict } from './door/three.js'\n\nscene.add(await createDistrict())",
+        ),
+        p(agency + ' Add your own floor, lighting and collision.'),
+        p(
+          'The game checks for approved edits on startup. If Workshop is offline, it uses version ' +
+            scene.revision +
+            '.',
+        ),
+      )
+    if (i === 1)
+      panel.replaceChildren(
+        p(
+          'Import Unreal.json as a Data Table. Map each piece to an Actor in your project. Positions use centimeters.',
+        ),
+        el('pre', '', 'Name (row key) · Piece (Name)\nX, Y, Z and Yaw (numbers)'),
+        button('Download Unreal rows', 'export', () =>
+          download('Unreal.json', unrealRows(check(scene).placements)),
+        ),
+        p('This snapshot stays on version ' + scene.revision + ' until you import a newer one.'),
+      )
+    if (i === 2)
+      panel.replaceChildren(
+        p(
+          'Use the public project URL to load the latest release. The pinned URL always returns this version.',
+        ),
+        label('Project URL'),
+        box('Project URL', url),
+        label('Version ' + scene.revision),
+        box('Pinned URL', version),
+        actions(
+          button('Get kit rules', 'export', () => download('kit.json', scene.kit)),
+          button('Full snapshot', 'export', () => download('district.json', scene)),
+        ),
+        actions(
+          movie(),
+          ...(scene.kit.columns * scene.kit.rows <= 256 && config.video
+            ? [link('Watch video', url + '/tour.mp4', 'play')]
+            : []),
+        ),
+      )
+    if (i !== 1 && local())
+      panel.append(
+        el(
+          'p',
+          'callout',
+          'Localhost works on this computer. The kit includes an offline copy you can share.',
+        ),
+      )
+  }
+  ;['Three.js', 'Unreal', 'Web & API'].forEach((name, i) => tabs.append(button(name, null, () => choose(i))))
+  choose(0)
   modal(
     'Use in a game',
-    p('Use this public URL to follow the latest approved version. Keep a copy of the kit with your game.'),
-    box('Project URL', url),
-    label('Three.js or JavaScript'),
-    el('pre', '', text),
-    actions(
-      link('Integration guide', 'https://github.com/mwufi/openworld/tree/main/examples/market'),
-      button('Get kit', 'export', () => download('kit.json', scene.kit)),
-    ),
-    label('Keep version ' + scene.revision),
-    box('Pinned URL', version),
-    actions(
-      button('Unreal rows', 'export', () => download('Market.json', unrealRows(check(scene).placements))),
-      button('Full snapshot', 'export', () => download('district.json', scene)),
-    ),
-    actions(
-      movie(),
-      ...(scene.kit.columns * scene.kit.rows <= 256 && config.video
-        ? [link('Watch video', url + '/tour.mp4', 'play')]
-        : []),
-    ),
+    p('Get the approved version ' + scene.revision + ' with an offline 3D preview, source and setup guide.'),
+    ...(board.dirty
+      ? [el('p', 'callout', 'Your edits are still a draft. Publish or save a copy to include them.')]
+      : []),
+    kit,
+    tabs,
+    panel,
+    link('Integration guide', 'https://github.com/mwufi/openworld/tree/main/examples/market', 'out', 'quiet'),
   )
 }
 

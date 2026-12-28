@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { send } from './service.js'
 import { fail } from './validation.js'
+import { starter } from './starter.js'
 
 const escaped = (raw) => JSON.stringify(raw).replaceAll('<', '\\u003c')
 export function portable(files, scene) {
@@ -25,6 +26,7 @@ export function portable(files, scene) {
 }
 
 export function editor(dir, repo, settings) {
+  const kit = starter(dir, settings.origin)
   const read = (name) => readFileSync(join(dir, 'editor', name), 'utf8')
   const files = {
     html: read('index.html'),
@@ -48,6 +50,15 @@ export function editor(dir, repo, settings) {
     if (Object.hasOwn(mime, path)) {
       const [name, type] = mime[path]
       return send(req, res, 200, files[name], type + '; charset=utf-8', true)
+    }
+    const archive = /^\/p\/(market|[\w-]{16})\/starter\/(0|[1-9]\d{0,9})\.zip$/.exec(path)
+    if (archive) {
+      const scene = repo.read(archive[1], Number(archive[2]))
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="Door-' + scene.kit.plot + '-v' + scene.revision + '.zip"',
+      )
+      return send(req, res, 200, kit(scene), 'application/zip')
     }
     const match = /^\/p\/(market|[\w-]{16})(?:\/(builder\.html)?)?$/.exec(path)
     if (!match && path !== '/') fail(404, 'missing', 'This page isn’t available.')

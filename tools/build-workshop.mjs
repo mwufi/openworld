@@ -1,4 +1,4 @@
-import { mkdir, copyFile, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, copyFile, readFile, writeFile, cp, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 
@@ -26,6 +26,37 @@ const licenses = await Promise.all(
   ['Manrope', 'Plex'].map((id) => readFile('docs/assets/' + id + '-LICENSE.txt', 'utf8')),
 )
 await writeFile(out + '/editor/licenses.txt', licenses.join('\n\n'))
+
+// Bundle the preview from the same source files we put in the download.
+// No game code from a project or submitted file runs during the build.
+const template = out + '/starter'
+await rm(template, { recursive: true, force: true })
+await cp('workshop/starter', template, { recursive: true })
+await mkdir(template + '/door/sdk', { recursive: true })
+for (const name of ['plot', 'workshop', 'links', 'three', 'geometry', 'door', 'arch']) {
+  await copyFile('sdk/' + name + '.js', template + '/door/sdk/' + name + '.js')
+}
+for (const name of ['art', 'models']) {
+  await copyFile('examples/market/play/' + name + '.js', template + '/door/' + name + '.js')
+}
+await copyFile('node_modules/three/LICENSE', template + '/Three-LICENSE.txt')
+await build({
+  configFile: false,
+  publicDir: false,
+  logLevel: 'warn',
+  build: {
+    outDir: out + '/preview',
+    emptyOutDir: true,
+    lib: {
+      entry: template + '/preview.js',
+      formats: ['iife'],
+      name: 'DoorPreview',
+      fileName: () => 'preview.js',
+    },
+    minify: true,
+    chunkSizeWarningLimit: 750,
+  },
+})
 
 if (!process.argv.includes('--editor')) {
   for (const [root, name] of [

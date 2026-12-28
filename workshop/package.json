@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "1.2.1",
-    "aws4fetch": "1.0.20"
+    "aws4fetch": "1.0.20",
+    "fflate": "0.8.4"
   }
 }

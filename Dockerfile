@@ -24,6 +24,7 @@ COPY worlds/rally/ worlds/rally/
 FROM shared-source AS workshop-source
 COPY tools/build-workshop.mjs tools/
 COPY workshop/site/ workshop/site/
+COPY workshop/starter/ workshop/starter/
 COPY examples/market/ examples/market/
 COPY docs/assets/*.woff2 docs/assets/*-LICENSE.txt docs/assets/
 
