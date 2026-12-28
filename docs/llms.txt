@@ -33,6 +33,13 @@
 
 The study separates observations from proposals. Treat "test" as a suggested acceptance criterion. Check the current implementation before claiming support. For an offline district draft, run node tools/check-plot.mjs examples/market/kit.json examples/market/layout.json from the checkout. Only use the game owner's kit.
 
+## Contribute a district
+
+- Use Node 24 from the repository root. Run node tools/workshop.mjs pull PROJECT_URL ./draft to get the approved kit.json, layout.json and assets.json in a new directory. Use a public /v1/projects/ID URL supplied by the owner. Never request an operator or owner key.
+- Change only layout.json and, with permission, assets.json. Validate with node tools/check-plot.mjs draft/kit.json draft/layout.json. Preserve the kit, base version, entrances, reserved spaces and budget. Show the proposed diff.
+- For an authorized submission, put the scoped invite link in the DOOR_INVITE environment variable outside the transcript. Run node tools/workshop.mjs propose ./draft "Short change description". A submission is private. Publishing is a separate owner action. If the project has changed, pull the current version and ask the owner for a fresh invite.
+- A game can call loadDistrict(projectURL, localKit) from sdk/workshop.js. Keep sdk/plot.js and sdk/links.js beside it. Use your own trusted local models and an offline fallback. The project URL plus /unreal.json gives the published Unreal Data Table rows.
+
 ## Generate a runnable game
 
 With a checkout of https://github.com/mwufi/openworld and Node 24, run npm run create:world -- ../pier to create a new, self-contained folder. An optional second argument is the path to a manifest from the guide. The command refuses to overwrite an existing folder. Run node ../pier/serve.mjs. No npm install is needed.

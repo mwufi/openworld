@@ -1,0 +1,210 @@
+// Requires only Node 24. Keys never belong in a game's public files or logs.
+import { mkdir, open, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { join } from 'node:path'
+import { webAddress } from '../sdk/links.js'
+import { checkPlot } from '../sdk/plot.js'
+import { projectURL, workshopProtocol } from '../sdk/workshop.js'
+
+const limit = 384 * 1024
+const help = `Use node tools/workshop.mjs with one of these commands
+
+  create DIR [source.json]     Make a copy of the market or import a kit and layout
+  pull PROJECT_URL DIR         Check out an approved version without a key
+  propose DIR "short note"     Submit layout.json and assets.json using DOOR_INVITE
+  invite DIR                   Save a one-use link in a private file
+  review DIR [change]          List pending changes or inspect one before publishing
+  publish DIR change base      Approve exactly one change at the reviewed version
+  restore DIR revision base    Publish an older snapshot as a new version
+
+Use an empty new path for create or pull. Set WORKSHOP_ORIGIN to choose the service.
+Provide WORKSHOP_ADMIN_KEY only for operator creation on an explicitly configured host.
+Keep the entire owner directory private. Send only the invite link to a contributor.`
+
+const privateFile = { flag: 'wx', mode: 0o600 }
+const format = (value) => JSON.stringify(value, null, 2) + '\n'
+async function file(path) {
+  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const stats = await handle.stat()
+    if (!stats.isFile() || stats.size > limit) throw Error('Expected a JSON file up to 384 KiB.')
+    const data = Buffer.alloc(limit + 1)
+    let at = 0
+    while (at < data.length) {
+      const { bytesRead } = await handle.read(data, at, data.length - at)
+      if (!bytesRead) break
+      at += bytesRead
+    }
+    if (at > limit) throw Error('File too large.')
+    try {
+      return JSON.parse(data.toString('utf8', 0, at))
+    } catch {
+      throw Error('Check JSON in ' + path + '.')
+    }
+  } finally {
+    await handle.close()
+  }
+}
+const save = (dir, name, data) => writeFile(join(dir, name), JSON.stringify(data) + '\n', privateFile)
+function origin(value) {
+  if (!value || webAddress(value).origin !== value)
+    throw Error('Use a bare Workshop origin without a trailing slash.')
+  return value
+}
+async function request(url, key, body) {
+  const response = await fetch(url, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      ...(key ? { Authorization: 'Bearer ' + key } : {}),
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(12000),
+    redirect: 'error',
+    credentials: 'omit',
+  })
+  const chunks = []
+  let bytes = 0
+  for await (const chunk of response.body) {
+    if ((bytes += chunk.length) > limit) throw Error('Response too large.')
+    chunks.push(chunk)
+  }
+  let value
+  try {
+    value = JSON.parse(Buffer.concat(chunks).toString())
+  } catch {
+    throw Error('Workshop returned invalid JSON.')
+  }
+  if (!response.ok) {
+    const reason = value?.error
+    if (reason && typeof reason.code === 'string' && typeof reason.message === 'string')
+      throw Error(
+        JSON.stringify({
+          code: reason.code.slice(0, 40),
+          message: reason.message.slice(0, 220),
+          path: reason.path?.slice?.(0, 120),
+        }),
+      )
+    throw Error('Workshop returned HTTP ' + response.status)
+  }
+  return value
+}
+function check(kit, layout) {
+  const result = checkPlot(kit, layout)
+  if (!result.ok) throw Error(JSON.stringify(result.error))
+  return result
+}
+async function checkout(url, dir) {
+  const target = projectURL(url)
+  const value = await request(url + '/source')
+  if (
+    value.protocol !== workshopProtocol ||
+    value.id !== target.id ||
+    (target.revision !== undefined && value.revision !== target.revision)
+  )
+    throw Error('Unexpected project.')
+  const { name, revision, kit, layout, assets } = value
+  check(kit, layout)
+  await save(dir, 'project.json', { url, revision })
+  for (const [k, v] of Object.entries({ kit, layout, assets })) {
+    const output = format(v)
+    await writeFile(
+      join(dir, k + '.json'),
+      Buffer.byteLength(output) > limit ? JSON.stringify(v) : output,
+      privateFile,
+    )
+  }
+  return { name, url, revision, dir }
+}
+function invitation() {
+  try {
+    const link = webAddress(process.env.DOOR_INVITE)
+    const id = /^\/p\/([\w-]{16})\/?$/.exec(link.pathname)?.[1]
+    const key = /^#invite=(dwi_[\w-]{43})$/.exec(link.hash)?.[1]
+    if (id && key && !link.search) return { url: link.origin + '/v1/projects/' + id, key }
+  } catch {}
+  throw Error('Put the contributor link in DOOR_INVITE. Use the link exactly as sent.')
+}
+function number(n) {
+  if (!/^(0|[1-9]\d{0,9})$/.test(n)) throw Error('Give an explicit revision number.')
+  return Number(n)
+}
+function change(value) {
+  if (!/^[a-f0-9]{32}$/.test(value)) throw Error('Provide the change ID from review.')
+  return value
+}
+
+async function run([cmd, dir, arg, base, extra]) {
+  if (!cmd || cmd === '--help') {
+    console.log(help)
+    return
+  }
+  if (!dir || extra) throw Error(help)
+  if (cmd === 'create') {
+    const key = process.env.WORKSHOP_ADMIN_KEY
+    if (key && !process.env.WORKSHOP_ORIGIN)
+      throw Error('Set WORKSHOP_ORIGIN explicitly before using an operator key.')
+    const host = origin(
+      process.env.WORKSHOP_ORIGIN || 'http://localhost:' + (process.env.WORKSHOP_PORT || 8087),
+    )
+    let input = {}
+    if (arg) {
+      const { name, kit, layout, assets } = await file(arg)
+      check(kit, layout)
+      input = { name, kit, layout, assets }
+    }
+    await mkdir(dir, { mode: 0o700 })
+    await writeFile(join(dir, '.gitignore'), '.door-*\n', { ...privateFile })
+    const { id, ownerKey } = await request(host + '/v1/projects', key, input)
+    if (!/^[\w-]{16}$/.test(id) || !/^dwo_[\w-]{43}$/.test(ownerKey))
+      throw Error('Invalid project credentials.')
+    const url = host + '/v1/projects/' + id
+    await save(dir, '.door-owner.json', { url, ownerKey })
+    return {
+      ...(await checkout(url, dir)),
+      manage: host + '/p/' + id,
+      privateKeyFile: join(dir, '.door-owner.json'),
+    }
+  }
+  if (cmd === 'pull' && arg) {
+    projectURL(dir)
+    await mkdir(arg, { mode: 0o700 })
+    return checkout(dir, arg)
+  }
+  if (cmd === 'propose' && arg) {
+    // The destination and key come from the same invitation. A collaborator's
+    // layout, local settings or a redirect cannot redirect that credential.
+    const { url, key } = invitation()
+    const local = await file(join(dir, 'project.json'))
+    if (local.url !== url) throw Error('Pull this project using the exact public URL for this invite.')
+    const { kit } = await request(url)
+    const layout = await file(join(dir, 'layout.json'))
+    check(kit, layout)
+    const assets = await file(join(dir, 'assets.json'))
+    return request(url + '/proposals', key, { layout, note: arg, assets })
+  }
+  if (!['invite', 'review', 'publish', 'restore'].includes(cmd)) throw Error(help)
+  const { url, ownerKey } = await file(join(dir, '.door-owner.json'))
+  const { url: project, id } = projectURL(url)
+  if (!/^dwo_[\w-]{43}$/.test(ownerKey)) throw Error('Use the owner’s original private key file.')
+  if (cmd === 'invite') {
+    const { revision } = await request(url)
+    const result = await request(url + '/invites', ownerKey, { base: revision })
+    if (!/^[\w-]{16}$/.test(result.id) || !/^dwi_[\w-]{43}$/.test(result.key))
+      throw Error('Unexpected invite.')
+    const inviteFile = join(dir, '.door-invite-' + result.id + '.txt')
+    await writeFile(inviteFile, project.origin + '/p/' + id + '#invite=' + result.key + '\n', privateFile)
+    return { inviteFile, expires: result.expires, project: url }
+  }
+  if (cmd === 'review') return request(url + (arg ? '/proposals/' + change(arg) : '/review'), ownerKey)
+  if (cmd === 'publish')
+    return request(url + '/proposals/' + change(arg) + '/publish', ownerKey, { base: number(base) })
+  return request(url + '/restore', ownerKey, { revision: number(arg), base: number(base) })
+}
+try {
+  const result = await run(process.argv.slice(2))
+  if (result) process.stdout.write(format(result))
+} catch (error) {
+  process.exitCode = 1
+  console.error(error.message.replace(/(?:dwo|dwi)_[\w-]+/g, '[private key]'))
+}
