@@ -4,7 +4,7 @@
   "runtime": "./play/",
   "color": "#70e6f3",
   "permissions": ["profile", "saves", "souvenirs", "inventory"],
-  "start": { "z": 4, "yaw": 3.141592654, "pitch": 0.1 },
+  "start": { "x": -1.5, "z": 6, "yaw": -1.570796327, "pitch": 0.025 },
   "doors": [
     { "id": "garden", "name": "Garden gate", "href": "http://localhost:8081/#harbor" },
     { "id": "sunset", "name": "Sunset gate", "z": 12, "yaw": 3.141592654, "href": "http://localhost:8083/#start" }

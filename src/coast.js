@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { buildHarbor } from './harbor.js'
 import { buildVillage } from './village.js'
 import { visibility, viewCuller } from './visibility.js'
 import { openings } from './opening.js'
@@ -103,6 +104,12 @@ export function coast(canvas, secondArch = false) {
   sun.position.set(8, 13, 5)
   sun.target.position.set(0, 0, 2)
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 0.5, far: 43 })
+  if (secondArch) {
+    // Keep the light direction fixed while extending the shadow to both piers.
+    sun.target.position.set(14, 0, 11)
+    sun.position.set(44.4, 49.4, 22.4)
+    Object.assign(sun.shadow.camera, { left: -31, right: 31, top: 31, bottom: -31, far: 102 })
+  }
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.normalBias = 0.018
   sun.shadow.bias = -0.00028
@@ -160,7 +167,7 @@ export function coast(canvas, secondArch = false) {
   }
   for (let i = 0; i < 76; i++) {
     const a = i * 2.4,
-      r = 48 + rand() * 47
+      r = (secondArch && Math.cos(a) > 0.6 ? 95 : 48) + rand() * 47
     const x = r * Math.cos(a),
       z = r * Math.sin(a)
     const h = 6 + rand() * 9
@@ -206,6 +213,7 @@ export function coast(canvas, secondArch = false) {
     [28, 5, 1.1],
     [18, 23, 0.87],
   ]) {
+    if (secondArch && (x === 12 || x === 28)) continue
     const y = -3.82
     add('pot', 0x8a4432, x, y, z, 1.23 * s, 0.47 * s, 0.39 * s, far)
     add('pole', 0x854c30, x, y + 1.63 * s, z, 0.039 * s, 3.26 * s, 0.039 * s, far)
@@ -253,9 +261,10 @@ export function coast(canvas, secondArch = false) {
       x += w
     }
     for (const s of [-1, 1]) {
+      const stud = rand() < 0.56
+      if (secondArch && s === 1 && j >= 5 && j <= 8) continue
       box(0xf2c791, s * 2.31, 0.01, 0.42 + j * 0.84, 0.21, 0.083, 0.813)
-      if (rand() < 0.56)
-        box(0xffedbf, s * 2.31, 0.058, 0.42 + j * 0.84, 0.115, 0.015, 0.115).rotation.y = Math.PI / 4
+      if (stud) box(0xffedbf, s * 2.31, 0.058, 0.42 + j * 0.84, 0.115, 0.015, 0.115).rotation.y = Math.PI / 4
     }
   }
   for (const z of [-1.7, 13.6]) {
@@ -263,9 +272,13 @@ export function coast(canvas, secondArch = false) {
     box(0xffe0af, -1, 0.48, z, 20, 0.14, 0.73)
   }
   for (const x of [8.1, -10.1]) {
-    box(0xe4b986, x, 0.16, 6, 0.58, 0.5, 15.5)
-    box(0xffe2b8, x, 0.465, 6, 0.7, 0.16, 15.6)
-    for (let z = -1.6; z <= 14; z += 3) {
+    const gap = secondArch && x > 0
+    for (const z of gap ? [1.2, 10.8] : [6]) {
+      const length = gap ? 5.9 : 15.5
+      box(0xe4b986, x, 0.16, z, 0.58, 0.5, length)
+      box(0xffe2b8, x, 0.465, z, 0.7, 0.16, length + 0.1)
+    }
+    for (const z of gap ? [-1.6, 1.4, 3.8, 8.2, 10.4, 13.4] : [-1.6, 1.4, 4.4, 7.4, 10.4, 13.4]) {
       box(0xffd9a1, x, 0.43, z, 0.67, 0.86, 0.67)
       box(0xffe4b6, x, 0.91, z, 0.84, 0.13, 0.84)
     }
@@ -316,6 +329,21 @@ export function coast(canvas, secondArch = false) {
   lantern(0.062, 11.26, 1.14, 0x805132)
   box(0xff6551, lightX - 0.46, 11.62, lightZ, 0.9, 0.48, 0.045, far)
   buildVillage(staticSet)
+  if (secondArch) {
+    buildHarbor(staticSet)
+    // Blue glazed borders lead from the arches to the compass in the square.
+    box(0xd9aa79, 5.56, -0.04, 6, 6.72, 0.091, 3.38)
+    for (let i = 0; i < 8; i++) {
+      const x = 2.2 + (i + 0.5) * 0.84
+      for (let j = 0; j < 4; j++) {
+        box(stones[(i + j * 2) % stones.length], x, -0.039, 4.74 + j * 0.84, 0.823, 0.11, 0.821)
+      }
+      for (const z of [4.26, 7.74]) {
+        box(0x256db5, x, -0.004, z, 0.825, 0.065, 0.135)
+        box(0xffdc78, x, 0.035, z, 0.094, 0.016, 0.094).rotation.y = Math.PI / 4
+      }
+    }
+  }
   // The portal. Each voussoir is a wedge, right up to the circular seam.
   const archStart = staticSet.children.length
   const cream = 0xffe1b8,
@@ -478,6 +506,7 @@ export function coast(canvas, secondArch = false) {
       add('clump', 0xffcf26, xx, y + h + 0.062 * s, zz, 0.048 * s, 0.041 * s, 0.048 * s)
     }
   }
+  const plantingStart = staticSet.children.length
   for (const s of [-1, 1]) {
     for (let j = 0; j < 19; j++) {
       const z = rand() * 14,
@@ -527,6 +556,11 @@ export function coast(canvas, secondArch = false) {
           add('clump', pick([0xff6387, 0xff3178, 0xff90ac]), xx + 0.055, y - k, 0.813, 0.088, 0.074, 0.093)
       }
     }
+  }
+  if (secondArch) {
+    // Thin the bed after sowing to keep the seeded flowers elsewhere unchanged.
+    const inLane = ({ position: p }) => p.x > 2.2 && p.z > 3.85 && p.z < 8.15
+    staticSet.remove(...staticSet.children.slice(plantingStart).filter(inLane))
   }
   const filters = secondArch ? [] : null
   const cull = viewCuller()

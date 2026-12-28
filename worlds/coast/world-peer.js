@@ -1,6 +1,7 @@
 import { createDoor } from '../../sdk/door.js'
 import { clamp } from '../../sdk/geometry.js'
 import { coast } from '../../src/coast.js'
+import { walkCoast } from '../../src/coast-route.js'
 import { previewNear } from '../../src/visibility.js'
 import { createExhibit } from '../../src/css-exhibit.js'
 import '../../sdk/fonts.css'
@@ -59,30 +60,19 @@ door.on('reset', () => {
 })
 let last = performance.now()
 function move(p, dt) {
-  const { forward, side } = door.axes
-  const c = Math.cos(p.yaw),
-    s = Math.sin(p.yaw)
-  let x = clamp(p.x + (side * c - forward * s) * dt * 3.8, -4.54, 7.55)
-  let z = p.z + (-forward * c - side * s) * dt * 3.8
-  const north = z < 6
-  const id = north ? 'garden' : 'sunset'
-  if (Math.min(z, 12 - z) < 0.94) {
-    if (Math.min(p.z, 12 - p.z) < 0.94 && door.open(id)) x = clamp(x, -1.57, 1.57)
-    else if (Math.abs(x) > 1.57 || !door.open(id)) z = north ? 0.94 : 11.06
-  }
   if (door.action) {
     door.action = false
     if (scene.toggleBlueprint())
       door.collect({ id: 'blueprint', icon: 'wave', name: 'Coastal blueprint' }).catch(() => {})
   }
-  return { ...p, x, y: 1.6, z }
+  return walkCoast(p, door.axes, dt, door.open)
 }
 function render(now) {
   requestAnimationFrame(render)
   const dt = clamp((now - last) / 1000, 0, 0.1)
   last = now
   if (!door.visible) return
-  const pose = door.active ? move(door.pose, dt) : door.pose
+  const pose = door.active && !door.paused ? move(door.pose, dt) : door.pose
   const { x, y, z, yaw, pitch, fov } = pose
   const camera = scene.camera
   camera.position.set(x, y, z)
@@ -118,6 +108,6 @@ door.ready({
   composite: 'cutout',
   action: 'Blueprint',
   inspect: 'Travel pass',
-  hint: 'Try blueprint mode or walk into the sunset.',
+  hint: 'Follow the blue tiles to the harbor or walk through the arches.',
 })
 requestAnimationFrame(render)
