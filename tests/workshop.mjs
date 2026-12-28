@@ -21,6 +21,37 @@ async function download(page, action) {
   return readFile(await (await pending).path())
 }
 
+// A recipient opens the file in a different browser with no shared WebGL
+// process, storage, network or session from the project owner.
+async function offlineFile(t, errors, requests, width, height, name, html) {
+  const browser = await launch(t)
+  const page = await browser.newPage({ viewport: { width, height }, offline: true })
+  page.setDefaultTimeout(22000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  // Give the file a real document location. Creating a sandboxed child
+  // inside a never-navigated about:blank can abort Chrome's site check.
+  let url
+  if (process.env.DOOR_TEST_FILES === '1') {
+    const dir = await mkdtemp(join(tmpdir(), 'door-offline-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, name)
+    await writeFile(file, html)
+    url = pathToFileURL(file).href
+  } else {
+    // Some managed browsers disallow file URLs. Fulfill only the initial
+    // navigation in memory and keep the network offline for the whole test.
+    url = 'https://offline.example/' + name
+    await page.route(url, (route) => route.fulfill({ contentType: 'text/html', body: html }), {
+      times: 1,
+    })
+  }
+  page.on('request', (r) => {
+    if (!r.isNavigationRequest() || r.url() !== url) requests.push(r.url())
+  })
+  await page.goto(url)
+  return page
+}
+
 function importProposal(page, buffer) {
   return page
     .locator('#panel input[type=file]')
@@ -322,7 +353,10 @@ test('unsent work survives reload and a different release cannot accidentally er
     await owner.getByText(/No proposals yet/).waitFor()
     const broken = { ...proposal, assets: { sign: { width: 1, height: 1, rgba: '' } } }
     await importProposal(owner, Buffer.from(JSON.stringify(broken)))
-    await owner.locator('#toast').filter({ hasText: /base64 RGBA/ }).waitFor()
+    await owner
+      .locator('#toast')
+      .filter({ hasText: /base64 RGBA/ })
+      .waitFor()
     await importProposal(owner, saved)
     await owner.getByText(proposal.note, { exact: true }).waitFor()
     assert.match(await owner.locator('.stats').textContent(), /added1.*removed0.*changed0/)
@@ -473,7 +507,10 @@ test('key replacement checks storage before sending and accepts a legacy provide
     })
     await owner.evaluate(blockOwnerWrites)
     await replaceKey(owner)
-    await owner.locator('#error:not([hidden])').filter({ hasText: /Allow browser storage/ }).waitFor()
+    await owner
+      .locator('#error:not([hidden])')
+      .filter({ hasText: /Allow browser storage/ })
+      .waitFor()
     assert.equal(requests, 0)
     await owner.reload()
     await replaceKey(owner)
@@ -610,38 +647,10 @@ test(
     await owner.locator('iframe').waitFor({ state: 'detached' })
     assert.deepEqual(await api(owner, project), original)
     const requests = []
-    // A recipient opens the file in a different browser with no shared WebGL
-    // process, storage, network or session from the project owner.
-    async function recipient(width, height, name, html) {
-      const browser = await launch(t)
-      const page = await browser.newPage({ viewport: { width, height }, offline: true })
-      page.setDefaultTimeout(22000)
-      page.on('pageerror', (e) => errors.push(e.message))
-      // Give the file a real document location. Creating a sandboxed child
-      // inside a never-navigated about:blank can abort Chrome's site check.
-      let url
-      if (process.env.DOOR_TEST_FILES === '1') {
-        const dir = await mkdtemp(join(tmpdir(), 'door-offline-'))
-        t.after(() => rm(dir, { recursive: true, force: true }))
-        const file = join(dir, name)
-        await writeFile(file, html)
-        url = pathToFileURL(file).href
-      } else {
-        // Some managed browsers disallow file URLs. Fulfill only the initial
-        // navigation in memory and keep the network offline for the whole test.
-        url = 'https://offline.example/' + name
-        await page.route(url, (route) => route.fulfill({ contentType: 'text/html', body: html }), {
-          times: 1,
-        })
-      }
-      page.on('request', (r) => {
-        if (!r.isNavigationRequest() || r.url() !== url) requests.push(r.url())
-      })
-      await page.goto(url)
-      return page
-    }
+    const recipient = (...args) => offlineFile(t, errors, requests, ...args)
     const portable = await owner.request.get(owner.url() + '/builder.html')
     const editor = await recipient(344, 760, 'Builder.html', await portable.body())
+    assert.equal(await editor.getByRole('button', { name: 'Layouts' }).count(), 0)
     await editor.locator('[data-piece="_erase"]').click()
     await place(editor, 0, 4, 55)
     await click(editor, 'Play in 3D')
@@ -733,3 +742,66 @@ test('a new version can carry a friend’s sign forward and leave the live stall
     await owner.request.delete(project, { headers })
   }
 })
+
+test(
+  'the personal offline editor can build, reopen and share a district with no network',
+  { timeout: 85000 },
+  async (t) => {
+    const errors = [],
+      requests = []
+    const file = await fetch(workshop + 'p/market/builder.html')
+    assert.ok(file.ok)
+    const page = await offlineFile(
+      t,
+      errors,
+      requests,
+      360,
+      750,
+      'Door-Workshop.html',
+      Buffer.from(await file.arrayBuffer()),
+    )
+    const choose = (name) => click(page, name)
+    await choose('Layouts')
+    await choose('Neon Heights')
+    const sample = JSON.parse(await readFile('examples/market/neon-heights.json', 'utf8'))
+    assert.deepEqual(JSON.parse(await download(page, () => choose('Save layout'))), sample)
+    await choose('Layouts')
+    await choose('New district')
+    await page.getByLabel('District name').fill('My port')
+    await choose('Continue')
+    await page.locator('[data-piece="relay"]').click()
+    await stage(page).click()
+    await choose('Layouts')
+    await choose('Night Market')
+    await choose('Keep editing')
+    assert.equal(await page.locator('#name').textContent(), 'My port')
+    await choose('Layouts')
+    await choose('Night Market')
+    const saved = await download(page, () => choose('Save and switch'))
+    const project = JSON.parse(saved)
+    assert.equal(project.layout.items.length, 1)
+    assert.equal(project.kit.plot, 'my-port')
+    assert.equal(await page.locator('#name').textContent(), 'Night Market')
+    await choose('Layouts')
+    const input = page.locator('dialog input[type=file]')
+    const open = (buffer) =>
+      input.setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer })
+    await open(Buffer.from('{"name":"Missing kit"}'))
+    await page.locator('#error').filter({ hasText: 'Choose a layout' }).waitFor()
+    await open(saved)
+    await page.locator('#name').filter({ hasText: 'My port' }).waitFor()
+    assert.deepEqual(JSON.parse(await download(page, () => choose('Save layout'))), project)
+    await choose('Play in 3D')
+    await page.frameLocator('iframe').locator('#hud').waitFor()
+    const game = await download(page, () => choose('Save HTML'))
+    const friend = await offlineFile(t, errors, requests, 420, 700, 'Port.html', game)
+    await friend.locator('#hud').waitFor()
+    assert.deepEqual(JSON.parse(await friend.locator('#district').textContent()), {
+      name: project.name,
+      kit: project.kit,
+      layout: project.layout,
+    })
+    assert.deepEqual(errors, [])
+    assert.deepEqual(requests, [])
+  },
+)

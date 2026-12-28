@@ -25,10 +25,12 @@ import { short } from '../../sdk/links.js'
 import { isMarket } from '../../examples/market/draw.js'
 import { plan } from '../../examples/market/plan.js'
 import { designDistrict, templates } from './designer.js'
+import { openLayouts, saveLayout } from './layouts.js'
 import { exportGame } from './export.js'
 import { playtest } from './playtest.js'
 
 const inline = $('snapshot')
+let offlineStudio
 let scene, config, role, token, board, access, roleNotice, pass
 let tab = 'Build',
   selected,
@@ -165,6 +167,7 @@ async function init() {
   let recovered = false
   if (inline) {
     scene = JSON.parse(inline.textContent)
+    if (scene.id === 'market') offlineStudio = scene
     role = 'offline'
   } else {
     pass = creatorPass()
@@ -232,13 +235,32 @@ function render(submitted) {
       invited: scopeName(access?.scope) + '. You can send one proposal for the owner to review.',
       sent: 'Your proposal is with the owner. The board shows the live district.',
       visitor: 'You’re looking at the published district.',
-      offline:
-        scene.id === 'market'
-          ? 'Build a market, test the route and save your layout.'
-          : 'Edit the district and send your proposal file back to the owner.',
+      offline: offlineStudio
+        ? 'Choose a layout, build your district and save it here. Play in 3D lets you save a game.'
+        : 'Edit the district and send your proposal file back to the owner.',
     }[role]
   const nav = $('nav')
-  if (inline) nav.replaceChildren(el('span', 'offline', icon('file'), 'Offline editor'))
+  if (offlineStudio)
+    nav.replaceChildren(
+      button(
+        'Layouts',
+        'projects',
+        () =>
+          openLayouts({
+            original: offlineStudio,
+            check,
+            unsaved: board.dirty && !leaving,
+            save: submit,
+            load: (data) => {
+              scene = data
+              leaving = false
+              render()
+            },
+          }),
+        'quiet',
+      ),
+    )
+  else if (inline) nav.replaceChildren(el('span', 'offline', icon('file'), 'Offline editor'))
   else {
     const list = button('My projects', 'projects', openProjects, 'quiet')
     const integrate = button('Use in a game', 'code', connect, 'quiet')
@@ -290,7 +312,9 @@ function update(submitted) {
   const badge = $('badge')
   badge.textContent =
     role === 'offline'
-      ? 'v' + scene.revision
+      ? offlineStudio
+        ? 'Offline'
+        : 'v' + scene.revision
       : role === 'sample'
         ? 'Example'
         : role === 'invited'
@@ -322,10 +346,9 @@ function update(submitted) {
     primary.append(button('Make a copy', 'copy', () => newProject({ ...scene, ...board.draft }), 'primary'))
   if (owner()) primary.append(button('Share & invite', 'user', share, 'primary'))
   if (role === 'offline' || role === 'invited') {
-    const title =
-      role === 'invited' ? 'Send proposal' : scene.id === 'market' ? 'Save layout' : 'Save proposal'
+    const title = role === 'invited' ? 'Send proposal' : offlineStudio ? 'Save layout' : 'Save proposal'
     const b = button(title, role === 'invited' ? 'out' : 'export', submit, 'primary')
-    b.disabled = !isDirty && scene.id !== 'market'
+    b.disabled = !isDirty && !offlineStudio
     primary.append(b)
   }
   $('tabs').replaceChildren()
@@ -572,7 +595,9 @@ function openProjects() {
       undefined,
       'lock',
     ),
-    button('Browse the example', 'globe', () => location.assign('/'), 'quiet'),
+    id === 'market'
+      ? link('Download offline editor', '/p/market/builder.html', 'export', 'quiet')
+      : button('Browse the example', 'globe', () => location.assign('/'), 'quiet'),
   )
 }
 function movie() {
@@ -698,10 +723,10 @@ init().catch((err) => {
 function submit() {
   const draft = board.draft
   check(draft)
-  if (inline && scene.id === 'market') {
-    download('market.json', { ...scene, ...draft })
+  if (offlineStudio) {
+    saveLayout(scene, draft)
     leaving = true
-    toast('Saved. Import this file from My projects in Workshop.')
+    toast('Saved. Open it from Layouts or import the file in Workshop.')
     return
   }
   const { input, node } = textField('What did you change?', 100)

@@ -37,6 +37,8 @@ If you only want to play as a guest, download **OpenWorld** from a [successful b
 
 ## Add a player-built district
 
+**For a friend without Docker**, [download the offline editor](http://localhost:8087/p/market/builder.html) from your running Workshop and send them that one HTML file. They can choose **Layouts → Neon Heights** or **New district** and use **Play in 3D → Save HTML** to send you a game. To keep editing together, ask for their **Save layout** file and import it from **My projects**.
+
 1. Open [Workshop](http://localhost:8087/). Choose **My projects → Neon Heights** to start with a neon city, **Night Market** for a street festival or **New district** to define your own grid, pieces and budget. Choose **Create project** and back up your owner key in **Project settings**.
 2. Choose **Share & invite → Offline file** to send a friend an editor that works without Docker. They send back a proposal. On a [shared host](workshop/HOSTING.md), an invite link can limit a friend or coding agent to the layout or just the sign.
 3. Open **Review → Import proposal**. Choose **Play in 3D** to walk through the proposal before publishing. **Save HTML** gives a friend a single offline game. **Play live** opens the approved version. **History** can restore an earlier one.

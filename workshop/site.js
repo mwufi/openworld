@@ -99,7 +99,9 @@ export function editor(dir, repo, settings) {
       const scene = repo.read(match[1])
       res.setHeader(
         'Content-Disposition',
-        'attachment; filename="Door-' + scene.kit.plot + '-v' + scene.revision + '.html"',
+        scene.id === 'market'
+          ? 'attachment; filename="Door-Workshop.html"'
+          : 'attachment; filename="Door-' + scene.kit.plot + '-v' + scene.revision + '.html"',
       )
       return send(req, res, 200, portable(files, scene), 'text/html; charset=utf-8')
     }
