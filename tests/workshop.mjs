@@ -1,8 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { unzipSync } from 'fflate'
 import { launch, origin } from './web.mjs'
 
@@ -401,17 +404,36 @@ test(
     const requests = []
     // A recipient opens the file in a different browser with no shared WebGL
     // process, storage, network or session from the project owner.
-    async function recipient(width, height) {
+    async function recipient(width, height, name, html) {
       const browser = await launch(t)
       const page = await browser.newPage({ viewport: { width, height }, offline: true })
       page.setDefaultTimeout(22000)
       page.on('pageerror', (e) => errors.push(e.message))
-      page.on('request', (r) => requests.push(r.url()))
+      // Give the file a real document location. Creating a sandboxed child
+      // inside a never-navigated about:blank can abort Chrome's site check.
+      let url
+      if (process.env.DOOR_TEST_FILES === '1') {
+        const dir = await mkdtemp(join(tmpdir(), 'door-offline-'))
+        t.after(() => rm(dir, { recursive: true, force: true }))
+        const file = join(dir, name)
+        await writeFile(file, html)
+        url = pathToFileURL(file).href
+      } else {
+        // Some managed browsers disallow file URLs. Fulfill only the initial
+        // navigation in memory and keep the network offline for the whole test.
+        url = 'https://offline.example/' + name
+        await page.route(url, (route) => route.fulfill({ contentType: 'text/html', body: html }), {
+          times: 1,
+        })
+      }
+      page.on('request', (r) => {
+        if (!r.isNavigationRequest() || r.url() !== url) requests.push(r.url())
+      })
+      await page.goto(url)
       return page
     }
     const portable = await owner.request.get(owner.url() + '/builder.html')
-    const editor = await recipient(344, 760)
-    await editor.setContent((await portable.body()).toString())
+    const editor = await recipient(344, 760, 'Builder.html', await portable.body())
     await editor.locator('[data-piece="_erase"]').click()
     await place(editor, 0, 4, 55)
     await click(editor, 'Play in 3D')
@@ -426,8 +448,7 @@ test(
     await click(editor, 'Close playtest')
     await editor.locator('iframe').waitFor({ state: 'detached' })
     await editor.context().browser().close()
-    const friend = await recipient(420, 720)
-    await friend.setContent(saved.toString())
+    const friend = await recipient(420, 720, 'Play.html', saved)
     await friend.locator('#hud').waitFor()
     await friend.keyboard.down('w')
     try {

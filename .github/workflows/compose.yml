@@ -94,7 +94,7 @@ jobs:
       - name: Edit a district online and offline, publish and walk into Rally
         if: runner.arch == 'X64'
         run: |
-          DEBUG=pw:browser CHROMIUM_PATH=/usr/bin/google-chrome npm run test:workshop > "$RUNNER_TEMP/workshop.log" 2>&1 || {
+          DOOR_TEST_FILES=1 DEBUG=pw:browser CHROMIUM_PATH=/usr/bin/google-chrome npm run test:workshop > "$RUNNER_TEMP/workshop.log" 2>&1 || {
             tail -n 120 "$RUNNER_TEMP/workshop.log"
             exit 1
           }
