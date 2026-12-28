@@ -44,6 +44,7 @@ The study separates observations from proposals. Treat "test" as a suggested acc
 - Change only layout.json and, with permission, assets.json. Validate with node tools/check-plot.mjs draft/kit.json draft/layout.json. Preserve the kit, base version, entrances, reserved spaces and budget. Show the proposed diff.
 - For an authorized submission, put the scoped invite link in the DOOR_INVITE environment variable outside the transcript. Run node tools/workshop.mjs propose ./draft "Short change description". A submission is private. Publishing is a separate owner action. If the project has changed, pull the current version and ask the owner for a fresh invite.
 - A game can call loadDistrict(projectURL, localKit) from sdk/workshop.js. Keep sdk/plot.js and sdk/links.js beside it. Use your own trusted local models and an offline fallback. The project URL plus /unreal.json gives the published Unreal Data Table rows.
+- Owners can save all published versions with History → Download history. Only the .ndjson file belongs in a project repository. Keep owner directories and invitations private. Importing a history creates a public copy with a fresh key. It needs the creator’s approval to republish every version.
 
 ## Generate a runnable game
 

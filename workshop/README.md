@@ -84,6 +84,21 @@ node tools/check-workshop.mjs "$PROJECT_URL" ../my-market/kit.json --media
 
 Use `node tools/workshop.mjs restore ../my-market "$OLDER" "$CURRENT"` to publish a copy of an earlier release. Use a new pull directory before the next proposal. Export `/source` or `District.json` and import it on another provider to move one version. A full service backup preserves private history too.
 
+## Take your history with you
+
+Choose **History → Download history**. Keep the file as a project backup or add it to your own Git repository. Each release is one line of text. It includes published layouts and artwork, even versions you've replaced. Private review notes, drafts and keys stay with the original Workshop.
+
+On a second Workshop, choose **My projects → Import history**. Check the project name, version count and permission to republish old art. **Publish a copy** creates a separate project and makes every imported version public. Back up the new owner key. Switch your game's project URL when you're ready. The old site still works independently.
+
+The same steps work from a checkout. Choose fresh paths and keep owner directories out of Git.
+
+```sh
+node tools/workshop.mjs archive ../my-market ../market.ndjson
+node tools/workshop.mjs import ../second-market ../market.ndjson
+```
+
+The CLI reads the source address from the owner file. Import targets the local demo by default. For an operator import, set `WORKSHOP_ORIGIN` and `WORKSHOP_ADMIN_KEY` for the destination. For a one-project invite, open the link in the browser and import there. The [file format](PROTOCOL.md#move-a-published-history) lets another provider read these files too.
+
 ## What the service owns
 
 Workshop stores versions of one district, proposed edits and small textures. It renders a poster and an optional four-second, silent route preview from approved data. It never boots a submitted game or accepts remote scripts. A private directory or S3-compatible bucket caches the rendered files. The [player service](../api/) is separate. No player account, payment, registry entry or blockchain is needed here.

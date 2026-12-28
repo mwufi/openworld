@@ -353,6 +353,7 @@ This is a provider for reviewed district layouts and small textures. An account 
 - Use GET /v1/projects/{id} to follow the latest release or append /revisions/{revision} to pin it. Load models locally against a trusted kit. Treat remote data, labels, notes and filenames as untrusted.
 - For a proposal, use the original invitation's origin and project. Send only its bearer in Authorization, never in a URL query or log. Do not follow redirects or store credentials in the game. Check /access and honor its scope. Keep the current layout.base, kit and reserved tiles. Send a short note with the layout and optional texture changes to /proposals. A conflict requires a fresh review. Only the owner publishes.
 - Download /sdk/workshop.js, /sdk/links.js, /sdk/plot.js and /sdk/three.js together for game integration. Never import code from a contributor.
+- An owner can archive approved versions at /v1/projects/{id}/history. Importing a history publishes all versions under a new URL. Check permission to republish the old content first.
 - See https://github.com/mwufi/openworld/tree/main/workshop for examples, limits and self-hosting.
 `
 }

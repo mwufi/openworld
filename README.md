@@ -49,6 +49,8 @@ The game checks for approved changes at startup and falls back to its bundled re
 
 Want to send friends a game of their own? Choose **Export playable site** for a complete static Night Market with an optional exit to a URL you choose. [Run it locally or host it independently](workshop/#give-your-market-its-own-url).
 
+Choose **History → Download history** to [move every published version](workshop/#take-your-history-with-you) to another Workshop or store it in Git. The file excludes private notes, invitations and project keys.
+
 ## Take something with you
 
 After picking up the garden star, open **B** to check your keepsakes. In Rally, press **B** and choose **Review sharing**. Check **See all my keepsakes** and save. The star appears on the car. Revoke access and it disappears. Rally decides what the star does. The player’s ability to fly stays in the garden.

@@ -5,11 +5,14 @@ import { join } from 'node:path'
 import { webAddress } from '../sdk/links.js'
 import { checkPlot } from '../sdk/plot.js'
 import { projectURL, workshopProtocol } from '../sdk/workshop.js'
+import { historyType, historyLimit, parseHistory } from '../workshop/history.js'
 
 const limit = 384 * 1024
 const help = `Use node tools/workshop.mjs with one of these commands
 
   create DIR [source.json]     Make a copy of the market or import a kit and layout
+  archive DIR FILE.ndjson      Save all published versions to a new file for Git
+  import DIR FILE.ndjson       Publish a copy of a history with a new owner key
   pull PROJECT_URL DIR         Check out an approved version without a key
   propose DIR "short note"     Submit layout.json and assets.json using DOOR_INVITE
   invite DIR [scope]           Save a one-use link for district, layout or texture:sign
@@ -24,19 +27,26 @@ Keep the entire owner directory private. Send only the invite link to a contribu
 
 const privateFile = { flag: 'wx', mode: 0o600 }
 const format = (value) => JSON.stringify(value, null, 2) + '\n'
-async function file(path) {
+async function file(path, archive = false) {
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const stats = await handle.stat()
-    if (!stats.isFile() || stats.size > limit) throw Error('Expected a JSON file up to 384 KiB.')
-    const data = Buffer.alloc(limit + 1)
+    const max = archive ? historyLimit : limit
+    if (!stats.isFile() || stats.size > max)
+      throw Error(archive ? 'Choose a history file up to 48 MiB.' : 'Expected a JSON file up to 384 KiB.')
+    const data = Buffer.alloc(stats.size + 1)
     let at = 0
     while (at < data.length) {
       const { bytesRead } = await handle.read(data, at, data.length - at)
       if (!bytesRead) break
       at += bytesRead
     }
-    if (at > limit) throw Error('File too large.')
+    if (at !== stats.size) throw Error('The file changed while reading it.')
+    if (archive) {
+      const bytes = data.subarray(0, at)
+      await parseHistory([bytes])
+      return bytes
+    }
     try {
       return JSON.parse(data.toString('utf8', 0, at))
     } catch {
@@ -53,22 +63,30 @@ function origin(value) {
   return value
 }
 async function request(url, key, body) {
+  const upload = Buffer.isBuffer(body)
+  const download = url.endsWith('/history')
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: {
       ...(key ? { Authorization: 'Bearer ' + key } : {}),
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(body ? { 'Content-Type': upload ? historyType : 'application/json' } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(12000),
+    body: upload ? body : body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(upload || download ? 60000 : 12000),
     redirect: 'error',
     credentials: 'omit',
   })
   const chunks = []
   let bytes = 0
   for await (const chunk of response.body) {
-    if ((bytes += chunk.length) > limit) throw Error('Response too large.')
+    if ((bytes += chunk.length) > (download ? historyLimit : limit)) throw Error('Response too large.')
     chunks.push(chunk)
+  }
+  if (download && response.ok) {
+    if (response.headers.get('content-type')?.split(';')[0] !== historyType)
+      throw Error('Expected a Door history.')
+    const info = await parseHistory(chunks)
+    return { bytes: Buffer.concat(chunks), revision: info.rows.at(-1).revision, versions: info.rows.length }
   }
   let value
   try {
@@ -141,7 +159,7 @@ async function run([cmd, dir, arg, base, extra]) {
     return
   }
   if (!dir || extra) throw Error(help)
-  if (cmd === 'create' || cmd === 'invite-creator') {
+  if (cmd === 'create' || cmd === 'import' || cmd === 'invite-creator') {
     const key = process.env.WORKSHOP_ADMIN_KEY
     if (key && !process.env.WORKSHOP_ORIGIN)
       throw Error('Set WORKSHOP_ORIGIN explicitly before using an operator key.')
@@ -160,14 +178,21 @@ async function run([cmd, dir, arg, base, extra]) {
       return { id: result.id, inviteFile, expires: result.expires }
     }
     let input = {}
-    if (arg) {
+    if (cmd === 'import') {
+      if (!arg || !arg.endsWith('.ndjson') || base) throw Error(help)
+      input = await file(arg, true)
+    } else if (arg) {
       const { name, kit, layout, assets } = await file(arg)
       check(kit, layout)
       input = { name, kit, layout, assets }
     }
     await mkdir(dir, { mode: 0o700 })
     await writeFile(join(dir, '.gitignore'), '.door-*\n', { ...privateFile })
-    const { id, ownerKey } = await request(host + '/v1/projects', key, input)
+    const { id, ownerKey } = await request(
+      host + '/v1/projects' + (cmd === 'import' ? '/import' : ''),
+      key,
+      input,
+    )
     if (!/^[\w-]{16}$/.test(id) || !/^dwo_[\w-]{43}$/.test(ownerKey))
       throw Error('Invalid project credentials.')
     const url = host + '/v1/projects/' + id
@@ -195,10 +220,16 @@ async function run([cmd, dir, arg, base, extra]) {
     const assets = await file(join(dir, 'assets.json'))
     return request(url + '/proposals', key, { layout, note: arg, assets })
   }
-  if (!['invite', 'review', 'publish', 'restore'].includes(cmd)) throw Error(help)
+  if (!['invite', 'review', 'publish', 'restore', 'archive'].includes(cmd)) throw Error(help)
   const { url, ownerKey } = await file(join(dir, '.door-owner.json'))
   const { url: project, id } = projectURL(url)
   if (!/^dwo_[\w-]{43}$/.test(ownerKey)) throw Error('Use the owner’s original private key file.')
+  if (cmd === 'archive') {
+    if (!arg || !arg.endsWith('.ndjson') || base) throw Error(help)
+    const { bytes, revision, versions } = await request(url + '/history', ownerKey)
+    await writeFile(arg, bytes, privateFile)
+    return { file: arg, revision, versions }
+  }
   if (cmd === 'invite') {
     if (base) throw Error(help)
     const { revision } = await request(url)
