@@ -62,18 +62,25 @@ export async function api(path, token, data, remove = false) {
   if (!path.startsWith('/') || path.startsWith('//')) throw Error('Unexpected Workshop address.')
   const target = new URL(path, location.origin)
   if (target.origin !== location.origin) throw Error('Unexpected Workshop address.')
+  const upload = data instanceof Blob
+  const archive = path === endpoint + '/history'
   const res = await fetch(target, {
     method: remove ? 'DELETE' : data ? 'POST' : 'GET',
     headers: {
       ...(token ? { Authorization: 'Bearer ' + token } : {}),
-      ...(data ? { 'Content-Type': 'application/json' } : {}),
+      ...(data ? { 'Content-Type': upload ? 'application/x-ndjson' : 'application/json' } : {}),
     },
-    body: data ? JSON.stringify(data) : undefined,
+    body: upload ? data : data ? JSON.stringify(data) : undefined,
     redirect: 'error',
     credentials: 'omit',
     cache: 'no-store',
-    signal: AbortSignal.timeout(14000),
+    signal: AbortSignal.timeout(archive || upload ? 60000 : 14000),
   })
+  if (archive && res.ok) {
+    if (res.headers.get('content-type')?.split(';')[0] !== 'application/x-ndjson')
+      throw Error('This Workshop doesn’t support history downloads.')
+    return res.blob()
+  }
   const result = await res.json()
   if (!res.ok) throw Object.assign(Error(result?.error?.message || 'Try again.'), { status: res.status })
   return result

@@ -299,3 +299,61 @@ test('unsent work survives reload and a different release cannot accidentally er
     await owner.request.delete(project, { headers })
   }
 })
+
+test('an owner can carry published history to a fresh browser and recover an old layout under a new key', async (t) => {
+  const { owner, player, errors, project, token } = await setup(t)
+  const headers = { Authorization: 'Bearer ' + token }
+  const dest = await player(360, 780)
+  let backup
+  try {
+    const { layout } = await api(owner, project)
+    const proposal = await owner.request.post(project + '/proposals', {
+      headers,
+      data: { layout: { ...layout, items: [] }, note: 'A private note' },
+    })
+    const { id } = await proposal.json()
+    const release = await owner.request.post(project + '/proposals/' + id + '/publish', {
+      headers,
+      data: { base: layout.base },
+    })
+    assert.equal(release.status(), 200)
+    await owner.reload()
+    await click(owner, 'History')
+    const archive = await download(owner, () => click(owner, 'Download history'))
+    assert.ok(!archive.includes('private note') && !archive.includes(token))
+    await dest.goto(workshop)
+    await click(dest, 'My projects')
+    const pick = async (buffer) => {
+      await dest
+        .locator('input[accept*="ndjson"]')
+        .setInputFiles({ name: 'market.ndjson', mimeType: 'application/x-ndjson', buffer })
+    }
+    await pick(archive)
+    await dest.getByText(/Every version will be public/).waitFor()
+    assert.ok((await dest.locator('#body').textContent()).includes('2 releases'))
+    assert.equal(await dest.evaluate(() => document.documentElement.scrollWidth), 360)
+    await click(dest, 'Cancel')
+    await pick(archive.subarray(0, -57))
+    await click(dest, 'Publish a copy')
+    await dest.locator('#error:not([hidden])').waitFor()
+    await click(dest, 'Cancel')
+    await pick(archive)
+    await click(dest, 'Publish a copy')
+    backup = JSON.parse((await download(dest, () => click(dest, 'Download owner key'))).toString())
+    assert.notEqual(backup.url, project)
+    assert.notEqual(backup.ownerKey, token)
+    assert.deepEqual((await api(dest, backup.url)).layout.items, [])
+    await click(dest, 'History')
+    await click(dest, /Imported version 7/)
+    await click(dest, 'Restore version 7')
+    await click(dest, 'Confirm restore')
+    await dest.locator('#badge').filter({ hasText: 'v9' }).waitFor()
+    assert.deepEqual((await api(dest, backup.url)).layout.items, layout.items)
+    assert.deepEqual((await api(owner, project)).layout.items, [])
+    assert.deepEqual(errors, [])
+  } finally {
+    await owner.request.delete(project, { headers })
+    if (backup)
+      await dest.request.delete(backup.url, { headers: { Authorization: 'Bearer ' + backup.ownerKey } })
+  }
+})

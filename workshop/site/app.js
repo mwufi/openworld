@@ -21,6 +21,7 @@ import { validateArt, assetRow } from './art.js'
 import { api, id, url, endpoint, invitation, forgetInvite, projects, remember, projectKey } from './client.js'
 import { creatorPass, clearPass } from './client.js'
 import { checkPlot, unrealRows } from '../../sdk/plot.js'
+import { short } from '../../sdk/links.js'
 import { isMarket } from '../../examples/market/draw.js'
 import { exportGame } from './export.js'
 
@@ -403,6 +404,55 @@ async function ownProject(id, key, name, needsBackup = false) {
 function backup(id, ownerKey) {
   download('door-owner-' + id + '.json', { url: location.origin + '/v1/projects/' + id, ownerKey })
 }
+async function importHistory(file) {
+  let name, count, head
+  try {
+    const header = JSON.parse((await file.slice(0, 384 * 1024).text()).split('\n')[0])
+    if (
+      header.protocol !== 'door-history/1' ||
+      !Number.isSafeInteger(header.first) ||
+      !Number.isSafeInteger(header.head) ||
+      header.head < header.first ||
+      header.head - header.first >= 128
+    )
+      throw Error()
+    name = short(header.name, 56)
+    head = header.head
+    count = head - header.first + 1
+  } catch {
+    throw Error('Choose a history file downloaded from a project’s History tab.')
+  }
+  modal(
+    'Import “' + name + '”?',
+    p(
+      'Workshop will check ' +
+        count +
+        (count === 1 ? ' release' : ' releases') +
+        ' and create a new project with version ' +
+        head +
+        ' live.' +
+        (pass ? ' This uses your one-project invite.' : ''),
+    ),
+    el(
+      'p',
+      'callout',
+      'Every version will be public, including old artwork. Import only your own files or work you have permission to share.',
+    ),
+    p('You’ll get a new link and owner key. Your original project stays as it is.'),
+    button(
+      'Publish a copy',
+      'plus',
+      async () => {
+        const { id, ownerKey } = await api('/v1/projects/import', pass, file)
+        clearPass()
+        pass = null
+        await ownProject(id, ownerKey, name, true)
+      },
+      'primary',
+    ),
+    button('Cancel', null, openProjects, 'quiet'),
+  )
+}
 function openProjects() {
   const list = el('div', 'stack')
   for (const [id, data] of Object.entries(projects())) {
@@ -421,6 +471,13 @@ function openProjects() {
             check(data, data.kit)
             newProject(data)
           }),
+          fileButton(
+            'Import history',
+            importHistory,
+            '.ndjson,application/x-ndjson',
+            'time',
+            48 * 1024 * 1024,
+          ),
         ]
       : []),
     fileButton(
@@ -801,7 +858,16 @@ function reviewPanel(panel) {
       ),
     )
   } else {
-    panel.append(el('h2', '', 'Version history'), p('Select an older version to compare or restore it.'))
+    panel.append(
+      el('h2', '', 'Version history'),
+      p('Select an older version to compare or restore it.'),
+      button('Download history', 'export', async () => {
+        download('Door-' + id + '.ndjson', await own('/history'))
+      }),
+      p(
+        'Includes all published layouts and art. Keys, private notes and drafts stay here. Use My projects to import it elsewhere.',
+      ),
+    )
     for (const item of review.history) {
       const b = button('', null, () => version(item), 'entry')
       b.append(

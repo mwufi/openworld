@@ -139,7 +139,13 @@ export function box(label, value) {
   })
   return el('div', 'copy', input, b)
 }
-export function fileButton(label, fn, accept = '.json,application/json', symbol = 'upload') {
+export function fileButton(
+  label,
+  fn,
+  accept = '.json,application/json',
+  symbol = 'upload',
+  limit = accept.startsWith('image') ? 8 * 1024 * 1024 : 384 * 1024,
+) {
   const input = el('input')
   input.type = 'file'
   input.accept = accept
@@ -148,8 +154,7 @@ export function fileButton(label, fn, accept = '.json,application/json', symbol 
     const f = input.files[0]
     if (!f) return
     try {
-      if (f.size > (accept.startsWith('image') ? 8 * 1024 * 1024 : 384 * 1024))
-        throw Error('Choose a smaller file.')
+      if (f.size > limit) throw Error('Choose a smaller file.')
       await fn(f)
     } catch (error) {
       report(error)
