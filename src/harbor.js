@@ -1,3 +1,4 @@
+import { buildBoats } from './harbor-boats.js'
 import { harborKit } from './harbor-kit.js'
 import { deck, jetty, pierHeight, quay } from './harbor-floor.js'
 
@@ -149,6 +150,8 @@ function pier(kit) {
   }
   for (const z of [4.34, 7.66]) lantern(kit, quay, 0.86, z)
   for (const z of [4.2, 7.8]) post(36.66, z)
+  kit.bunting([quay, 3.32, 4.34], [quay, 3.32, 7.66], 6, 0.29)
+  kit.bunting([32.46, 0.96, 2.74], [32.46, 0.96, 9.26], 11, 0.37)
   compass(kit, 35, 6, 1.12, deck + 0.014)
 }
 
@@ -156,4 +159,5 @@ export function buildHarbor(group) {
   const kit = harborKit(group)
   waterfront(kit)
   pier(kit)
+  buildBoats(kit)
 }

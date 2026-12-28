@@ -56,5 +56,25 @@ export function harborKit(group) {
     geometry.computeVertexNormals()
     add(geometry, color, 0, 0, 0, 1, 1, 1)
   }
-  return { add, at, rod, sheet, box: (...args) => add('box', ...args) }
+  // Short chords keep the rope taut between each of the hanging flags.
+  function bunting(a, b, count, dip = 0.42) {
+    const paints = [0xf94b41, 0xffca36, 0x12aca1, 0xfff1c9, 0x1782da]
+    const point = (t) => [
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t - 4 * dip * t * (1 - t),
+      a[2] + (b[2] - a[2]) * t,
+    ]
+    for (let i = 0; i < count; i++) {
+      const start = point(i / count),
+        end = point((i + 1) / count)
+      rod(0x845032, start, end, 0.024)
+      const along = (s) => start.map((v, j) => v + (end[j] - v) * s)
+      const tip = along(0.5)
+      tip[0] += 0.061 * Math.sin(i * 2.7)
+      tip[1] -= 0.46 + 0.05 * Math.cos(i * 1.2)
+      tip[2] += 0.096 * Math.cos(i * 3.8)
+      sheet(paints[i % paints.length], along(0.125), along(0.875), tip)
+    }
+  }
+  return { add, at, rod, sheet, bunting, box: (...args) => add('box', ...args) }
 }
