@@ -8,3 +8,6 @@ api/data/
 previews/
 
 workshop/data/
+.door-*
+.env
+.env.*

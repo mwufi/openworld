@@ -1,10 +1,42 @@
+# Collect only source files in small layers. The engine and npm layers
+# stay reusable between edits, including on Docker's copy-based driver.
+FROM scratch AS shared-source
+COPY browser/ browser/
+COPY sdk/ sdk/
+COPY tools/build-sites.mjs tools/
+
+FROM shared-source AS browser-source
+COPY docs/ docs/
+COPY tools/build-guide.mjs tools/create-world.mjs tools/pack-starter.js tools/
+COPY examples/starter/ examples/starter/
+COPY examples/market/*.json examples/market/draw.js examples/market/
+COPY examples/hello/play/draw.js examples/hello/play/
+
+FROM shared-source AS coast-source
+COPY docs/assets/azure.webp docs/assets/
+COPY src/ src/
+COPY worlds/coast/ worlds/coast/
+
+FROM shared-source AS rally-source
+COPY examples/club/ examples/club/
+COPY worlds/rally/ worlds/rally/
+
+FROM shared-source AS workshop-source
+COPY tools/build-workshop.mjs tools/
+COPY workshop/site/ workshop/site/
+COPY examples/market/ examples/market/
+COPY docs/assets/*.woff2 docs/assets/*-LICENSE.txt docs/assets/
+
+FROM scratch AS garden-source
+COPY tools/export.sh tools/
+COPY godot-license.txt godot-third-party.txt ./
+COPY godot/ godot/
+COPY garden/ garden/
+
 FROM node:24-bookworm-slim AS viewer
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY browser/ browser/
-COPY sdk/ sdk/
-COPY tools/build-sites.mjs tools/
 ARG BROWSER_PORT
 ARG GARDEN_PORT
 ARG COAST_PORT
@@ -12,22 +44,15 @@ ARG RALLY_PORT
 ARG API_PORT
 
 FROM viewer AS browser-build
-COPY docs/ docs/
-COPY tools/build-guide.mjs tools/create-world.mjs tools/pack-starter.js tools/
-COPY examples/starter/ examples/starter/
-COPY examples/market/ examples/market/
-COPY examples/hello/play/draw.js examples/hello/play/
+COPY --from=browser-source / ./
 RUN node tools/build-sites.mjs browser
 
 FROM viewer AS coast-build
-COPY docs/assets/azure.webp docs/assets/
-COPY src/ src/
-COPY worlds/coast/ worlds/coast/
+COPY --from=coast-source / ./
 RUN node tools/build-sites.mjs coast
 
 FROM viewer AS rally-build
-COPY examples/club/ examples/club/
-COPY worlds/rally/ worlds/rally/
+COPY --from=rally-source / ./
 RUN node tools/build-sites.mjs rally
 
 FROM debian:bookworm-slim AS godot-export
@@ -37,17 +62,41 @@ WORKDIR /app
 # Keep the large template download cached when the garden changes.
 COPY tools/install-godot.sh tools/
 RUN sh tools/install-godot.sh /usr/local/bin
-COPY tools/export.sh tools/
-COPY godot-license.txt godot-third-party.txt ./
-COPY godot/ godot/
-COPY garden/ garden/
+COPY --from=garden-source / ./
 RUN sh tools/export.sh
 
-FROM viewer AS garden-build
+FROM shared-source AS garden-web
 COPY docs/assets/sky.webp docs/assets/
-COPY --from=godot-export /app/dist/garden/ dist/garden/
 COPY worlds/garden/ worlds/garden/
+COPY --from=godot-export /app/dist/garden/ dist/garden/
+
+FROM viewer AS garden-build
+COPY --from=garden-web / ./
 RUN node tools/build-sites.mjs garden
+
+FROM viewer AS workshop-build
+COPY --from=workshop-source / ./
+RUN node tools/build-workshop.mjs
+
+FROM scratch AS workshop-runtime
+COPY sdk/ sdk/
+COPY examples/market/*.json examples/market/draw.js examples/market/
+COPY workshop/*.js workshop/
+COPY --from=workshop-build /app/dist/workshop/ dist/workshop/
+
+FROM node:24-bookworm-slim AS workshop
+WORKDIR /app/workshop
+COPY --chown=node:node workshop/package.json workshop/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
+    && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data
+COPY --from=workshop-runtime --chown=node:node / /app/
+USER node
+ENV DOOR_DATA=/data HOST=0.0.0.0 PORT=8087 MARKET_PORT=8088
+EXPOSE 8087 8088
+HEALTHCHECK --interval=5s --timeout=3s --retries=6 \
+    CMD node -e "fetch('http://127.0.0.1:8087/health').then(r=>process.exit(r.ok?0:1))"
+CMD ["node","server.js"]
 
 FROM nginx:alpine AS web
 COPY --chmod=644 tools/site.conf /etc/nginx/conf.d/default.conf

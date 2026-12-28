@@ -10,3 +10,5 @@ godot/.godot
 api/data
 
 workshop/data
+**/.env*
+**/.door-*

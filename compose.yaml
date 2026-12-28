@@ -48,5 +48,28 @@ services:
     volumes:
       - players:/data
 
+  workshop:
+    build:
+      context: .
+      target: workshop
+    environment:
+      WORKSHOP_ORIGIN: "http://localhost:${WORKSHOP_PORT:-8087}"
+      MARKET_ORIGIN: "http://localhost:${MARKET_PORT:-8088}"
+      BROWSER_ORIGIN: "http://localhost:${BROWSER_PORT:-8080}"
+      RALLY_ORIGIN: "http://localhost:${RALLY_PORT:-8083}"
+      WORKSHOP_DEMO: "1"
+    ports:
+      - "127.0.0.1:${WORKSHOP_PORT:-8087}:8087"
+      - "127.0.0.1:${MARKET_PORT:-8088}:8088"
+    volumes:
+      - districts:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   players:
+  districts:
