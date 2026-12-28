@@ -27,6 +27,12 @@ A creator should be able to publish a compatible game on their own domain by fol
 | Make failures safe | Try a slow, offline or unfriendly destination. The current game must remain playable. No permission is granted by opening a preview. |
 | Measure the cost | Publish test scenes, device details and frame times for a phone and a laptop. Compare a single game with an approaching doorway. |
 
+## Let a player build part of a game
+
+Give a player or their agent one plot in a single-player game. They can use pieces chosen by the game, draw a sign and send the result to the creator. The creator reviews it in context and can restore the previous version. Try the same placement in a second engine.
+
+The [design notes](docs/platform.md) explain what we can learn from Roblox and which decisions stay with the game.
+
 ## Then · Join a friend across worlds
 
 A guest follows an invitation, chooses a party name, sees where they'll land and joins at a checkpoint the destination considers safe. The two players can cross again together or split up.
