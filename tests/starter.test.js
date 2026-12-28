@@ -35,4 +35,5 @@ test('the generated site runs outside the checkout with no npm packages', async 
       assert.equal(text, readFileSync(new URL('../' + path, import.meta.url), 'utf8'))
   }
   assert.equal((await fetch(base + 'serve.mjs')).status, 404)
+  assert.equal((await (await fetch(base + 'Door-LICENSE.txt')).text()), readFileSync('sdk/LICENSE', 'utf8'))
 })

@@ -205,6 +205,8 @@ test('a public kit works in a separate Three.js project and its bundled preview 
     assert.ok(!buffer.includes(token))
     const files = unzipSync(buffer)
     const text = (key) => new TextDecoder().decode(files[key])
+    assert.equal(text('Door-LICENSE.txt'), await readFile('sdk/LICENSE', 'utf8'))
+    assert.ok(text('Preview.html').includes(text('Door-LICENSE.txt')))
     assert.deepEqual(JSON.parse(text('District.json')).layout, start.layout)
     assert.ok(!text('District.json').includes('Unpublished changes'))
     assert.equal(JSON.parse(text('Unreal.json')).length, 8)

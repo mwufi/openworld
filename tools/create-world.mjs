@@ -22,6 +22,7 @@ export function starterFiles(client) {
   }
   files['play/main.js'] = files['play/main.js'].replace('http://localhost:8080/', () => client + '/')
   for (const name of ['sdk/door.js', 'sdk/geometry.js']) files[name] = read(name)
+  files['Door-LICENSE.txt'] = read('sdk/LICENSE')
   files['play/draw.js'] = read('examples/hello/play/draw.js')
   return files
 }

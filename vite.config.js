@@ -14,6 +14,7 @@ export default defineConfig({
           'dist/coast/licenses.txt',
           files
             .map((name) => name + '\n' + readFileSync('node_modules/' + name + '/LICENSE', 'utf8'))
+            .concat('Door SDK only\n' + readFileSync('sdk/LICENSE', 'utf8'))
             .join('\n\n'),
         )
       },

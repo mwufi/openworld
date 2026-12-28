@@ -85,6 +85,7 @@ for (const id of targets) {
           '\n' +
           read('node_modules/' + name + '/LICENSE' + (name === '@simplewebauthn/browser' ? '.md' : '')),
       )
+      .concat('Door SDK only\n' + read('sdk/LICENSE'))
       .join('\n\n'),
   )
   cpSync('sdk', dir + '/sdk', { recursive: true })

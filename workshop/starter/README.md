@@ -38,4 +38,4 @@ enterButton.onclick = () => window.open(exit.href, '_blank', 'noopener,noreferre
 enterButton.hidden = !exit.near(playerWorldPosition)
 ```
 
-For live camera handoff, see the [protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md). Confirm usage rights with the game and artwork creators before distributing your own build. The included third-party license covers Three.js.
+For live camera handoff, see the [protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md). Keep `Door-LICENSE.txt` for the MIT-licensed SDK and starter code and `Three-LICENSE.txt` for Three.js. Check the [license scope](https://github.com/mwufi/openworld/blob/main/LICENSING.md) and get permission to distribute the project data and art separately.

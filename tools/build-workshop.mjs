@@ -39,6 +39,7 @@ await build({
 const licenses = await Promise.all(
   ['Manrope', 'Plex'].map((id) => readFile('docs/assets/' + id + '-LICENSE.txt', 'utf8')),
 )
+licenses.push('Door SDK and game starter code only\n' + (await readFile('sdk/LICENSE', 'utf8')))
 await writeFile(
   out + '/editor/licenses.txt',
   [
@@ -61,6 +62,7 @@ for (const name of ['art', 'models']) {
   await copyFile('examples/market/play/' + name + '.js', template + '/door/' + name + '.js')
 }
 await copyFile('node_modules/three/LICENSE', template + '/Three-LICENSE.txt')
+await copyFile('sdk/LICENSE', template + '/Door-LICENSE.txt')
 await build({
   configFile: false,
   publicDir: false,

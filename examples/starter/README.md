@@ -13,4 +13,6 @@ If you selected preview files in the guide, include the `preview/` folder when p
 
 For your own domain, replace the local browser URL in `play/main.js` and any local game URL in `.well-known/door.json`. Publish `index.html`, `play/`, `sdk/` and the hidden `.well-known/` folder. Serve the manifest with anonymous CORS and allow the intended viewer to frame the runtime. In an Open World checkout, run `npm run check:world -- https://your-domain.example/#pier`, then open the printed URL to test an actual crossing.
 
-[Protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [Licensing status](https://github.com/mwufi/openworld/blob/main/ROADMAP.md#help-shape-it)
+Keep `Door-LICENSE.txt` with the published game. The SDK and Pier starter code use MIT. Your own game, uploads and previews keep their own terms.
+
+[Protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [License scope](https://github.com/mwufi/openworld/blob/main/LICENSING.md)

@@ -11,11 +11,13 @@ const paths = new Map([
   ['/.well-known/door.json', '.well-known/door.json'],
   ['/sdk/door.js', 'sdk/door.js'],
   ['/sdk/geometry.js', 'sdk/geometry.js'],
+  ['/Door-LICENSE.txt', 'Door-LICENSE.txt'],
 ])
 const types = {
   html: 'text/html',
   js: 'text/javascript',
   json: 'application/json',
+  txt: 'text/plain',
   jpg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',

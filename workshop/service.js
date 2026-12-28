@@ -226,6 +226,7 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
       [Buffer.from(JSON.stringify(openAPI(origin, { local: allowLocal }))), 'application/json'],
     ],
     ['/llms.txt', [instructions(origin), 'text/plain; charset=utf-8']],
+    ['/sdk/LICENSE', [readFileSync(new URL('../sdk/LICENSE', import.meta.url)), 'text/plain; charset=utf-8']],
   ])
   for (const name of ['geometry', 'links', 'workshop', 'door', 'plot', 'arch', 'three']) {
     developer.set('/sdk/' + name + '.js', [

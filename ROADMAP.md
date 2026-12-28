@@ -50,7 +50,7 @@ A guest follows an invitation, chooses a party name, sees where they'll land and
 - **Discovery.** Try a curated route, bookmarks and links from friends. Compare how often people find a second game they want to revisit. Treat public directories as optional.
 - **Portability.** Test a second client and a second account provider. Define what can be exported, imported or revoked without joining identities across games. Today's provider picker doesn't migrate an account.
 - **Trust.** Show who issued a keepsake and what the receiving game accepts. Test expired credentials, compromised issuers, impersonation and recovery before considering anything with monetary value.
-- **Stewardship.** Agree on licensing, version changes and how independent implementations can challenge an ambiguous rule. Guest travel should continue to work without a particular company, chain or sign-in service.
+- **Stewardship.** Agree on version changes and how independent implementations can challenge an ambiguous rule. Guest travel should continue to work without a particular company, chain or sign-in service.
 
 ## Help shape it
 
@@ -58,4 +58,4 @@ A guest follows an invitation, chooses a party name, sees where they'll land and
 2. [Open an issue](https://github.com/mwufi/openworld/issues/new) with the game URL or a minimal example, engine and browser versions, expected behavior and what happened. Remove account tokens, private invites and personal data.
 3. For a protocol change, include a wire example, what an older client will do, and a check that a second implementation can run.
 
-**Licensing is still open.** The [Godot license](godot-license.txt) covers Godot. A separate license for Door's own code and documentation hasn't been selected. Keep that distinction in mind when deciding what to reuse.
+**You can use the SDK and game starter code under MIT.** Keep the included notice. See [which files are covered](LICENSING.md) before reusing another part of Door. The rest of the repo has no general license yet.

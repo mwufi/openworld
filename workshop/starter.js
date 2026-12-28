@@ -16,6 +16,7 @@ export function starter(dir, origin) {
     if (
       name === 'README.md' ||
       name === 'Three-LICENSE.txt' ||
+      name === 'Door-LICENSE.txt' ||
       (name.startsWith('door/') && name.endsWith('.js'))
     ) {
       staticFiles[name] = readFileSync(join(root, file))
@@ -24,7 +25,14 @@ export function starter(dir, origin) {
   const script = readFileSync(join(dir, 'preview/preview.js'), 'utf8').replace(/<\/script/gi, '<\\/script')
   const html = readFileSync(join(root, 'Preview.html'), 'utf8').replace(
     '<script id="viewer"></script>',
-    () => '<script>' + script + '</script>',
+    () =>
+      '<script>' +
+      script +
+      '</script>\n<!--\nDoor SDK and game starter code only\n' +
+      staticFiles['Door-LICENSE.txt'] +
+      '\nThree.js\n' +
+      staticFiles['Three-LICENSE.txt'] +
+      '\n-->',
   )
   return (snapshot) => {
     const project = origin + '/v1/projects/' + snapshot.id
