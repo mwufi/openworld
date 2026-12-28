@@ -353,3 +353,99 @@ test(
     assert.ok(await keepsakes.isVisible())
   },
 )
+
+test(
+  'revoking sharing in another tab clears the game and the open review',
+  { timeout: 125000 },
+  async (t) => {
+    const browser = await launch(t)
+    const context = await browser.newContext({ viewport: { width: 770, height: 600 } })
+    context.setDefaultTimeout(18000)
+    const wallet = account()
+    await context.exposeFunction('testWallet', async ({ method, params }) => {
+      if (method === 'eth_requestAccounts') return [wallet.address]
+      if (method === 'eth_chainId') return '0x2105'
+      assert.equal(method, 'personal_sign')
+      return wallet.signMessage({ message: { raw: params[0] } })
+    })
+    await context.addInitScript(() => {
+      window.ethereum = { request: window.testWallet }
+    })
+    await context.route(games[1] + '.well-known/door.json', (route) =>
+      route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }),
+    )
+    const rally = games[2]
+    await context.route(rally + 'play/race.js', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()) + '\nwindow.adapter = door;' })
+    })
+    const [a, b] = await Promise.all([context.newPage(), context.newPage()])
+    const dialog = (page) => page.getByRole('dialog')
+    const press = (page, name) => dialog(page).getByRole('button', { name, exact: true }).click()
+    // The old title remains visible while Door replaces a guest game.
+    const ready = async (page) => {
+      await page.locator('#loading').waitFor({ state: 'hidden' })
+      await page.locator('#title').getByText('Neon Rally').waitFor()
+      await page
+        .frameLocator('iframe[title="Neon Rally"]')
+        .locator('canvas')
+        .first()
+        .waitFor({ state: 'attached' })
+    }
+    const play = async (page) => {
+      await page.goto(visit(rally))
+      await ready(page)
+    }
+    const review = async (page) => {
+      await page.locator('#passport').click()
+      await dialog(page).locator('.playing').click()
+    }
+    const signIn = async (page) => {
+      await page.locator('#passport').click()
+      await press(page, 'Sign in')
+      await press(page, 'Use an Ethereum wallet')
+      await press(page, 'Continue to wallet')
+      await page.locator('#passport.connected').waitFor()
+      await ready(page)
+    }
+    const run = async (signed) => {
+      await review(a)
+      await dialog(a).getByLabel('Show my profile').check()
+      await press(a, 'Save permissions')
+      await dialog(a).waitFor({ state: 'hidden' })
+      await play(b)
+      if (signed) await signIn(b)
+      const frame = b.frames().find((f) => f.url().startsWith(rally + 'play/'))
+      await frame.waitForFunction(() => window.adapter?.player?.name)
+      await review(b)
+      assert.ok(await dialog(b).getByLabel('Show my profile').isChecked())
+      await review(a)
+      await press(a, 'Revoke access')
+      if (signed) await press(a, 'Revoke access')
+      await frame.waitForFunction(() => adapter.player === null)
+      await dialog(b)
+        .getByText(/changed in another tab/)
+        .waitFor()
+      assert.equal(await dialog(b).getByLabel('Show my profile').isChecked(), false)
+      assert.equal(await dialog(b).getByRole('button', { name: 'Save permissions' }).isDisabled(), true)
+      await press(b, 'Close')
+      await b.locator('#favorite').click()
+      await b.reload()
+      await ready(b)
+      await review(b)
+      assert.equal(await dialog(b).getByLabel('Show my profile').isChecked(), false)
+      await press(b, 'Close')
+    }
+    await play(a)
+    await run(false)
+    await signIn(a)
+    await run(true)
+    await a.locator('#passport').click()
+    await dialog(a).getByText('Account settings').click()
+    await dialog(a).getByText('Bookmarks and data').click()
+    await press(a, 'Delete account')
+    await a.getByLabel('Type DELETE to confirm').fill('DELETE')
+    await press(a, 'Delete account')
+    await b.locator('#passport:not(.connected)').waitFor()
+  },
+)

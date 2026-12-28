@@ -1,5 +1,5 @@
 import { Player, item, slot, readStorage } from './player.js'
-import { Provider, issuerOrigin } from './provider.js'
+import { Provider, issuerOrigin, accessUpdates, announceAccess } from './provider.js'
 import { short, address } from './manifest.js'
 
 const providerKey = 'door.provider.1'
@@ -23,6 +23,13 @@ export class Traveler extends Player {
         saved = localStorage.getItem(providerKey)
       } catch {}
       this.provider = new Provider(saved || settings.api)
+      accessUpdates()?.addEventListener('message', ({ data }) => {
+        if (!this.identity || data?.issuer !== this.identity.issuer || data.id !== this.identity.id) return
+        if (data.world === null) {
+          this.detach()
+          this.notice?.('Account deleted in another tab. Playing as a guest.')
+        } else if (typeof data.world === 'string') this.refreshAccess(data.world)
+      })
     }
   }
   async useProvider(origin) {
@@ -116,6 +123,12 @@ export class Traveler extends Player {
       if (erase) throw error
       failure = error
     }
+    if (erase) announceAccess(this.identity, null)
+    this.detach(erase)
+    if (failure && failure.status !== 401)
+      this.notice?.('Signed out locally. Your remote session will expire automatically.')
+  }
+  detach(erase = false) {
     this.beforeSwitch?.()
     this.provider.forget()
     this.versions.clear()
@@ -128,8 +141,6 @@ export class Traveler extends Player {
     this.access = this.items = this.identity = null
     this.switch('guest')
     this.afterSwitch?.()
-    if (failure && failure.status !== 401)
-      this.notice?.('Signed out locally. Your remote session will expire automatically.')
   }
   async edit(name, color) {
     const profile = { name: short(name, 24), color }
@@ -142,14 +153,38 @@ export class Traveler extends Player {
     Object.assign(this.data, profile)
     this.changes()
   }
+  invalidateAccess(world) {
+    this.provider.tickets.delete(world)
+    for (const k of this.versions.keys()) if (k.startsWith(world + '/')) this.versions.delete(k)
+  }
+  async refreshAccess(world) {
+    const session = this.provider.session
+    this.invalidateAccess(world)
+    // Hide previously shared data immediately, including while offline.
+    const pending = this.access.filter((grant) => grant.world !== world)
+    this.access = pending
+    this.publish()
+    this.externalAccess?.()
+    try {
+      const grants = await this.provider.account('grants')
+      if (session !== this.provider.session || this.access !== pending) return
+      this.access = grants
+      this.publish()
+    } catch (error) {
+      if (session !== this.provider.session || this.access !== pending) return
+      if (error.status === 401) return this.detach()
+      this.notice?.('Couldn’t check the new permissions. Sharing is paused for this game.')
+    }
+    this.externalAccess?.()
+  }
   async setPermissions(world, scopes) {
     if (!this.identity) return super.setPermissions(world, scopes)
     const session = this.provider.session
     const access = await this.provider.account('grants', 'PUT', { world, scopes })
     if (session !== this.provider.session) return
-    this.provider.tickets.delete(world)
-    for (const k of this.versions.keys()) if (k.startsWith(world + '/')) this.versions.delete(k)
+    this.invalidateAccess(world)
     this.access = access
+    announceAccess(this.identity, world)
     this.changes()
     if (scopes.includes('souvenirs')) {
       // Only send past finds from this game after explicit permission.

@@ -3,6 +3,20 @@ import { address } from './manifest.js'
 // Only the top-level Door client calls these methods. Nothing on a game port
 // can supply a provider, a route, an account token or a wallet method.
 const sessionKey = 'door.session.1'
+
+// Same-origin tabs can signal a change. Each tab still gets its own grants
+// from the provider. Never put a credential or permissions on this channel.
+let updates
+export function accessUpdates() {
+  try {
+    if (window.BroadcastChannel) return (updates ??= new window.BroadcastChannel('door.access.1'))
+  } catch {
+    // Browser storage isolation can disable cross-tab notifications.
+  }
+}
+export function announceAccess({ issuer, id }, world) {
+  accessUpdates()?.postMessage({ issuer, id, world })
+}
 export function issuerOrigin(value) {
   const url = address(value)
   if (url.href !== url.origin + '/') throw Error('Use the provider origin without a path.')

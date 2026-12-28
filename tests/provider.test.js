@@ -118,3 +118,28 @@ test('cloud access only starts after consent and revocation hides the cloud bag'
   assert.equal(p.view(peer).bag.length, 0)
   assert.equal(p.bag.length, 1)
 })
+
+test('an older account refresh cannot reinstate a revoked grant', async () => {
+  const p = new Traveler({ site: true })
+  p.provider = new Provider(issuer)
+  p.provider.session = { token: 'player' }
+  p.identity = { issuer, id: '1' }
+  p.items = []
+  const previous = [{ world, scopes: ['profile'] }]
+  p.access = previous
+  p.provider.tickets.set(world, { token: 'old' })
+  p.versions.set(world + '/game', 2)
+  let respond
+  const delayed = new Promise((resolve) => {
+    respond = resolve
+  })
+  p.provider.account = async (path, method) => (method === 'PUT' ? [] : delayed)
+  const loading = p.refreshAccess(world)
+  assert.deepEqual(p.permitted(world), [])
+  assert.equal(p.provider.tickets.has(world), false)
+  assert.equal(p.versions.has(world + '/game'), false)
+  await p.setPermissions(world, [])
+  respond(previous)
+  await loading
+  assert.deepEqual(p.permitted(world), [])
+})

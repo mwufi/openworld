@@ -63,3 +63,24 @@ test('guest saves and keepsakes respect game origins, permissions and versions',
   assert.equal(p.view(b).player, null)
   await assert.rejects(p.request(b, 'ticket'), /Sign in/)
 })
+
+test('a bookmark written before a storage event cannot restore revoked guest access', (t) => {
+  const memory = new Map()
+  globalThis.localStorage = { getItem: (k) => memory.get(k), setItem: (k, v) => memory.set(k, v) }
+  t.after(() => delete globalThis.localStorage)
+  const game = { origin: 'https://a.example', name: 'A' }
+  const first = new Player()
+  first.setPermissions(game.origin, ['profile'])
+  const stale = new Player()
+  let reviews = 0
+  stale.externalAccess = () => reviews++
+  first.setPermissions(game.origin, [])
+  stale.bookmark(game, game.origin)
+  assert.equal(stale.view(game).player, null)
+  assert.equal(new Player().view(game).player, null)
+  stale.refreshGuestAccess(stale.key)
+  assert.equal(reviews, 1)
+  first.setPermissions('https://b.example', ['profile'])
+  stale.setPermissions(game.origin, ['inventory'])
+  assert.deepEqual(new Player().permitted('https://b.example'), ['profile'])
+})

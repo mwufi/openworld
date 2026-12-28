@@ -281,8 +281,18 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       })
     }
     const title = reply ? game.name + ' is asking for access' : 'What can ' + game.name + ' use?'
+    function refresh() {
+      if (busy || !panel.open) return
+      const updated = player.permitted(game.origin)
+      if (updated.length === allowed.length && updated.every((item) => allowed.includes(item))) return
+      reply?.(null)
+      if (nav.current === peer) permissions(peer, null, back)
+      else back()
+      message('Permissions changed in another tab. Review your choices again.')
+    }
     function review() {
       screen(reply ? 'Sharing request' : 'Game access', reply ? null : back)
+      player.externalAccess = refresh
       const context = el('div', 'sharing-context')
       context.append(gameHeading(game, title))
       content.append(context)
@@ -334,6 +344,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       const remove = apply(() => [])
       if (!signedIn) return remove()
       screen('Revoke access?', review)
+      player.externalAccess = refresh
       content.append(
         gameHeading(game, game.name),
         el(
@@ -360,6 +371,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
   }
   function connected(query = '') {
     screen('Connected games', passport)
+    player.externalAccess = () => panel.open && connected(search.value)
     const search = el('input')
     search.type = 'search'
     search.value = query
@@ -394,6 +406,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
   }
   function passport() {
     screen('Your profile')
+    player.externalAccess = () => panel.open && passport()
     const who = el('div', 'profile')
     const info = el('div')
     const status = !player.identity

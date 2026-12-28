@@ -11,6 +11,7 @@ import { $, el, button, icon, symbols } from './icons.js'
 if (window !== window.top) throw Error('Open the browser directly.')
 const settings = await fetch('./client.json', { cache: 'no-store' }).then((r) => r.json())
 const player = new Traveler(settings)
+addEventListener('storage', ({ key }) => player.refreshGuestAccess(key))
 const panel = $('panel'),
   content = $('content')
 const input = controls($('look'), $('stick'), trigger)
@@ -136,6 +137,7 @@ function close() {
   input.release()
 }
 function show(title, back) {
+  player.externalAccess = null
   input.release()
   delete panel.dataset.view
   $('panelBack').hidden = !back
@@ -255,6 +257,7 @@ async function share() {
 }
 function inventory() {
   show('Your keepsakes')
+  player.externalAccess = () => panel.open && inventory()
   panel.dataset.view = 'player'
   const game = nav.current
   content.append(keepsakes(player, settings.worlds, game, () => passport.review(game, inventory)))
@@ -369,6 +372,7 @@ player.notice = notify
 await player.resume()
 player.beforeProviderChange = party.clear
 player.beforeSwitch = () => {
+  close()
   party.clear?.()
   nav.disconnect()
 }

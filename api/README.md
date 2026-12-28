@@ -19,6 +19,8 @@ To request just the ID in a live game, put `"permissions": ["identity"]` in your
 
 An offline verifier will accept an unexpired ticket even after sign-out. For live checks, send the ticket to `GET /v1/player` at the trusted provider and compare the returned world and issuer to your configuration. Revoking a grant or ending a session invalidates API access immediately. Revocation leaves saves intact. Reconnecting after revocation creates a new subject.
 
+Open Door tabs on the same browser origin use BroadcastChannel to signal account permission changes. Each tab drops the affected game’s cached access and requests fresh grants from the provider. Guest tabs use the browser’s storage events. This can’t recall data a game already received. Tabs on other devices or with cross-tab communication disabled should reload to see the latest settings.
+
 ## Sign in from an existing website
 
 Try the [Neon Rally drivers’ club](http://localhost:8083/club/) after starting Compose. It’s a regular page on the game’s origin. Its entire integration is in [club.js](../examples/club/club.js). The [optional helper](../sdk/login.js) works without the rest of Door.

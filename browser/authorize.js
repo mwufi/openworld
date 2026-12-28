@@ -1,5 +1,5 @@
 // A dedicated top-level consent page. No game frames, previews or automatic approvals.
-import { Provider } from './provider.js'
+import { Provider, announceAccess } from './provider.js'
 import { gameHeading, gameInfo } from './game-info.js'
 import { $, el } from './icons.js'
 import { profileFields } from './profile-fields.js'
@@ -84,6 +84,7 @@ async function start() {
     $('approve').querySelector('.avatar').style.setProperty('--avatar', player.color)
     $('allow').onclick = action(async () => {
       const reply = await provider.account('oauth/approve', 'POST', request)
+      announceAccess(player, world)
       leave(reply.location)
     })
     $('switch').onclick = action(() => {

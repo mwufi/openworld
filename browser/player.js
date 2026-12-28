@@ -50,9 +50,30 @@ export class Player {
     if (profile) Object.assign(this.data, { name: profile.name, color: profile.color })
     this.changes()
   }
-  changes() {
+  changes(grants) {
+    // A history or bookmark write from a stale tab must never restore an
+    // earlier sharing choice. Only setPermissions replaces these grants.
+    const changedElsewhere = !grants && this.syncGuestAccess()
+    if (grants) this.data.grants = grants
     persist(this.key, this.data)
+    this.publish()
+    // A local write can run before the browser delivers the storage event.
+    if (changedElsewhere) this.externalAccess?.()
+  }
+  publish() {
     for (const fn of this.listeners) fn()
+  }
+  syncGuestAccess(fallback = this.data) {
+    if (this.id !== 'guest') return false
+    const grants = readStorage(this.key, fallback).grants ?? []
+    if (JSON.stringify(grants) === JSON.stringify(this.data.grants)) return false
+    this.data.grants = grants
+    return true
+  }
+  refreshGuestAccess(key) {
+    if ((key && key !== this.key) || !this.syncGuestAccess({})) return
+    this.publish()
+    this.externalAccess?.()
   }
   get profile() {
     const { name, color } = this.data
@@ -91,9 +112,9 @@ export class Player {
     this.changes()
   }
   setPermissions(world, scopes) {
-    this.data.grants = this.data.grants.filter((g) => g.world !== world)
-    if (scopes.length) this.data.grants.push({ world, scopes })
-    this.changes()
+    const grants = readStorage(this.key, this.data).grants.filter((g) => g.world !== world)
+    if (scopes.length) grants.push({ world, scopes })
+    this.changes(grants)
   }
   async request(peer, method, args = {}) {
     if (method === 'connect') return this.authorize(peer)
