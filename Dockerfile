@@ -12,6 +12,7 @@ ARG RALLY_PORT
 ARG API_PORT
 
 FROM viewer AS browser-build
+COPY docs/ docs/
 RUN node tools/build-sites.mjs browser
 
 FROM viewer AS coast-build

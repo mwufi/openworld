@@ -293,6 +293,12 @@ function help() {
       'subtle',
     ),
   )
+  if (!settings.site) {
+    const guide = externalLink(new URL('./docs/', location.href).href)
+    guide.textContent = 'Build a door · Developer guide ↗'
+    guide.className = 'link subtle'
+    content.append(guide)
+  }
   if (nav.current) {
     content.append(el('h2', '', 'Connected game'), el('code', '', nav.current.runtime))
     for (const d of nav.gates) {

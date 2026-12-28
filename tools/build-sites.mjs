@@ -81,7 +81,10 @@ for (const id of targets) {
       .join('\n\n'),
   )
   cpSync('sdk', dir + '/sdk', { recursive: true })
-  if (id === 'browser') continue
+  if (id === 'browser') {
+    cpSync('docs', dir + '/docs', { recursive: true })
+    continue
+  }
   mkdirSync(dir + '/.well-known', { recursive: true })
   const manifest = JSON.parse(read('worlds/' + id + '/door.json'))
   for (const d of manifest.doors) {

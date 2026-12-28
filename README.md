@@ -14,7 +14,7 @@ cd openworld
 docker compose up --build --wait
 ```
 
-Open [Door](http://localhost:8080/) in a browser with WebGL 2. Hold **W** through both arches. Drag to look, use **A** and **D** to steer and press **T** to turn around. Hold **W** again to return.
+Open [Door](http://localhost:8080/) in a browser with WebGL 2. The [developer site](http://localhost:8080/docs/) runs alongside it with a quickstart, manifest builder and roadmap. Hold **W** through both arches. Drag to look, use **A** and **D** to steer and press **T** to turn around. Hold **W** again to return.
 
 | Start anywhere | E | V | Try this |
 | --- | --- | --- | --- |
@@ -75,6 +75,7 @@ For independent hosting, publish each folder under `dist/sites/` on its own orig
 npm run test:network
 npm run test:occlusion
 npm run test:links
+npm run test:guide
 npm run test:identity
 npm run test:login
 npm run test:party

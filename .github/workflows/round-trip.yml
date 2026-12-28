@@ -46,6 +46,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           curl --retry 8 --retry-connrefused -fsS http://localhost:8080/client.json
+          npm run test:guide
           DOOR_GUEST_ONLY=1 npm run test:network
       - run: PREVIEWS=1 npm run test:browser
       - run: npm run test:offline
