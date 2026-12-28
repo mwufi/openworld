@@ -131,3 +131,35 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('the pit lane stays attached to the coast at racing speed', { timeout: 90000 }, async (t) => {
+  const browser = await launch(t)
+  const page = await browser.newPage({ viewport: { width: 850, height: 545 } })
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+  await page.goto(visit(games[2]))
+  await page.locator('#title').getByText('Neon Rally').waitFor()
+  await page.evaluate(() => {
+    const pose = { x: 0, y: 1.6, z: -22, yaw: Math.PI, pitch: 0, fov: 62 }
+    history.replaceState({ door: { index: 0, trail: [], pose } }, '', location.href)
+    window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+  })
+  await page.locator('#destination').getByText('Azure Coast').waitFor()
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 4500))
+  // At 20 fps a car going 94 km/h advances 1.3 m between frames. A late
+  // preview reveals a band of turquoise sea below the clipped terrace.
+  await page.keyboard.down('w')
+  let water = 0
+  for (let i = 0; i < 32; i++) {
+    await page.clock.fastForward(50)
+    if (i >= 12) {
+      const fraction = await photo(page, 'moving-pit-' + i)
+      const sea = fraction(370, 285, 110, 190, (r, g, b) => r < 108 && g > 173 && b > 170 && g < 228)
+      water = Math.max(water, sea)
+      if (capture) console.log('moving-pit', i, sea.toFixed(3))
+    }
+    if ((await page.locator('#title').textContent()) === 'Azure Coast') break
+  }
+  await page.keyboard.up('w')
+  assert.equal(await page.locator('#title').textContent(), 'Azure Coast')
+  assert.ok(water < 0.02, 'sea visible in ' + Math.round(water * 100) + '% of the approach')
+})

@@ -12,6 +12,8 @@ Our three games opt into [transparent openings](../PROTOCOL.md#stop-scenery-show
 
 Run `PREVIEWS=1 npm run test:occlusion` with all four sites up. The test restores fixed camera positions through browser history and reads the final Chromium screenshots. It checks the canopy and the path under it, a gem in front of the doorway, the distant arch, the paving at three close approach distances, the scoreboard, the pinball table, the travel pass and the blueprint. The images go to `previews/`. Reading pixels is confined to the test.
 
+A second check drives back through the pit lane at 20 frames per second. In this case two late frames can put the coast 2.5 meters behind the car and show the sea under the path. Door estimates the next preview depth from the last movement and input still in flight. It caps the estimate at the threshold and uses the game’s actual pose for collisions and travel. Sudden speed changes and unequal frame rates can still cause small differences in timing.
+
 ## Check performance
 
 Run `npm run bench` with the same browser, machine and viewport across builds. The test walks from the garden to the coast so the cost of an idle Godot instance is included. It measures time between animation ticks in the client and separately counts frames that actually paint in each game. The on-screen **I** counter reports the client rate.

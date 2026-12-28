@@ -1,7 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolvedDoors, onward, geometryOf } from '../browser/navigation.js'
+import { resolvedDoors, onward, geometryOf, previewEye } from '../browser/navigation.js'
 import { Player } from '../browser/player.js'
+
+test('preview motion stays on this side of the threshold and stops with the player', () => {
+  const gate = { x: 1, y: 0, z: 2, yaw: Math.PI / 2 }
+  const pose = Object.freeze({ x: 5, y: 1.6, z: 2.8, yaw: 1.2, fov: 62, pitch: 0.1 })
+  const before = { ...pose, x: 6, z: 3 }
+  const eye = previewEye(pose, before, gate, 2)
+  assert.equal(eye.x, 3)
+  assert.ok(Math.abs(eye.z - pose.z) < 1e-8)
+  assert.equal(eye.yaw, pose.yaw)
+  assert.equal(previewEye(pose, before, gate, 1).x, 4)
+  assert.equal(previewEye(pose, before, gate, 0), pose)
+  assert.equal(previewEye(pose, { ...before, x: 4 }, gate, 2), pose)
+  assert.equal(previewEye(pose, { ...before, x: 25 }, gate, 2), pose)
+  assert.equal(previewEye(pose, null, gate, 2), pose)
+  assert.equal(previewEye(pose, { ...before, x: 7.4 }, gate, 2).x, 1.04)
+})
 
 test('return gates never change the manifest or disclose other games and frames', () => {
   const source = 'https://a.example/'

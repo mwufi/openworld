@@ -1,6 +1,6 @@
 import { address, discover, root } from './manifest.js'
 import { arrive, atExit, clamp, entrance, local, through, validPose, world, wrap } from '../sdk/geometry.js'
-import { portalViews } from './projection.js'
+import { aperture, portalViews } from './projection.js'
 import { Peer } from './peer.js'
 
 const maxResidents = 4
@@ -21,6 +21,19 @@ export function onward(trail, gate, here, destination) {
   if (gate.returning) return trail.slice(0, -1)
   return [...trail, { id: destination.id, href: here + '#' + gate.id }].slice(-32)
 }
+// A game reports its pose after drawing. The browser forwards it on the
+// next tick and the destination draws on its own tick. At racing speeds
+// those two frames can leave the bottom of the opening looking under the
+// far floor. Lead only the preview toward the threshold, never the player.
+export function previewEye(pose, previous, gate, steps) {
+  if (!previous || !steps) return pose
+  const point = local(pose, gate)
+  const step = local(previous, gate).z - point.z
+  if (step <= 0 || step > 2.5 || point.z <= 0.04) return pose
+  point.z = Math.max(0.04, point.z - steps * step)
+  return { ...pose, ...world(point, gate) }
+}
+
 export class Navigation {
   constructor({ stage, settings, player, controls, ui }) {
     Object.assign(this, { stage, settings, player, controls, ui })
@@ -139,6 +152,8 @@ export class Navigation {
     this.action = false
     for (const other of this.peers.values()) if (other !== peer) other.suspend()
     this.current = peer
+    this.previous = null
+    this.advancing = false
     this.pose = { ...pose, fov: this.fov }
     this.href = href
     this.trail = trail
@@ -164,6 +179,7 @@ export class Navigation {
   }
   present(peer, pose) {
     if (peer !== this.current) return
+    this.previous = { ...this.pose }
     Object.assign(this.pose, { x: pose.x, y: pose.y, z: pose.z })
   }
   async request(peer, { method, visit, id, args }) {
@@ -247,6 +263,10 @@ export class Navigation {
   compose(now, input, paused) {
     this.occluded = false
     const aspect = innerWidth / innerHeight
+    // The last input is already in flight when the player lets go.
+    const advancing = !paused && !!(input.forward || input.side)
+    const steps = Number(advancing) + Number(this.advancing)
+    this.advancing = advancing
     const visible = new Set(),
       open = [],
       views = []
@@ -270,7 +290,15 @@ export class Navigation {
       if (!p || p.phase === 'closed' || visible.has(p)) continue
       visible.add(p)
       p.lastUse = now
-      p.preview(through(this.pose, d, d.target), bounds, paused)
+      const eye = previewEye(this.pose, this.previous, d, steps)
+      let crop = bounds
+      if (eye !== this.pose && bounds) {
+        // Cull against the larger opening at the predicted position.
+        const ahead = []
+        aperture(eye, d, aspect, ahead)
+        crop = ahead.length ? ahead : null
+      }
+      p.preview(through(eye, d, d.target), crop, paused)
       if (p.painted) open.push(d.id)
       // Keep the active game in front if it can render a transparent
       // opening with its own depth buffer. The browser still has to
