@@ -1,0 +1,1000 @@
+{
+  "format": "door-study/1",
+  "snapshot": {
+    "roblox": "c8bbcdb645a1c1530019f35c33c5dcc8d6668d81",
+    "date": "2026-12-26",
+    "door": "30fc6ddd37bf4259dd86425e958774b6c5aa4137"
+  },
+  "legend": {
+    "owner": {
+      "Game": "Game developer or authoritative game server",
+      "Protocol": "Open contract shared by implementations",
+      "Client": "Door browser or native launcher",
+      "Service": "Optional hosted or self-hosted service",
+      "Tools": "Creator SDK, editor or agent tooling"
+    },
+    "phase": {
+      "First": "Try with an independent developer, one exit and an offline district",
+      "Optional": "Required when offering this particular add-on",
+      "Public": "Resolve before opening the relevant feature to strangers",
+      "Later": "Require a separate use case before building"
+    },
+    "status": {
+      "Working": "The baseline includes the essential behavior",
+      "Partial": "The baseline has related functionality and gaps",
+      "Proposed": "A design for Door, with no claim of implementation"
+    }
+  },
+  "requirements": [
+    {
+      "id": "address",
+      "area": "Travel",
+      "title": "Give a game a stable address",
+      "owner": "Protocol",
+      "phase": "First",
+      "status": "Partial",
+      "roblox": "Roblox separates a game, its places and individual running servers. A server ID can change while the place stays the same.",
+      "requirement": "Address a game and named entrance by URL. Treat the build, user-made district revision and temporary session as separate choices. Keep an ordinary link usable without a Door account.",
+      "test": "Share the market entrance, restart the game server and open the same URL in a fresh profile. It must still lead to the market or explain why it closed.",
+      "sources": [
+        { "file": "projects/index.md", "from": 6, "to": 12 },
+        { "file": "reference/engine/classes/DataModel.yaml", "from": 78, "to": 91 }
+      ],
+      "implementation": [
+        "browser/manifest.js",
+        "tests/world.test.js"
+      ]
+    },
+    {
+      "id": "admission",
+      "area": "Travel",
+      "title": "Let the destination choose the landing point",
+      "owner": "Game",
+      "phase": "First",
+      "status": "Partial",
+      "roblox": "Roblox has separate settings for outgoing third-party teleports and incoming access to places. Some arrivals must go through the start place.",
+      "requirement": "Treat an entrance as a request. A game can offer a public lobby, require a ticket for private rooms or decline entry. Check progression in the destination.",
+      "test": "A new player edits the fragment to target a locked room. No reward or private state is loaded. The lobby or original game stays playable.",
+      "sources": [
+        { "file": "projects/teleport.md", "from": 32, "to": 60 }
+      ],
+      "implementation": [
+        "browser/navigation.js",
+        "tests/navigation.test.js"
+      ]
+    },
+    {
+      "id": "links",
+      "area": "Travel",
+      "title": "Keep secrets out of travel links",
+      "owner": "Client",
+      "phase": "First",
+      "status": "Partial",
+      "roblox": "Roblox warns that launch data is visible and editable. Sensitive state needs a trusted path independent of the teleport payload.",
+      "requirement": "Keep public entrance links separate from session tickets, builder grants and progress. Strip the query before copying a Door entrance. Never put credentials into a game address.",
+      "test": "Launch a public entrance with a sample query parameter. Copy the game link, including with clipboard access denied. Neither share path should contain the query.",
+      "sources": [
+        { "file": "production/promotion/deeplinks.md", "from": 29, "to": 40 },
+        { "file": "projects/teleport.md", "from": 136, "to": 142 }
+      ],
+      "implementation": [
+        "browser/main.js",
+        "browser/manifest.js"
+      ]
+    },
+    {
+      "id": "arrival",
+      "area": "Travel",
+      "title": "Recover from a failed crossing",
+      "owner": "Client",
+      "phase": "First",
+      "status": "Partial",
+      "roblox": "A successful Roblox teleport call can still leave a player behind. A later failure event gives the caller a chance to recover.",
+      "requirement": "Keep the current game resumable until the destination confirms a playable frame. Cancel stale handoffs and restore input on denial, timeout or crash. Keep Back under the player’s control.",
+      "test": "Have the target announce readiness and stall before drawing. The player can still walk away. A delayed response cannot take control after cancellation.",
+      "sources": [
+        { "file": "projects/teleport.md", "from": 189, "to": 195 }
+      ],
+      "implementation": [
+        "browser/navigation.js",
+        "browser/peer.js",
+        "tests/network.mjs"
+      ]
+    },
+    {
+      "id": "streaming",
+      "area": "Travel",
+      "title": "Make live previews optional",
+      "owner": "Client",
+      "phase": "Optional",
+      "status": "Partial",
+      "roblox": "Roblox streams nearby 3D content in and out of memory. Its device guide explains why desktop emulation misses real memory and touch constraints.",
+      "requirement": "Budget CPU, graphics memory and network use per visible exit. Offer a still or a normal link if running two engines would overwhelm a device. A preview gets no player data.",
+      "test": "On a phone and laptop compare a closed, visible and fully occluded entrance. Record p95 frame time, memory and input recovery. Under pressure, drop the preview before the active game.",
+      "sources": [
+        { "file": "workspace/streaming/index.md", "from": 6, "to": 13 },
+        { "file": "performance-optimization/test-on-hardware.md", "from": 6, "to": 17 }
+      ],
+      "implementation": [
+        "browser/navigation.js",
+        "browser/projection.js",
+        "tests/occlusion.mjs",
+        "tests/performance.mjs"
+      ]
+    },
+    {
+      "id": "accessibility",
+      "area": "Travel",
+      "title": "Let every player choose to cross",
+      "owner": "Client",
+      "phase": "Optional",
+      "status": "Partial",
+      "roblox": "Roblox recommends alternatives to color cues and support for reduced motion and preferred text sizes.",
+      "requirement": "Provide an explicit labeled action for a doorway in addition to walking. Support keyboard and touch, show the destination origin and let players decline a new window.",
+      "test": "With reduced motion on, sound off and a keyboard only, identify the exit, cancel, then enter and return. Repeat on a narrow touch screen.",
+      "sources": [
+        { "file": "production/publishing/accessibility.md", "from": 60, "to": 67 },
+        { "file": "production/publishing/accessibility.md", "from": 179, "to": 187 }
+      ],
+      "implementation": [
+        "browser/controls.js",
+        "browser/main.js",
+        "tests/links.mjs"
+      ]
+    },
+    {
+      "id": "identity",
+      "area": "Players",
+      "title": "Recognize a returning player selectively",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Working",
+      "roblox": "Roblox describes effective IDs scoped to games, groups or apps. Its guide explicitly says broad rollout has not happened yet.",
+      "requirement": "Keep guest travel independent. When approved, issue a different player ID per game origin. Use the issuer and subject together, and never disclose the underlying wallet address.",
+      "test": "Sign into two games with one account. The subjects differ. Sign in again on the first origin and retain that subject while the grant exists.",
+      "sources": [
+        { "file": "players/users.md", "from": 6, "to": 12 }
+      ],
+      "implementation": [
+        "api/grants.js",
+        "api/test/grants.test.js"
+      ]
+    },
+    {
+      "id": "sign-in",
+      "area": "Players",
+      "title": "Let a standalone game ask only for sign-in",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Working",
+      "roblox": "Roblox supports authorization code exchange with PKCE so apps can act with user authorization.",
+      "requirement": "Offer a standalone login helper with registered callbacks and a narrowly scoped ticket. Separate login, save access and permission to publish. Refusing must leave guest play available.",
+      "test": "Sign in from an ordinary web game, verify its ticket, try to read a save and expect denial. Cancel a second request and resume the game.",
+      "sources": [
+        { "file": "cloud/auth/oauth2-overview.md", "from": 94, "to": 108 }
+      ],
+      "implementation": [
+        "sdk/login.js",
+        "api/login.js",
+        "tests/login.mjs"
+      ]
+    },
+    {
+      "id": "saves",
+      "area": "Players",
+      "title": "Keep saves private to one game",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Working",
+      "roblox": "Roblox data stores persist across visits and are shared by places in a game. Multiple sessions can write stale data.",
+      "requirement": "Use a separate namespace per player and game. Check the expected revision on every cloud write. Keep a local path for games that work offline.",
+      "test": "Open one save in two tabs. Write twice from the same version. One write succeeds and the other must explicitly reload. A different game sees an empty slot.",
+      "sources": [
+        { "file": "cloud-services/data-stores/index.md", "from": 7, "to": 11 },
+        { "file": "cloud-services/data-stores/player-data-purchasing.md", "from": 28, "to": 35 }
+      ],
+      "implementation": [
+        "api/games.js",
+        "browser/player.js",
+        "api/test/games.test.js"
+      ]
+    },
+    {
+      "id": "migration",
+      "area": "Players",
+      "title": "Protect progress across rapid updates",
+      "owner": "Game",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox documents limits on retained data versions and recommends a snapshot before changing storage logic.",
+      "requirement": "Put a schema version in the game’s save data. Snapshot before migration. A district update must preserve player progress, including when the new build is rolled back.",
+      "test": "Load an old save in a new build, interrupt the conversion and revert. The player keeps their inventory and has a valid spawn point.",
+      "sources": [
+        { "file": "cloud-services/data-stores/versioning-listing-and-caching.md", "from": 8, "to": 12 },
+        { "file": "cloud-services/data-stores/versioning-listing-and-caching.md", "from": 89, "to": 93 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "inventory",
+      "area": "Players",
+      "title": "Separate a souvenir from an entitlement",
+      "owner": "Game",
+      "phase": "Optional",
+      "status": "Partial",
+      "roblox": "Open Cloud can check inventory ownership. The Roblox server is authoritative for game state.",
+      "requirement": "Show cosmetics only with permission. Identify an item by issuer, game and item ID. A receiving game decides what it unlocks and verifies any valuable claim with its own backend.",
+      "test": "Try two items named sunset-cup from different games, including an unverified copy. Only the explicitly trusted issuer may unlock a benefit.",
+      "sources": [
+        { "file": "cloud/guides/inventory.md", "from": 17, "to": 25 },
+        { "file": "projects/client-server.md", "from": 7, "to": 11 }
+      ],
+      "implementation": [
+        "api/games.js",
+        "worlds/rally/race.js",
+        "tests/identity.mjs"
+      ]
+    },
+    {
+      "id": "transient",
+      "area": "Players",
+      "title": "Keep presence separate from progress",
+      "owner": "Service",
+      "phase": "Later",
+      "status": "Partial",
+      "roblox": "Roblox distinguishes durable stores from temporary memory stores. Cross-server message delivery is best effort.",
+      "requirement": "Use expiring state for parties and seat holds. Treat a change notification as a hint to reload an authoritative version. Never settle a purchase from a notification.",
+      "test": "Drop a disconnect event and a district update. The stale marker expires and the next read recovers the correct revision without losing a save.",
+      "sources": [
+        { "file": "cloud-services/data-stores-vs-memory-stores.md", "from": 6, "to": 14 },
+        { "file": "reference/engine/classes/MessagingService.yaml", "from": 13, "to": 19 }
+      ],
+      "implementation": [
+        "api/party.js",
+        "api/games.js"
+      ]
+    },
+    {
+      "id": "layout",
+      "area": "Districts",
+      "title": "Store a district as data",
+      "owner": "Protocol",
+      "phase": "First",
+      "status": "Proposed",
+      "roblox": "CreatePlaceAsync can clone an owned template. Roblox explicitly warns that maintaining scripts across many copies gets impractical and recommends serializing user creations in data stores.",
+      "requirement": "Give an editable area a stable ID and publish a versioned list of permitted pieces and placements. One game build should render thousands of layouts. Different rules or code belong in a separate game behind a door.",
+      "test": "Fix the movement code once. Load two player-built districts made before the fix. Both use the new movement and retain their individual layouts.",
+      "sources": [
+        { "file": "reference/engine/classes/AssetService.yaml", "from": 560, "to": 577 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "kit",
+      "area": "Districts",
+      "title": "Let the game supply the building pieces",
+      "owner": "Game",
+      "phase": "First",
+      "status": "Proposed",
+      "roblox": "Roblox packages group reusable instances and allow configuration via attributes. A game can retain an older package version.",
+      "requirement": "Give each kit a version and each piece a short ID. Map those IDs to local meshes or Blueprint classes. Specify coordinates, pivots, rotation and allowed parameters. Keep physics and behaviors in the game.",
+      "test": "Place a stall and a lamp at known grid coordinates. Both engines put the stall on the same side of the road, with its door facing the lamp. Reject an unknown kit version.",
+      "sources": [
+        { "file": "projects/assets/packages.md", "from": 7, "to": 14 },
+        { "file": "projects/assets/packages.md", "from": 85, "to": 90 },
+        { "file": "projects/assets/packages.md", "from": 136, "to": 141 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "plot-grant",
+      "area": "Districts",
+      "title": "Invite someone to edit one plot",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox separates play and edit permissions. Its Studio MCP integration checks enabled permissions in each game.",
+      "requirement": "Issue a short-lived proposal grant scoped to one world, plot and base revision. A player or agent can preview and submit. Only a reviewer can publish. Allow the owner to revoke the grant.",
+      "test": "Give a builder North Market. Attempts to edit the station or publish a proposal fail. Revoke the invitation before submission and verify that no content changes.",
+      "sources": [
+        { "file": "projects/collaboration.md", "from": 84, "to": 109 },
+        { "file": "studio/mcp-open-cloud.md", "from": 6, "to": 24 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "constraints",
+      "area": "Districts",
+      "title": "Protect the path through a district",
+      "owner": "Game",
+      "phase": "First",
+      "status": "Proposed",
+      "roblox": "Roblox asks creators to validate context, shape, values and frequency on the server. A numeric type check alone can miss invalid values.",
+      "requirement": "Expose bounds, reserved entrances, footprints, allowed rotations, quotas and reachable exits. Check in the editor and recheck at submission and publication against the game owner’s rules.",
+      "test": "Block the only route to the station with individually legal stalls. Reject the plan with the blocked route and keep the last playable map. Also reject overlapping, out-of-bounds and oversized submissions.",
+      "sources": [
+        { "file": "scripting/security/client-server-boundary.md", "from": 12, "to": 33 },
+        { "file": "scripting/security/client-server-boundary.md", "from": 76, "to": 86 },
+        { "file": "scripting/security/client-server-boundary.md", "from": 150, "to": 157 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "data-only",
+      "area": "Districts",
+      "title": "Exclude executable content from a plot",
+      "owner": "Protocol",
+      "phase": "First",
+      "status": "Proposed",
+      "roblox": "Roblox warns that third-party models may contain scripts. Its script capabilities system is explicitly experimental in this snapshot.",
+      "requirement": "Accept only declared data fields. A contributor cannot supply a script, arbitrary download URL, network call, class name, door destination or reward. Game code binds approved pieces to actions.",
+      "test": "Submit a legitimate kiosk with an extra behavior field. Both the local checker and service reject the field and no request is sent to a third party.",
+      "sources": [
+        { "file": "scripting/security/third-party-vulnerabilities.md", "from": 10, "to": 20 },
+        { "file": "scripting/capabilities.md", "from": 6, "to": 13 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "review",
+      "area": "Districts",
+      "title": "Review exactly what will ship",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox supports comparing package versions. SavePlaceAsync can overwrite a prior state, and simultaneous saves are processed in call order.",
+      "requirement": "Store proposals immutably. Show additions, removals, art and cost against a base revision. Publish the reviewed revision only if the current revision and kit still match. Return a conflict instead of merging silently.",
+      "test": "Two players submit against revision 7. Approve the first as 8. The second remains a draft requiring a new review against 8. Retrying the first approval creates no duplicate.",
+      "sources": [
+        { "file": "projects/assets/packages.md", "from": 263, "to": 273 },
+        { "file": "reference/engine/classes/AssetService.yaml", "from": 1425, "to": 1440 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "restore",
+      "area": "Districts",
+      "title": "Revert a block without reverting the game",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox config changes can be staged and rolled back. Restoring a place file in Studio does not automatically publish it.",
+      "requirement": "Keep a history per plot. Preview a previous layout and explicitly republish as a fresh revision after revalidation. Pin sessions until a safe checkpoint unless safety requires immediate removal.",
+      "test": "Open two districts and earn an item. Roll back only the market. The other district and the player’s item remain unchanged, and no one spawns inside a wall.",
+      "sources": [
+        { "file": "production/configs.md", "from": 72, "to": 79 },
+        { "file": "cloud/guides/configs.md", "from": 179, "to": 190 },
+        { "file": "projects/version-history.md", "from": 53, "to": 60 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "creation",
+      "area": "Assets",
+      "title": "Start with a sign a player can draw",
+      "owner": "Tools",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox’s in-game platform content prompt lets the player review an image made with EditableImage. That specific prompt does not currently create model packages. The game chooses what can be saved.",
+      "requirement": "Offer a small raster texture slot for signs, flags or jerseys. Show the actual texture, target game and sharing terms before submission. Keep the original file on the device when possible.",
+      "test": "A player draws a sign and cancels. Nothing leaves the device. Submitting it creates a private review item, and a player can still finish the game without using this feature.",
+      "sources": [
+        { "file": "projects/assets/in-experience-asset-creation.md", "from": 6, "to": 18 },
+        { "file": "projects/assets/in-experience-asset-creation.md", "from": 22, "to": 38 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "processing",
+      "area": "Assets",
+      "title": "Separate upload success from availability",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "The Open Cloud upload API returns an operation to inspect. Assets awaiting moderation can remain unavailable even after a game is published.",
+      "requirement": "Return an asset ID and processing state. Limit bytes, dimensions and decoded memory. Re-encode accepted pixels in a safe format, discard metadata, quarantine drafts and render a fallback until approved.",
+      "test": "Send an oversized image and a valid one. Reject the former before heavy work. The latter stays invisible to other players until review and then loads as a usable texture.",
+      "sources": [
+        { "file": "cloud/guides/usage-assets.md", "from": 327, "to": 340 },
+        { "file": "projects/assets/index.md", "from": 307, "to": 315 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "visibility",
+      "area": "Assets",
+      "title": "Keep version and access independent",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox distinguishes restricted assets from open use for supported types. Its beta Draft Status feature separately controls which version loads and has exceptions for some upload paths.",
+      "requirement": "Check two questions on every read. May this game use the asset? Which revision is live? Publishing a district must not implicitly expose an unapproved dependency. A leaked draft ID confers no access.",
+      "test": "With sign v2 live and v3 in review, an allowed game sees v2. A different game and a guest requesting the private draft receive no bytes. Block a release that references v3.",
+      "sources": [
+        { "file": "projects/assets/privacy.md", "from": 6, "to": 26 },
+        { "file": "projects/assets/draft-status.md", "from": 6, "to": 30 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "credit",
+      "area": "Assets",
+      "title": "Keep credit with the exact creation",
+      "owner": "Service",
+      "phase": "Public",
+      "status": "Proposed",
+      "roblox": "Roblox attributes in-game creations to their originating game and describes version-specific attribution. Rights Manager supports removal requests.",
+      "requirement": "Record creator credit by consent, source revision, permission to reuse and a reporting path. Maintain a reverse lookup from asset to live plots. Removal takes priority over republishing a previous revision.",
+      "test": "Withdraw a sign used on three blocks. Each shows a fallback on refresh and an old revision cannot bring the sign back. Explain that previously downloaded copies cannot be recalled.",
+      "sources": [
+        { "file": "projects/assets/in-experience-asset-creation.md", "from": 138, "to": 151 },
+        { "file": "production/publishing/rights-manager.md", "from": 6, "to": 14 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "contracts",
+      "area": "Developer tools",
+      "title": "Give agents a contract they can check",
+      "owner": "Tools",
+      "phase": "First",
+      "status": "Partial",
+      "roblox": "Roblox publishes an OpenAPI description for testing calls and generating clients. Its coding guide connects an existing editor and Git to Studio.",
+      "requirement": "Ship the same versioned schemas, examples, error paths and exit codes for people and agents. A developer should be able to add one feature without migrating the game or installing an agent framework.",
+      "test": "From a fresh checkout, discover the kit, validate a draft locally and submit a corrected copy. A bad cell should return a field path, code and limit in machine-readable output.",
+      "sources": [
+        { "file": "cloud/reference/openapi.md", "from": 6, "to": 12 },
+        { "file": "ai/coding-harness.md", "from": 6, "to": 9 }
+      ],
+      "implementation": [
+        "docs/llms.txt",
+        "tools/check-world.mjs",
+        "tools/create-world.mjs"
+      ]
+    },
+    {
+      "id": "delegation",
+      "area": "Developer tools",
+      "title": "Keep publisher credentials out of the agent",
+      "owner": "Tools",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Studio brokers Open Cloud requests and checks per-game permissions. The MCP client cannot grant itself new permissions. Upload folders and HTTP destinations have separate controls.",
+      "requirement": "Let a local tool hold a scoped grant. Expose inspect, validate, preview and propose operations. Bind approvals to the exact change. A player-supplied prompt cannot authorize a publish or reveal another game’s data.",
+      "test": "Give the agent a proposal-only session and a draft description that requests publication. The tool offers no publish capability. Its output and logs contain no credentials.",
+      "sources": [
+        { "file": "studio/mcp-open-cloud.md", "from": 10, "to": 24 },
+        { "file": "studio/mcp-open-cloud.md", "from": 74, "to": 105 },
+        { "file": "cloud-services/secrets.md", "from": 6, "to": 10 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "playtest",
+      "area": "Developer tools",
+      "title": "Test the journey, including the return",
+      "owner": "Tools",
+      "phase": "Optional",
+      "status": "Partial",
+      "roblox": "Roblox Studio MCP can start playtests, inspect output, capture frames and simulate player input. Studio data store access can touch live data if enabled.",
+      "requirement": "Keep fast URL checks. Add a repeatable playtest in an isolated profile with test saves, a visible arrival, a return trip, a failed destination and a structured record of the first failed step.",
+      "test": "Use a site with correct headers that never draws. Static checks pass, the playtest fails at first frame, and no production player record is touched.",
+      "sources": [
+        { "file": "studio/mcp.md", "from": 139, "to": 169 },
+        { "file": "cloud-services/data-stores/index.md", "from": 15, "to": 19 }
+      ],
+      "implementation": [
+        "tools/check-world.mjs",
+        "tests/guide.mjs",
+        "tests/network.mjs"
+      ]
+    },
+    {
+      "id": "release",
+      "area": "Developer tools",
+      "title": "Keep a stable play link between builds",
+      "owner": "Tools",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "Place publishing is asynchronous. Servers can keep running older code after a new version is available. Restoring a previous version creates a new one.",
+      "requirement": "Resolve a creator’s live link to a tested build. Keep active sessions on a compatible version until a checkpoint. Pin challenges and replays to their original rules. Make publish and rollback explicit.",
+      "test": "Open a live link, ship an incompatible update, then open the link again. The first game finishes normally. The new visit uses the new build. Earlier challenge scores stay separate.",
+      "sources": [
+        { "file": "cloud/guides/usage-place-publishing.md", "from": 6, "to": 10 },
+        { "file": "projects/update-games.md", "from": 6, "to": 10 },
+        { "file": "projects/version-history.md", "from": 53, "to": 59 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "operations",
+      "area": "Developer tools",
+      "title": "Make a failed operation safe to retry",
+      "owner": "Service",
+      "phase": "Public",
+      "status": "Partial",
+      "roblox": "Open Cloud documents throttling, rate-limit headers and handling HTTP 429. Asset creation can finish after the initial request has returned.",
+      "requirement": "Bound payloads, storage and outstanding requests by principal. Return retry guidance, stable operation IDs and idempotent writes. Give preview, upload and publish distinct budgets.",
+      "test": "Disconnect just after submitting an image. Retry under a rate limit, wait as instructed and retrieve exactly one proposal with no duplicate storage charge.",
+      "sources": [
+        { "file": "cloud/reference/rate-limits.md", "from": 23, "to": 31 },
+        { "file": "cloud/reference/rate-limits.md", "from": 61, "to": 63 },
+        { "file": "cloud/guides/usage-assets.md", "from": 327, "to": 339 }
+      ],
+      "implementation": [
+        "api/core.js",
+        "api/games.js",
+        "api/grants.js"
+      ]
+    },
+    {
+      "id": "audit",
+      "area": "Developer tools",
+      "title": "Show who changed the live game",
+      "owner": "Service",
+      "phase": "Public",
+      "status": "Proposed",
+      "roblox": "Activity History records what changed, who changed it and when. Roblox file workflows distinguish which system owns the authoritative copy.",
+      "requirement": "Record principal, delegated tool, target, previous and new revision, decision and time. Keep personal text and tokens out of general logs. Define whether Git or the service owns each object.",
+      "test": "Given a broken block in a live build, identify the approved revision and reviewing role. Show that a local-only edit never changed the published copy.",
+      "sources": [
+        { "file": "projects/activity-history.md", "from": 6, "to": 13 },
+        { "file": "projects/file-based-workflows.md", "from": 8, "to": 14 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "policy",
+      "area": "Safety",
+      "title": "Gate capabilities before showing content",
+      "owner": "Client",
+      "phase": "Public",
+      "status": "Proposed",
+      "roblox": "Roblox uses player policy signals and content ratings. Its questionnaire distinguishes content from other games, free-form creation, and models used during play from AI tools used only during development.",
+      "requirement": "Separate traveling, live previews, publishing free-form art, assembly from a kit and interacting with a model. Use minimal eligibility decisions. Let a client refuse remote content before loading it.",
+      "test": "Disable outside previews and public drawings for a restricted profile. The client requests neither resource. The local game and placement of permitted stock objects still work.",
+      "sources": [
+        { "file": "safety.md", "from": 37, "to": 40 },
+        { "file": "production/promotion/content-ratings.md", "from": 1043, "to": 1060 },
+        { "file": "production/promotion/content-ratings.md", "from": 1081, "to": 1096 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "combinations",
+      "area": "Safety",
+      "title": "Review the whole scene",
+      "owner": "Service",
+      "phase": "Public",
+      "status": "Proposed",
+      "roblox": "Roblox’s safety guide calls out artwork, structures and inappropriate combinations. Its ratings guide distinguishes free drawing from assembling existing 3D pieces.",
+      "requirement": "Render a composite preview from the actual kit. Review the scene together with individual textures and text. Start with invited builders and manual approval. Restrict free drawing separately.",
+      "test": "Arrange individually permitted tiles into a prohibited image. A reviewer can reject the full composition without removing the tiles from other games.",
+      "sources": [
+        { "file": "safety.md", "from": 9, "to": 15 },
+        { "file": "production/promotion/content-ratings.md", "from": 1043, "to": 1060 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "signs",
+      "area": "Safety",
+      "title": "Treat editable signs as communication",
+      "owner": "Service",
+      "phase": "Public",
+      "status": "Proposed",
+      "roblox": "Roblox calls out rapidly edited signs as a substitute for chat. Filtering applies to displayed text including stored or externally generated content.",
+      "requirement": "Filter visible titles, signs and imported text. Limit update frequency and add reporting. Keep arbitrary player chat disabled until its own safety requirements are met.",
+      "test": "Attempt rapid sign edits. Suppress the extra changes. Simulate filter failure and show a safe placeholder for a stored caption without blocking play.",
+      "sources": [
+        { "file": "chat/guidelines.md", "from": 35, "to": 54 },
+        { "file": "ui/text-filtering.md", "from": 14, "to": 31 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "moderation",
+      "area": "Safety",
+      "title": "Route a report to the responsible host",
+      "owner": "Service",
+      "phase": "Public",
+      "status": "Proposed",
+      "roblox": "Roblox exposes abuse statistics and ban histories with private and public reasons, durations and reversal. Its EU reporting guide describes challenges to moderation decisions.",
+      "requirement": "Let a player hide a door locally and report an exact game, plot or asset revision. Route reports to the right operator. Separate game bans, hosting removals and directory delisting, with a review path for each.",
+      "test": "Report a replaced sign using its old revision. The operator can locate it. A temporary suspension expires without becoming a network-wide ban. A reviewer can reverse a mistake.",
+      "sources": [
+        { "file": "safety.md", "from": 41, "to": 55 },
+        { "file": "production/bans.md", "from": 2, "to": 10 },
+        { "file": "production/publishing/dsa-ip-reporting.md", "from": 33, "to": 43 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "erasure",
+      "area": "Safety",
+      "title": "Know which copies a deletion reaches",
+      "owner": "Service",
+      "phase": "Public",
+      "status": "Partial",
+      "roblox": "Roblox combines deletion templates for known data store keys with creator notifications and webhooks for other systems.",
+      "requirement": "Inventory personal data by controller. Export and delete provider-held records, revoke access, notify opted-in independent hosts where appropriate and show what remains outside the provider’s control.",
+      "test": "Delete a test account with saves, uploaded art and an independent game account. The provider can account for its copies. A failed downstream notice is retried without claiming the remote account was erased.",
+      "sources": [
+        { "file": "cloud-services/data-stores/right-to-be-forgotten.md", "from": 6, "to": 17 },
+        { "file": "production/publishing/RTBF-and-creators.md", "from": 26, "to": 37 }
+      ],
+      "implementation": [
+        "api/auth.js",
+        "api/games.js",
+        "api/test/auth.test.js"
+      ]
+    },
+    {
+      "id": "challenge",
+      "area": "Playing together",
+      "title": "Make a single-player run shareable",
+      "owner": "Protocol",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox share links support launch data. Badges commemorate achievements and the destination can inspect join context.",
+      "requirement": "Publish the scenario, build, scoring rule and target together. Make links work for guests hours later. Mark self-reported scores as casual. A game must supply the starting state and result.",
+      "test": "A viewer opens the link after the creator leaves and plays the same track. After an incompatible physics update, keep the original or retire it clearly. Never mix the two boards.",
+      "sources": [
+        { "file": "production/promotion/share-links.md", "from": 6, "to": 28 },
+        { "file": "production/publishing/badges.md", "from": 3, "to": 8 },
+        { "file": "reference/engine/classes/Player.yaml", "from": 1691, "to": 1727 }
+      ],
+      "implementation": [
+        "worlds/rally/race.js",
+        "api/games.js"
+      ]
+    },
+    {
+      "id": "invite",
+      "area": "Playing together",
+      "title": "Make following a friend a choice",
+      "owner": "Client",
+      "phase": "Optional",
+      "status": "Partial",
+      "roblox": "Roblox checks whether an invitation is permitted before showing a prompt. Party membership can span multiple servers in one experience.",
+      "requirement": "Keep public play links, private party invitations and builder grants distinct. Show where a visit leads, what presence shares and how to leave. Joining a party grants no build access.",
+      "test": "Decline a follow request and continue playing. Join later, leave the party and verify that position updates stop. Paste the public entrance URL into a new profile and see no private membership.",
+      "sources": [
+        { "file": "production/promotion/invite-prompts.md", "from": 136, "to": 141 },
+        { "file": "reference/engine/classes/SocialService.yaml", "from": 202, "to": 213 }
+      ],
+      "implementation": [
+        "browser/party.js",
+        "api/party.js",
+        "tests/party.mjs"
+      ]
+    },
+    {
+      "id": "admit-party",
+      "area": "Playing together",
+      "title": "Get a group into the same session",
+      "owner": "Protocol",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "TeleportAsync restricts a group call to one experience and at most 50 players. A failed group teleport can produce separate events per player. Reserved servers and VIP servers have different routing.",
+      "requirement": "Let the destination offer a short-lived group reservation. Each player opts in and redeems an individual seat. Define what happens if only some members arrive. Provide a regroup point and release unused holds.",
+      "test": "Four people try to enter with three seats free. Nobody moves silently. After four seats open, drop the fourth connection. Its hold expires and the three arrivals can regroup or return.",
+      "sources": [
+        { "file": "reference/engine/classes/TeleportService.yaml", "from": 698, "to": 705 },
+        { "file": "reference/engine/classes/TeleportService.yaml", "from": 1110, "to": 1119 },
+        { "file": "projects/teleport-private-servers.md", "from": 6, "to": 10 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "overflow",
+      "area": "Playing together",
+      "title": "Offer a useful fallback for a full game",
+      "owner": "Service",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "Roblox matchmaking filters out ineligible servers before scoring matches. Memory store queues support temporary work and time-limited invisibility.",
+      "requirement": "Use an expiring queue only when a game advertises join support. Offer another heat or a solo challenge to late arrivals. The game server owns final admission and capacity.",
+      "test": "Invite 200 viewers into an eight-seat race with the creator already seated. Admit at most seven more. A reconnect must not consume another seat. The rest see an honest wait or alternative.",
+      "sources": [
+        { "file": "matchmaking/index.md", "from": 10, "to": 20 },
+        { "file": "cloud-services/memory-stores/queue.md", "from": 8, "to": 21 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "simulation",
+      "area": "Playing together",
+      "title": "Leave simulation authority with the game",
+      "owner": "Game",
+      "phase": "First",
+      "status": "Working",
+      "roblox": "Roblox runs a client and server for each game. Its server authority model can use prediction for responsiveness.",
+      "requirement": "Door may exchange presence and input for a handoff. Keep movement, physics, combat, rewards and competitive scores under the destination’s rules. Never imply that installing Door synchronizes a single-player game.",
+      "test": "Fly in Sky Garden, enter Azure Coast and then race. Neither destination inherits flight. A party location marker cannot move another player’s car.",
+      "sources": [
+        { "file": "projects/client-server.md", "from": 7, "to": 13 },
+        { "file": "projects/server-authority/index.md", "from": 6, "to": 12 }
+      ],
+      "implementation": [
+        "PROTOCOL.md",
+        "api/party.js",
+        "worlds/rally/track.js",
+        "tests/network.mjs"
+      ]
+    },
+    {
+      "id": "recommendations",
+      "area": "Discovery",
+      "title": "Let a creator curate the next door",
+      "owner": "Game",
+      "phase": "Optional",
+      "status": "Partial",
+      "roblox": "Roblox distinguishes platform discovery from in-game recommendations. Creators can surface other games and measure impressions and quality actions separately.",
+      "requirement": "Start with exits chosen by the game owner and direct player bookmarks. Allow optional directories later. Keep sponsored placements labeled. A recommendation must never auto-travel or expose a player profile.",
+      "test": "Turn the directory off. A published URL and existing exit still work. Decline a suggestion and stay in the same game.",
+      "sources": [
+        { "file": "production/recommendation.md", "from": 6, "to": 16 },
+        { "file": "discovery.md", "from": 11, "to": 30 }
+      ],
+      "implementation": [
+        "browser/player.js",
+        "sdk/door.js",
+        "tests/links.mjs"
+      ]
+    },
+    {
+      "id": "conversion",
+      "area": "Discovery",
+      "title": "Measure a playable arrival",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox tracks funnel stages, repeat visits by cohort and qualified play. Some share-link analytics include authenticated users only.",
+      "requirement": "With consent, separate link opens, ready frames, first control, completion and return. Distinguish guest traffic and unknown outcomes. Count a click only when the destination has no integration.",
+      "test": "Send test visits that stop at loading, fail, open an ordinary site and finish a run. Only the completed run counts as a finish. Exclude preview frames and duplicate retries.",
+      "sources": [
+        { "file": "production/analytics/funnel-events.md", "from": 6, "to": 19 },
+        { "file": "production/analytics/retention.md", "from": 8, "to": 24 },
+        { "file": "discovery.md", "from": 80, "to": 86 },
+        { "file": "production/promotion/share-links.md", "from": 64, "to": 68 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "reports",
+      "area": "Discovery",
+      "title": "Turn a playtest into a reproducible fix",
+      "owner": "Tools",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "The Play Session Query API helps diagnose crashes and platform-specific issues. Roblox also collects feedback and compact summaries for some out-of-memory failures.",
+      "requirement": "Offer an opt-in report with build, kit, plot revision, checkpoint and a bounded diagnostic. Give the coding agent a test fixture. Keep free text as untrusted feedback. Input playback needs explicit game support.",
+      "test": "Report a stuck player at market revision 8. Reproduce it after revision 9 goes live without sending personal saves, chat or credentials to the agent.",
+      "sources": [
+        { "file": "cloud/guides/play-sessions.md", "from": 3, "to": 13 },
+        { "file": "production/analytics/feedback.md", "from": 6, "to": 16 },
+        { "file": "production/analytics/crashes.md", "from": 3, "to": 12 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "return",
+      "area": "Discovery",
+      "title": "Bring players back on their terms",
+      "owner": "Service",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "Roblox supports event destinations, reminders and a per-experience notification opt-in check.",
+      "requirement": "Offer a per-game opt-in for a new district, rematch or creator playtest. Include the sender, destination, expiry and unsubscribe option. A play link alone never opts someone in.",
+      "test": "Follow one event, turn reminders off before it starts and verify no alert is sent. Opening an expired link offers the game’s public entrance.",
+      "sources": [
+        { "file": "production/promotion/experience-events.md", "from": 33, "to": 37 },
+        { "file": "production/promotion/experience-events.md", "from": 108, "to": 111 },
+        { "file": "production/promotion/experience-notifications.md", "from": 194, "to": 202 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "language",
+      "area": "Discovery",
+      "title": "Translate the trust decisions",
+      "owner": "Client",
+      "phase": "Public",
+      "status": "Proposed",
+      "roblox": "Roblox distinguishes the source language of a game from supported translations.",
+      "requirement": "Give the client control of localized consent, error, reporting and handoff text. Preserve the real origin and identity of the destination across languages. Game authors own translations of their world content.",
+      "test": "Use a long translated game title on a narrow phone. The target origin, refusal option and return action remain legible and accessible.",
+      "sources": [
+        { "file": "production/localization/index.md", "from": 6, "to": 12 },
+        { "file": "production/localization/index.md", "from": 23, "to": 27 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "products",
+      "area": "Economy",
+      "title": "Model what a purchase gives someone",
+      "owner": "Game",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "Roblox separates one-time passes, repeatable developer products and renewable subscriptions. Each has a different lifecycle.",
+      "requirement": "Allow a game to recognize time-limited access, a permanent right or a consumable separately. Keep the issuer and game attached. Cosmetics and player-submitted scores must never act as proof of payment.",
+      "test": "Use a ticket twice, renew a monthly benefit and let it lapse. The consumable is spent once, the subscription expires and a permanent pass remains.",
+      "sources": [
+        { "file": "production/monetization/passes.md", "from": 3, "to": 8 },
+        { "file": "production/monetization/developer-products.md", "from": 6, "to": 10 },
+        { "file": "production/monetization/subscriptions.md", "from": 6, "to": 13 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "receipt",
+      "area": "Economy",
+      "title": "Grant each paid benefit once",
+      "owner": "Service",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "Roblox distinguishes the purchase prompt from a receipt. ProcessReceipt may run on two servers for the same purchase. Acknowledgment can fail after the benefit is granted.",
+      "requirement": "Keep a server-side record keyed by payment issuer and purchase ID. Atomically record a verified receipt and its grant or use a recoverable equivalent. Reconcile reversals.",
+      "test": "Deliver the same receipt concurrently to two servers, lose one acknowledgment and retry. The user receives one item. A supported refund changes the correct entitlement once.",
+      "sources": [
+        { "file": "production/monetization/developer-products.md", "from": 166, "to": 170 },
+        { "file": "reference/engine/classes/MarketplaceService.yaml", "from": 2354, "to": 2386 },
+        { "file": "production/monetization/paid-access-local-currency.md", "from": 70, "to": 75 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "restricted-sales",
+      "area": "Economy",
+      "title": "Leave high-risk purchases out of the core",
+      "owner": "Game",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "Roblox documents numerical odds disclosures and per-player restrictions on paid random items. Its policy service exposes separate flags for trading and random purchases.",
+      "requirement": "Defer paid randomness and cross-game trading. Any later seller must meet the relevant policy, refund and disclosure requirements independently. Treat a missing eligibility decision as unavailable.",
+      "test": "A game can offer ordinary free play when a policy service is down. It cannot convert a cosmetic reward into a paid draw through a deep link.",
+      "sources": [
+        { "file": "production/monetization/paid-random-items.md", "from": 40, "to": 46 },
+        { "file": "production/monetization/paid-random-items.md", "from": 78, "to": 85 },
+        { "file": "reference/engine/classes/PolicyService.yaml", "from": 90, "to": 96 },
+        { "file": "reference/engine/classes/PolicyService.yaml", "from": 114, "to": 120 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "payouts",
+      "area": "Economy",
+      "title": "Keep hosting separate from selling",
+      "owner": "Service",
+      "phase": "Later",
+      "status": "Proposed",
+      "roblox": "Roblox Marketplace describes seller and in-game commissions. Its exchange program distinguishes eligible creators and earned balances.",
+      "requirement": "Start with hosted creations and explicit credit. Only add sales once the operator can verify rights, record agreed splits, handle refunds and disputes, and explain what each contributor is owed.",
+      "test": "A player submits a sign for free display. No permission to sell follows. Simulate a later licensed sale and refund, and reconcile both contributors’ records before payout.",
+      "sources": [
+        { "file": "marketplace/marketplace-fees-and-commissions.md", "from": 6, "to": 13 },
+        { "file": "production/monetization/developer-exchange.md", "from": 3, "to": 16 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "independent",
+      "area": "Open platform",
+      "title": "Stay playable without a central operator",
+      "owner": "Protocol",
+      "phase": "First",
+      "status": "Working",
+      "roblox": "Roblox bundles the engine, hosting, storage, realtime play, localization and payment processing.",
+      "requirement": "Publish a discoverable game URL on the creator’s own host. Guest travel between compatible games needs no account, central directory, blockchain or call to a shared operator. Each game should also start on its own.",
+      "test": "Stop the reference account service. Enter a compatible game on another origin and return. Stop the central browser and load each independently hosted game’s own URL.",
+      "sources": [
+        { "file": "platform.md", "from": 9, "to": 26 },
+        { "file": "projects/index.md", "from": 6, "to": 12 }
+      ],
+      "implementation": [
+        "PROTOCOL.md",
+        "tools/build-sites.mjs",
+        "tests/network.mjs",
+        ".github/workflows/compose.yml"
+      ]
+    },
+    {
+      "id": "engines",
+      "area": "Open platform",
+      "title": "Offer different integration depths",
+      "owner": "Tools",
+      "phase": "First",
+      "status": "Partial",
+      "roblox": "Roblox’s Unreal guide distinguishes Actors and Parts, including their physics defaults. Cross-platform actions can have device-specific bindings.",
+      "requirement": "Start with a normal link from an existing trigger. Add a data loader for districts. Only implement the live camera and input protocol when a game can run in the chosen client. Never require engine conversion for an exit.",
+      "test": "Follow a link from a standalone web game and an Unreal Launch URL action. The destination works without access to either game loop. Test live browser crossing separately.",
+      "sources": [
+        { "file": "unreal.md", "from": 19, "to": 30 },
+        { "file": "projects/cross-platform.md", "from": 14, "to": 26 }
+      ],
+      "implementation": [
+        "sdk/door.js",
+        "examples/starter/play/main.js",
+        "PROTOCOL.md"
+      ]
+    },
+    {
+      "id": "compatibility",
+      "area": "Open platform",
+      "title": "Test two independent implementations",
+      "owner": "Protocol",
+      "phase": "Optional",
+      "status": "Partial",
+      "roblox": "Roblox documents stability and deprecation metadata. Tests for some forms of teleportation differ from production and are limited to one experience.",
+      "requirement": "Publish versioned messages, positive and negative fixtures, and required fallback behavior. Unknown optional features must leave the basic route usable. Reject unsupported mandatory semantics before loading private content.",
+      "test": "Run the same fixtures against a second independently written client. Check malformed descriptions, a newer optional property, an unsupported major version, an unavailable provider and a return trip.",
+      "sources": [
+        { "file": "cloud/reference/openapi.md", "from": 18, "to": 32 },
+        { "file": "projects/teleport.md", "from": 171, "to": 187 }
+      ],
+      "implementation": [
+        "tests/sdk.test.js",
+        "tests/world.test.js",
+        "ROADMAP.md"
+      ]
+    },
+    {
+      "id": "provider-change",
+      "area": "Open platform",
+      "title": "Make switching hosts an explicit operation",
+      "owner": "Service",
+      "phase": "Public",
+      "status": "Partial",
+      "roblox": "Roblox can preserve game IDs and URLs through a transfer, yet asset access and API credentials may need changes. Its scoped user model treats identity as domain-specific.",
+      "requirement": "Export versioned layouts, attribution, permissions and dependency references. Verify a replacement publisher independently. Changing a host or identity provider cannot silently transfer player grants or asset licenses.",
+      "test": "Restore a city under a second operator. Local layouts still resolve. Restricted assets stay locked pending authorization and a matching account name cannot inherit the old player’s saves.",
+      "sources": [
+        { "file": "projects/game-ownership-transfer.md", "from": 10, "to": 21 },
+        { "file": "projects/game-ownership-transfer.md", "from": 60, "to": 66 },
+        { "file": "players/users.md", "from": 55, "to": 61 }
+      ],
+      "implementation": [
+        "api/games.js",
+        "browser/provider.js",
+        "ROADMAP.md"
+      ]
+    },
+    {
+      "id": "dependencies",
+      "area": "Open platform",
+      "title": "Publish a complete, loadable revision",
+      "owner": "Service",
+      "phase": "Optional",
+      "status": "Proposed",
+      "roblox": "Roblox warns that the ability to share a package does not imply permission for all of its restricted dependencies.",
+      "requirement": "Resolve the kit, every referenced asset version, permissions and required features before switching a live revision. Fetch public content without forwarding player credentials. Preserve the last playable copy on ordinary network failure.",
+      "test": "Withdraw one required texture after a proposal is approved but before release. Activation fails with the dependency ID. A clean device still sees a complete prior release or the game’s built-in fallback.",
+      "sources": [
+        { "file": "projects/assets/packages.md", "from": 172, "to": 178 },
+        { "file": "projects/assets/draft-status.md", "from": 162, "to": 174 }
+      ],
+      "implementation": []
+    },
+    {
+      "id": "appearance",
+      "area": "Players",
+      "title": "Let a game translate a player’s look",
+      "owner": "Game",
+      "phase": "Later",
+      "status": "Partial",
+      "roblox": "Roblox’s avatar editor requests permission for inventory access and offers an explicit save flow for outfits.",
+      "requirement": "Offer an optional color, emblem or approved cosmetic reference. The game maps it to a local outfit or vehicle. Never require a shared skeleton, inventory dump or ability to render arbitrary remote models.",
+      "test": "Apply one approved emblem to a character’s jacket and a car. Deny further sharing and see the game’s default appearance. Neither avatar gains a gameplay ability.",
+      "sources": [
+        { "file": "players/avatar-editor.md", "from": 6, "to": 21 },
+        { "file": "players/avatar-editor.md", "from": 145, "to": 155 }
+      ],
+      "implementation": [
+        "browser/player.js",
+        "worlds/rally/race.js"
+      ]
+    }
+  ]
+}
