@@ -82,7 +82,8 @@ for (const id of targets) {
   )
   cpSync('sdk', dir + '/sdk', { recursive: true })
   if (id === 'browser') {
-    cpSync('docs', dir + '/docs', { recursive: true })
+    const { buildGuide } = await import('./build-guide.mjs')
+    await buildGuide(dir + '/docs', client, sites.rally)
     continue
   }
   mkdirSync(dir + '/.well-known', { recursive: true })

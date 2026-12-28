@@ -1,0 +1,36 @@
+import { cpSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { build } from 'vite'
+import { starterFiles } from './create-world.mjs'
+
+// The unbuilt site works as static HTML. Add the ZIP button to the local
+// demo and downloadable guide, always using this checkout's actual SDK.
+export async function buildGuide(dir, client, rally) {
+  cpSync('docs', dir, { recursive: true })
+  const assets = dir + '/assets'
+  copyFileSync('node_modules/fflate/LICENSE', assets + '/fflate-LICENSE.txt')
+  await build({
+    configFile: false,
+    publicDir: false,
+    logLevel: 'warn',
+    define: { __DOOR_FILES__: JSON.stringify(starterFiles(client)) },
+    build: {
+      lib: {
+        entry: 'tools/pack-starter.js',
+        name: 'DoorStarter',
+        formats: ['iife'],
+        fileName: () => 'starter.js',
+      },
+      outDir: assets,
+      emptyOutDir: false,
+    },
+  })
+  const start = dir + '/start/index.html'
+  const html = readFileSync(start, 'utf8')
+    .replace('<!-- starter bundle -->', '<script src="../assets/starter.js" defer></script>')
+    .replaceAll('http://localhost:8083/#start', rally + '#start')
+  writeFileSync(start, html)
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await buildGuide('dist/guide', 'http://localhost:8080', 'http://localhost:8083/')
+}

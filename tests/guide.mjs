@@ -1,8 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { once } from 'node:events'
+import { pathToFileURL } from 'node:url'
+import { strFromU8, unzipSync } from 'fflate'
+import { starterFiles } from '../tools/create-world.mjs'
+import { checkWorld } from '../tools/check-world.mjs'
 import { parseManifest } from '../browser/manifest.js'
-import { launch, client } from './web.mjs'
+import { launch, client, games } from './web.mjs'
 
 test('the developer site generates a valid manifest and stays usable on a phone', async (t) => {
   const browser = await launch(t)
@@ -67,3 +74,61 @@ test('the developer site generates a valid manifest and stays usable on a phone'
   }
   assert.deepEqual(errors, [])
 })
+
+test(
+  'the downloaded starter works on its own and lets a player walk into Rally and back',
+  { timeout: 80000 },
+  async (t) => {
+    const browser = await launch(t)
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 } })
+    page.setDefaultTimeout(25000)
+    const errors = []
+    page.on('pageerror', (err) => errors.push(err.message))
+    await page.goto(client + 'docs/start/')
+    await page.locator('#game-name').fill('My pier')
+    assert.equal(await page.locator('#target').inputValue(), games[2] + '#start')
+    await page.locator('#target').fill('https://wrong.example/#123')
+    assert.equal(await page.locator('#starter').isDisabled(), true)
+    await page.locator('#target').fill(games[2] + '#start')
+    const pending = page.waitForEvent('download')
+    await page.locator('#starter').click()
+    const zip = await pending
+    assert.equal(zip.suggestedFilename(), 'Door-starter.zip')
+    const files = unzipSync(await readFile(await zip.path()))
+    const expected = starterFiles(new URL(client).origin)
+    expected['.well-known/door.json'] = (await page.locator('#manifest-code').textContent()) + '\n'
+    assert.deepEqual(Object.keys(files).sort(), Object.keys(expected).sort())
+    const dir = await mkdtemp(join(tmpdir(), 'guide-game-'))
+    t.after(() => rm(dir, { recursive: true, force: true }))
+    for (const [name, source] of Object.entries(expected)) {
+      assert.equal(strFromU8(files[name]), source)
+      const path = join(dir, name)
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, files[name])
+    }
+    const { server } = await import(pathToFileURL(join(dir, 'serve.mjs')))
+    const site = server().listen(0, '127.0.0.1')
+    t.after(() => site.close())
+    await once(site, 'listening')
+    const url = 'http://localhost:' + site.address().port + '/'
+    const { visit } = await checkWorld(url, client)
+    await page.goto(url)
+    await page.getByRole('heading', { name: 'My pier' }).waitFor()
+    await page.getByRole('link', { name: 'Open in Door' }).click()
+    await page.waitForURL(visit)
+    const waitFor = (id, value) =>
+      page.waitForFunction(([id, value]) => document.getElementById(id).textContent === value, [id, value])
+    await waitFor('title', 'My pier')
+    for (const world of ['Neon Rally', 'My pier']) {
+      if (world === 'My pier') await page.keyboard.press('t')
+      await waitFor('destination', world)
+      await page.keyboard.down('w')
+      try {
+        await waitFor('title', world)
+      } finally {
+        await page.keyboard.up('w')
+      }
+    }
+    assert.deepEqual(errors, [])
+  },
+)

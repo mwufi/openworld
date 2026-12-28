@@ -998,3 +998,22 @@ input[aria-invalid='true'] {
     transition: none;
   }
 }
+.cli {
+  margin: 22px 0;
+  padding: 15px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.cli summary {
+  font-weight: 750;
+  cursor: pointer;
+  color: var(--blue);
+}
+.cli p:last-child {
+  margin-bottom: 0;
+}
+#starter:disabled {
+  opacity: 0.48;
+  cursor: default;
+  transform: none;
+}

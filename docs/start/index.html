@@ -13,6 +13,7 @@
     <link rel="preload" as="font" href="../assets/manrope.woff2" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="../site.css" />
     <script src="../site.js" defer></script>
+    <!-- starter bundle -->
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -146,6 +147,28 @@ npm run example</code></pre>
   ]
 }</code></pre>
             </section>
+            <button type="button" id="starter" class="btn filled" hidden>Download this game ↓</button>
+            <p class="tip" id="starter-tip" hidden>
+              Unzip the game, run <code>node serve.mjs</code> in its folder and open
+              <a href="http://localhost:8086/" target="_blank" rel="noopener">localhost:8086</a>. Choose
+              <strong>Open in Door</strong> and hold <kbd>W</kbd> to cross.
+            </p>
+            <details class="cli">
+              <summary>Generate the starter from a checkout</summary>
+              <p>With Node 24, create a new folder and run the game. No npm install is needed.</p>
+              <section class="snippet" aria-label="Create a game">
+                <div class="bar">
+                  <span>Terminal</span><button type="button" data-copy="create-game">Copy</button>
+                </div>
+                <pre tabindex="0"><code id="create-game">npm run create:world -- ../pier
+node ../pier/serve.mjs</code></pre>
+              </section>
+              <p>
+                Go to <a href="http://localhost:8086/" target="_blank" rel="noopener">localhost:8086</a> and
+                select <strong>Open in Door</strong>. This uses the default Pier manifest. To use your own,
+                supply the downloaded file path after <code>../pier</code> when creating the folder.
+              </p>
+            </details>
             <p>
               At <code>https://play.example/game/</code>, serve this file as
               <code>/game/.well-known/door.json</code> with anonymous CORS, for example

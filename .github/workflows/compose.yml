@@ -13,6 +13,9 @@ on:
       - tools/export.sh
       - tools/site.conf
       - tools/build-sites.mjs
+      - tools/build-guide.mjs
+      - tools/create-world.mjs
+      - tools/pack-starter.js
       - tests/network.mjs
       - tests/occlusion.mjs
       - tests/identity.mjs
