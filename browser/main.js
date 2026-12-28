@@ -126,6 +126,10 @@ const ui = {
         document.createTextNode(text),
       )
     }
+    if ($('action').lastElementChild.textContent !== peer.action) {
+      $('action').hidden = !peer.action
+      $('action').lastElementChild.textContent = peer.action
+    }
     if ($('stats').textContent !== peer.stats) $('stats').textContent = peer.stats
     if ($('inspect').getAttribute('aria-pressed') !== String(nav.inspect))
       $('inspect').setAttribute('aria-pressed', String(nav.inspect))

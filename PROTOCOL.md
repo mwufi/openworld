@@ -72,6 +72,8 @@ requestAnimationFrame(tick)
 
 Use the supplied pose exactly in previews. In active play, the browser owns looking and FOV. Your simulation owns position, speed, collisions and abilities. `forward`, `side` and `lift` range from −1 to 1, positive forward, right and up. `action` latches **E** until consumed. `inspect` tracks **V**. A game can advertise `movement`, `flight`, `inspect` and an arrival `hint`. Use `door.on('enter', fn)` to place an existing character and `door.on('leave', fn)` to clear private displays. Other events include `reset`, `player`, `suspend` and `stay`.
 
+An active game can change the **E** label by passing a third argument to `present`, for example `door.present(pose, '', 'Ride lift')`. Omit it to restore the label from `ready`. Keep it to 18 characters. Older browsers keep the initial label, so explain important actions in the game too.
+
 Use `door.addDoor({ id: 'west', x: -6, yaw: Math.PI / 2, href: 'https://other.example/' })` to add or replace an exit at runtime. Remove it with `door.removeDoor('west')`. The game draws the frame and decides when its player can reach the exit.
 
 ## Align the cameras
@@ -106,7 +108,7 @@ On iframe load the browser sends `{ type: 'connect', protocol: 'doorway/2' }` vi
 | Browser → game | `activate` | Start at `pose` with `doors`, optional `reset`, `player` and `bag`. |
 | Browser → game | `input` | Read axes, yaw, pitch, FOV, `action`, `inspect`, `paused` and `occluded`. |
 | Browser → game | `doors` | Replace local geometry, traversable IDs in `open` and visible cutout IDs in `views`. |
-| Game → browser | `frame` | Return `pose`, boolean `active` and optional `stats`. First preview frame opens the door. |
+| Game → browser | `frame` | Return `pose`, boolean `active` and optional `stats` and `action` label. First preview frame opens the door. |
 | Game → browser | `cross` | Send `door` and `pose` once. Wait for `stay` with corrected pose, or a new visit. |
 | Browser → game | `suspend` | Stop drawing, clear controls and forget player information. |
 | Game → browser | `register` or `remove` | Supply a `door` definition or its `id`, respectively. |

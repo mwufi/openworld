@@ -72,7 +72,7 @@ export function createDoor() {
       waiting = true
       return true
     },
-    present(pose, stats = '') {
+    present(pose, stats = '', action) {
       if (!door.visible || waiting || !validPose(pose)) return
       door.pose = pose
       if (door.active) {
@@ -84,7 +84,9 @@ export function createDoor() {
           Object.assign(pose, world({ ...p, z: 0.04 }, d))
         }
       }
-      send({ type: 'frame', visit, pose, stats: String(stats).slice(0, 96), active: door.active })
+      const frame = { type: 'frame', visit, pose, stats: String(stats).slice(0, 96), active: door.active }
+      if (door.active && typeof action === 'string') frame.action = action
+      send(frame)
     },
   }
   function emit(event, value) {

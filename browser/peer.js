@@ -69,6 +69,7 @@ export class Peer {
   }
   activate(pose, options) {
     this.phase = 'active'
+    this.action = this.defaultAction
     this.visit++
     this.painted = false
     this.lastSeen = performance.now()
@@ -83,7 +84,7 @@ export class Peer {
       try {
         this.engine = short(m.engine)
         this.movement = m.movement ? short(m.movement, 14) : 'Walk'
-        this.action = m.action ? short(m.action) : ''
+        this.defaultAction = this.action = m.action ? short(m.action) : ''
         this.inspect = m.inspect ? short(m.inspect) : ''
         this.flight = m.flight === true
         this.cutout = m.composite === 'cutout'
@@ -115,6 +116,16 @@ export class Peer {
       this.lastSeen = performance.now()
       this.painted = true
       this.stats = typeof m.stats === 'string' ? m.stats.slice(0, 96) : ''
+      if (m.active) {
+        this.action = this.defaultAction
+        if (m.action) {
+          try {
+            this.action = short(m.action, 18)
+          } catch {
+            // A malformed hint must not interrupt play.
+          }
+        }
+      }
       this.browser.present(this, m.pose)
     } else if (this.phase === 'active') {
       if (m.type === 'cross') this.browser.cross(this, m)

@@ -102,3 +102,15 @@ test('a door can be crossed without cutting a hole for a missing preview', (t) =
   send('preview', 3, { pose })
   assert.equal(api.hasView('door'), false)
 })
+
+test('only an active player can see a temporary action label', (t) => {
+  const { api, messages, send } = connect(t)
+  send('preview', 1, { pose })
+  api.present(pose, '', 'Ride lift')
+  assert.equal(messages.at(-1).action, undefined)
+  send('activate', 2, { pose })
+  api.present(pose, '', 'Ride lift')
+  assert.equal(messages.at(-1).action, 'Ride lift')
+  api.present(pose)
+  assert.equal(messages.at(-1).action, undefined)
+})
