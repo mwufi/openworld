@@ -83,6 +83,7 @@ export class Media {
     return this.cleaning
   }
   async sweep() {
+    const failures = []
     const keys = this.repo.all(
       `SELECT DISTINCT project,hash FROM media
       WHERE NOT EXISTS (SELECT 1 FROM projects WHERE id=media.project) OR renderer<>?`,
@@ -97,7 +98,14 @@ export class Media {
         hash,
         renderer,
       )
-      if (!live) await this.store.remove(id, hash)
+      if (!live) {
+        try {
+          await this.store.remove(id, hash)
+        } catch (error) {
+          failures.push(error)
+          continue
+        }
+      }
       this.repo.run(
         `DELETE FROM media WHERE project=? AND hash=? AND
         (NOT EXISTS (SELECT 1 FROM projects WHERE id=media.project) OR renderer<>?)`,
@@ -105,6 +113,10 @@ export class Media {
         hash,
         renderer,
       )
+    }
+    if (failures.length) {
+      const count = failures.length
+      throw new AggregateError(failures, `Couldn’t remove ${count} cached preview${count === 1 ? '' : 's'}.`)
     }
   }
   async drain() {

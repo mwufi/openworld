@@ -49,6 +49,67 @@ async function setup(t, opts = {}) {
   return { repo, media, get, dir, id, ownerKey, path: '/v1/projects/' + id }
 }
 
+function previews(t, objects, draw = (_, file) => Buffer.from(file)) {
+  const repo = new Repository(':memory:')
+  t.after(() => repo.close())
+  const { id, ownerKey } = repo.create({})
+  const media = new Media(repo, objects, { draw })
+  return { repo, media, scene: repo.read(id), remove: () => repo.remove(id, ownerKey) }
+}
+
+test('cleanup tries every object and retries only failed removals', async (t) => {
+  const attempts = []
+  const failure = Error('Storage unavailable')
+  const { repo, media, scene, remove } = previews(t, {
+    put() {},
+    async remove(id, hash) {
+      attempts.push(hash)
+      if (attempts.length === 1) throw failure
+    },
+  })
+  for (const file of ['poster.png', 'tour.mp4', 'assets/sign.png']) await media.get(scene, file)
+  remove()
+  await assert.rejects(media.purge(), { name: 'AggregateError', errors: [failure] })
+  assert.equal(new Set(attempts).size, 3)
+  assert.deepEqual(repo.all('SELECT hash FROM media').map((row) => row.hash), [attempts[0]])
+  await media.purge()
+  assert.deepEqual(attempts.slice(3), [attempts[0]])
+  assert.equal(repo.one('SELECT count(*) AS n FROM media').n, 0)
+})
+
+test('deletion blocks pending previews and keeps an unfinished upload tracked for cleanup', async (t) => {
+  const uploading = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  const stored = new Set()
+  const { repo, media, scene, remove } = previews(
+    t,
+    {
+      async put(id, hash) {
+        uploading.resolve()
+        await finish.promise
+        stored.add(hash)
+      },
+      remove(id, hash) {
+        stored.delete(hash)
+      },
+    },
+    (_, file) => (file === 'poster.png' ? Buffer.from(file) : finish.promise),
+  )
+  const pending = ['poster.png', 'poster.png', 'assets/sign.png'].map((file) =>
+    assert.rejects(media.get(scene, file), { status: 404 }),
+  )
+  await uploading.promise
+  remove()
+  await media.purge()
+  finish.resolve(Buffer.from('sign'))
+  await Promise.all(pending)
+  assert.equal(stored.size, 1)
+  assert.deepEqual(repo.all('SELECT hash FROM media').map((row) => row.hash), [...stored])
+  await media.purge()
+  assert.equal(stored.size, 0)
+  assert.equal(repo.one('SELECT count(*) AS n FROM media').n, 0)
+})
+
 test('one version renders once, supports seeking and can be removed from storage', async (t) => {
   let renders = 0
   const {
