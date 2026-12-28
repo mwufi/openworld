@@ -15,19 +15,28 @@ const paths = new Map([
 
 export function server() {
   return createServer(async (req, res) => {
-    const file = paths.get(req.url.split('?')[0])
+    const url = req.url.split('?')[0]
+    const clip = /^\/[\w-]{1,60}\/(?:cover\.jpg|tour\.mp4)$/.test(url)
+    const file = clip ? url.slice(1) : paths.get(url)
     if (!file) return res.writeHead(404).end()
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return res.writeHead(405).end()
     try {
       const data = await readFile(new URL(file, import.meta.url))
-      const type = file.endsWith('.html')
-        ? 'text/html'
-        : file.endsWith('.json')
-          ? 'application/json'
-          : 'text/javascript'
-      if (type === 'application/json') res.setHeader('Access-Control-Allow-Origin', '*')
-      res.setHeader('Content-Type', type + '; charset=utf-8')
+      const type = clip
+        ? file.endsWith('.jpg')
+          ? 'image/jpeg'
+          : 'video/mp4'
+        : file.endsWith('.html')
+          ? 'text/html'
+          : file.endsWith('.json')
+            ? 'application/json'
+            : 'text/javascript'
+      if (type === 'application/json' || clip) res.setHeader('Access-Control-Allow-Origin', '*')
+      if (req.method === 'OPTIONS') return res.writeHead(204).end()
+      res.setHeader('Content-Type', type + (clip ? '' : '; charset=utf-8'))
+      res.setHeader('Content-Length', data.length)
       res.setHeader('Cache-Control', 'no-cache')
-      res.end(data)
+      res.end(req.method === 'HEAD' ? undefined : data)
     } catch {
       res.writeHead(404).end()
     }

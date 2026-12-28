@@ -9,6 +9,7 @@
 - To link ordinary HTML, set mode to "link". Door asks the player before opening a new tab. This is not a walk-through preview.
 - To receive travelers, publish a manifest and implement the camera and input loop below. A transparent live opening is optional.
 - Declare hard requirements only, e.g. "requires":["webgl2","wasm"]. The reference viewer can also check "webgpu" and the "gpu" acceleration hint. Add "preview":{"poster":"./preview/cover.webp","video":"./preview/tour.mp4"} for visitors who can't launch the game. Use game-origin media with anonymous CORS. See the protocol for limits.
+- To record a trusted game you control, use npm run record:preview -- http://localhost:8086/ ../pier/clip in the checkout with Chromium and FFmpeg. Review the result and merge clip/preview.json into .well-known/door.json. Use --attach to update a matching manifest automatically. Only run trusted builds on an isolated worker. Never run submitted scripts or arbitrary links on a shared server.
 - For sign-in on an ordinary website, skip the game protocol. Use the separate login helper and verify the ticket on your backend. Request identity only on player intent.
 
 ## Reference files

@@ -27,6 +27,8 @@
     "example": "node tools/example.mjs",
     "create:world": "node tools/create-world.mjs",
     "check:world": "node tools/check-world.mjs",
+    "record:preview": "node tools/record-preview.mjs",
+    "test:record": "node --test tests/recording.mjs",
     "check:workshop": "node tools/check-workshop.mjs",
     "workshop": "node tools/workshop.mjs",
     "test:coast": "node --test tests/coast.mjs",

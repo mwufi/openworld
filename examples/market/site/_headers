@@ -5,5 +5,8 @@
 /preview/*
   Access-Control-Allow-Origin: *
 
+/clip/*
+  Access-Control-Allow-Origin: *
+
 /index.html
   Content-Security-Policy: frame-ancestors 'none'

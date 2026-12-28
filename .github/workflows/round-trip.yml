@@ -30,6 +30,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
+          npm run test:record
           npm ci --prefix workshop
           npm test --prefix workshop
           npm run build:workshop -- --editor

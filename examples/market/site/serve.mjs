@@ -11,6 +11,7 @@ const types = {
   woff2: 'font/woff2',
   svg: 'image/svg+xml',
   png: 'image/png',
+  jpg: 'image/jpeg',
   mp4: 'video/mp4',
   webp: 'image/webp',
 }
@@ -22,10 +23,11 @@ export function server() {
     let path = req.url.split('?')[0]
     if (path === '/' || path === '/play/') path += 'index.html'
     const type = types[path.split('.').at(-1)]
-    if (!allowed.test(path) || typeof type !== 'string') return res.writeHead(404).end()
+    const clip = /^\/[\w-]{1,60}\/(?:cover\.jpg|tour\.mp4)$/.test(path)
+    if ((!clip && !allowed.test(path)) || typeof type !== 'string') return res.writeHead(404).end()
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return res.writeHead(405).end()
     if (path === '/index.html') res.setHeader('Content-Security-Policy', "frame-ancestors 'none'")
-    if (path === '/.well-known/door.json' || path.startsWith('/preview/')) {
+    if (clip || path === '/.well-known/door.json' || path.startsWith('/preview/')) {
       res.setHeader('Access-Control-Allow-Origin', '*')
     }
     if (req.method === 'OPTIONS') return res.writeHead(204).end()

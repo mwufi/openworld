@@ -55,6 +55,8 @@ Compose maps the `WORKSHOP_AWS_*` settings to the process's standard `AWS_*` var
 
 The renderer uses a built-in scene and an allowlist of pieces. Unknown kits get a footprint diagram. FFmpeg receives raw pixels and creates a silent H.264 clip. The first request can take longer. Set `WORKSHOP_VIDEO=0` to offer stills only. Games need no WebGL support to display these assets. No untrusted executable or remote game URL is sent to this renderer.
 
+For an in-engine video, [record the game](../PROTOCOL.md#record-a-preview) on its own trusted build worker. Publish that clip on the game origin.
+
 ## Back up and restore
 
 Take a consistent snapshot while the service is running. Give the backup a unique filename and protect it as private data. Allow room for another copy of the database on the volume during backup.

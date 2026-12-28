@@ -61,6 +61,24 @@ These optional manifest fields let the viewer check a device before it loads a g
 
 When a requirement is missing, the game frame stays unloaded. Clicking the destination or walking up to that door offers the preview and a way back. Live views in supported games still use the destination's own renderer.
 
+## Record a preview
+
+You can record a real game from a trusted local build on your computer or on an isolated build server. Start the [Pier game](docs/#make-your-own-game) on port 8086. In a second terminal, from the Door checkout with Node 24, Chrome or Chromium and FFmpeg with libx264 installed, run
+
+```sh
+npm ci
+npm run record:preview -- http://localhost:8086/ ../pier/clip --attach
+npm run check:world -- http://localhost:8086/
+```
+
+The recorder creates a **new** folder with a JPEG, a four-second silent MP4 and a JSON fragment. Publish the folder beside the game's `.well-known` directory. `--attach` replaces just the manifest’s `preview` value after checking that the local file describes the running game. Omit it to review and merge `preview.json` yourself. Use a fresh folder name for each recording and configure anonymous CORS there.
+
+The camera pans from `start`. Include an entrance like `#pier` to look into the game from there. Door uses the same preview messages as a live doorway. It waits for the game to report each camera pose, never activates a player and never loads the linked destination. Keep personal information out of the scene and inspect the clip before sharing.
+
+- Set `CHROMIUM_PATH` if the executable isn't found. The test viewer uses `http://127.0.0.1:9997`, or port 9998 if 9997 is the game's origin. Allow it to frame your local runtime.
+- Supply only trusted loopback builds. Serve dependencies locally without redirects. Use `--assets http://localhost:8087` to permit a second local source, for example when recording `http://localhost:8088/p/market/`. Browser request filtering is no substitute for isolating the worker. Keep it away from secrets and untrusted submissions.
+- Use `--software` for software WebGL on a CPU worker. A game declaring `gpu` needs a machine and browser with acceleration. Workshop's [shared renderer](workshop/HOSTING.md#storage-and-rendering) accepts validated district data only.
+
 ## Connect an engine
 
 Copy [door.js](sdk/door.js) and [geometry.js](sdk/geometry.js) together. There are no package dependencies. Create the adapter while loading the runtime, before the iframe load event. Call `ready` once your renderer can answer. Use your own movement and rendering functions in this loop.
