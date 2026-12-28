@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Build your first door · Door</title>
+    <meta
+      name="description"
+      content="Run the fourth game, generate a Doorway v2 manifest and test your own entrance with the reference client."
+    />
+    <meta name="theme-color" content="#141520" />
+    <link rel="icon" href="../assets/door.svg" />
+    <link rel="preload" as="font" href="../assets/manrope.woff2" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="../site.css" />
+    <script src="../site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="../index.html" aria-label="Door home"
+          ><img width="35" height="35" src="../assets/door.svg" alt="" />Door</a
+        >
+        <nav aria-label="Main">
+          <a aria-current="page" href="../start/index.html">Quickstart</a
+          ><a href="https://github.com/mwufi/openworld/blob/main/PROTOCOL.md">Protocol</a
+          ><a href="../roadmap/index.html">Roadmap</a><a href="../start/index.html#agents">For agents</a>
+        </nav>
+        <a class="github" href="https://github.com/mwufi/openworld"
+          ><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.26.8-.57v-2.24c-3.25.72-3.95-1.4-3.95-1.4-.54-1.38-1.3-1.75-1.3-1.75-1.07-.73.09-.72.09-.72 1.18.08 1.8 1.21 1.8 1.21 1.05 1.8 2.77 1.28 3.44.98a2.5 2.5 0 0 1 .74-1.55c-2.6-.3-5.33-1.3-5.33-5.8 0-1.27.45-2.32 1.2-3.14-.12-.3-.52-1.49.12-3.1 0 0 .98-.32 3.21 1.2a11.3 11.3 0 0 1 5.86 0c2.24-1.52 3.22-1.2 3.22-1.2.64 1.61.24 2.8.12 3.1a4.5 4.5 0 0 1 1.2 3.14c0 4.5-2.74 5.49-5.35 5.78.42.37.8 1.08.8 2.18v3.31c0 .32.21.68.81.57A11.7 11.7 0 0 0 12 .6z"
+            />
+          </svg>
+          GitHub</a
+        >
+      </div>
+    </header>
+    <main id="main">
+      <header class="mast">
+        <div class="wrap">
+          <span class="eyebrow">Quickstart</span>
+          <h1>Build your first door.</h1>
+          <p>
+            Start with a working game. Then connect your own renderer, publish a URL and take a round trip.
+          </p>
+        </div>
+      </header>
+      <div class="wrap guide">
+        <nav aria-label="On this page">
+          <span class="eyebrow">On this page</span> <a href="#run">01 &nbsp; Run the demo</a
+          ><a href="#manifest">02 &nbsp; Make a manifest</a><a href="#runtime">03 &nbsp; Connect an engine</a
+          ><a href="#test">04 &nbsp; Test a crossing</a><a href="#agents">For coding agents</a>
+        </nav>
+        <article>
+          <section id="run">
+            <span class="eyebrow">Step 01</span>
+            <h2>Try the test track.</h2>
+            <p>
+              Use Docker Compose for the browser and three games, plus Node 24 for the fourth. The example and
+              checker have no npm dependencies. If the demo is already running, just run
+              <code>npm run example</code> in the repo.
+            </p>
+            <section class="snippet" aria-label="Terminal 1">
+              <div class="bar">
+                <span>Terminal 1</span><button type="button" data-copy="start-game">Copy</button>
+              </div>
+              <pre tabindex="0"><code id="start-game">git clone https://github.com/mwufi/openworld.git
+cd openworld
+docker compose up --build --wait
+npm run example</code></pre>
+            </section>
+            <p>
+              Leave the example running. Open the test track and press <kbd>T</kbd> to face the race. Hold
+              <kbd>W</kbd> to cross into Neon Rally, release it, then repeat to come back. Rally has no link
+              to the test track. Door sets up the return trip.
+            </p>
+            <a
+              class="btn filled"
+              id="track"
+              href="http://localhost:8080/#visit=http%3A%2F%2Flocalhost%3A8085%2F"
+              target="_blank"
+              rel="noopener"
+              >Open local test track
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 18 18 6M7 6h11v11" /></svg
+            ></a>
+            <p class="tip">
+              Walk the other way to try a normal website. A door with <code>"mode": "link"</code> asks before
+              opening a new tab.
+            </p>
+          </section>
+          <section id="manifest">
+            <span class="eyebrow">Step 02</span>
+            <h2>Give your game an address.</h2>
+            <p>
+              Start with the first room below. Players land at <code>#pier</code> and walk forward to the
+              exit. Use the local race for testing or enter another compatible game URL. These fields stay on
+              your device.
+            </p>
+            <form id="builder" autocomplete="off">
+              <label
+                >Game name<input
+                  id="game-name"
+                  required
+                  type="text"
+                  maxlength="40"
+                  value="Pier"
+                  aria-describedby="problem"
+              /></label>
+              <label
+                >Exit URL<input
+                  id="target"
+                  required
+                  type="url"
+                  maxlength="2048"
+                  value="http://localhost:8083/#start"
+                  spellcheck="false"
+                  aria-describedby="problem"
+              /></label>
+            </form>
+            <p role="status" id="problem"></p>
+            <section class="snippet" aria-label=".well-known/door.json">
+              <div class="bar">
+                <span>.well-known/door.json</span><a id="download" download="door.json" hidden>Download</a
+                ><button type="button" data-copy="manifest-code">Copy</button>
+              </div>
+              <pre tabindex="0"><code id="manifest-code">{
+  "protocol": "doorway/2",
+  "name": "Pier",
+  "runtime": "./play/",
+  "start": { "z": 4, "yaw": 3.141592654 },
+  "doors": [
+    { "id": "pier" },
+    { "id": "exit", "z": 8, "yaw": 3.141592654, "href": "http://localhost:8083/#start" }
+  ]
+}</code></pre>
+            </section>
+            <p>
+              At <code>https://play.example/game/</code>, serve this file as
+              <code>/game/.well-known/door.json</code> with anonymous CORS, for example
+              <code>Access-Control-Allow-Origin: *</code>. Serve it directly without a redirect. Keep the
+              trailing slash on a game directory URL.
+            </p>
+            <p>
+              Host the game and Door browser on separate origins. Serve the runtime at
+              <code>/game/play/</code> on the game’s origin. Allow the browser in the runtime’s
+              <code>frame-ancestors</code> policy. Use HTTPS outside localhost and replace all localhost exits
+              before publishing.
+            </p>
+            <a href="https://github.com/mwufi/openworld/blob/main/PROTOCOL.md#host-a-world"
+              >Hosting and manifest rules
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 18 18 6M7 6h11v11" /></svg
+            ></a>
+          </section>
+          <section id="runtime">
+            <span class="eyebrow">Step 03</span>
+            <h2>Connect the game loop.</h2>
+            <p>
+              Place <a href="https://github.com/mwufi/openworld/blob/main/sdk/door.js">door.js</a> and
+              <a href="https://github.com/mwufi/openworld/blob/main/sdk/geometry.js">geometry.js</a> together
+              in your runtime’s <code>sdk/</code> folder. Create the adapter in a module before the frame
+              loads. Call <code>ready</code> once you can draw.
+            </p>
+            <section class="snippet" aria-label="play/main.js · integration sketch">
+              <div class="bar">
+                <span>play/main.js · integration sketch</span
+                ><button type="button" data-copy="loop">Copy</button>
+              </div>
+              <pre tabindex="0"><code id="loop">import { createDoor } from './sdk/door.js'
+
+const door = createDoor()
+door.ready({ engine: 'My engine' })
+let last = performance.now()
+
+function tick(now) {
+  requestAnimationFrame(tick)
+  const dt = Math.min(0.1, (now - last) / 1000)
+  last = now
+  if (!door.visible) return
+
+  const pose = { ...door.pose }
+  if (door.active &amp;&amp; !door.paused) {
+    movePlayer(pose, door.axes, dt)
+  }
+  drawWorld(pose)
+  door.present(pose)
+}
+requestAnimationFrame(tick)</code></pre>
+            </section>
+            <p>
+              Supply <code>movePlayer</code> and <code>drawWorld</code> from your game. Only the active player
+              moves. A preview draws the supplied pose exactly. Keep private overlays out of previews.
+            </p>
+            <ul>
+              <li>
+                Use meters with Y up, looking down negative Z at yaw zero. Use radians for yaw and pitch,
+                degrees for vertical FOV.
+              </li>
+              <li>
+                Draw an entrance at Z = 0 and the exit at Z = 8, facing each other. The arch is 3.6 m wide
+                with 3.1 m straight sides and a 1.8 m semicircular cap.
+              </li>
+              <li>
+                Keep the exit closed until <code>door.open('exit')</code> is true. Let the player step through
+                at eye height 1.6 m. The adapter recognizes the crossing in <code>present</code>.
+              </li>
+              <li>
+                For a live window, use <code>door.hasView('exit')</code> to decide when to leave the opening
+                transparent. Keep foreground objects opaque.
+              </li>
+            </ul>
+            <p>
+              <a href="https://github.com/mwufi/openworld/blob/main/examples/hello/play/index.html"
+                >Runnable loop
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M6 18 18 6M7 6h11v11" /></svg
+              ></a>
+              &nbsp;
+              <a href="https://github.com/mwufi/openworld/blob/main/PROTOCOL.md#align-the-cameras"
+                >Camera alignment
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M6 18 18 6M7 6h11v11" /></svg
+              ></a>
+            </p>
+          </section>
+          <section id="test">
+            <span class="eyebrow">Step 04</span>
+            <h2>Verify the round trip.</h2>
+            <p>
+              From another terminal in the repo, check the example first. Then replace its address with the
+              URL of your game, including an entrance like <code>#pier</code>.
+            </p>
+            <section class="snippet" aria-label="Terminal 2">
+              <div class="bar">
+                <span>Terminal 2</span><button type="button" data-copy="checker">Copy</button>
+              </div>
+              <pre tabindex="0"><code id="checker">npm run check:world -- http://localhost:8085/</code></pre>
+            </section>
+            <p>
+              The checker reads the manifest and tests the entrance and common embedding headers. It doesn’t
+              run the game. Open the printed link in a WebGL 2 browser and check these things yourself.
+            </p>
+            <fieldset class="checklist">
+              <legend>Playtest checklist</legend>
+              <label><input type="checkbox" />The game still launches on its own site.</label>
+              <label
+                ><input type="checkbox" />Looking around lines up both views with no private UI in the
+                preview.</label
+              >
+              <label
+                ><input type="checkbox" />I can cross, turn around and walk back without signing in.</label
+              >
+              <label><input type="checkbox" />If the other site is offline, I can keep playing here.</label>
+              <label
+                ><input type="checkbox" />A friend can open my public game URL in their own Door
+                browser.</label
+              >
+            </fieldset>
+            <p>
+              See a problem?
+              <a href="https://github.com/mwufi/openworld/issues/new"
+                >Share a test case
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M6 18 18 6M7 6h11v11" /></svg
+              ></a>
+              with the engine, browser, expected result and what you saw. Leave out secrets and private links.
+            </p>
+          </section>
+          <section id="agents">
+            <span class="eyebrow">For coding agents</span>
+            <h2>Hand off the integration.</h2>
+            <p>
+              Give your agent the <a href="../llms.txt">plain-text guide</a> and a concrete test. It links
+              directly to the protocol, adapter, reference game and player API.
+            </p>
+            <section class="snippet" aria-label="Agent brief">
+              <div class="bar">
+                <span>Agent brief</span><button type="button" data-copy="agent">Copy</button>
+              </div>
+              <pre tabindex="0"><code id="agent">Add guest travel to my web game using Doorway v2.
+Read https://raw.githubusercontent.com/mwufi/openworld/main/docs/llms.txt
+and the protocol it links to. Keep standalone play working.
+Use a separate runtime and a discoverable manifest.
+Connect the existing camera and input loop.
+Do not require sign-in or change the destination game.
+Run the checker, then test the handshake and a return trip
+in a browser. Report the URLs, results and anything untested.</code></pre>
+            </section>
+            <a href="../llms.txt"
+              >Open llms.txt
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+            ></a>
+          </section>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="../index.html" aria-label="Door home"
+          ><img width="35" height="35" src="../assets/door.svg" alt="" />Door</a
+        ><a href="../llms.txt">llms.txt</a
+        ><a href="https://github.com/mwufi/openworld/blob/main/api/README.md">Player API</a
+        ><a href="https://github.com/mwufi/openworld/issues">Issues</a
+        ><a href="https://github.com/mwufi/openworld/blob/main/ROADMAP.md#help-shape-it">Licensing</a>
+      </div>
+    </footer>
+  </body>
+</html>

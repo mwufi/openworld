@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Door — Connect games with a URL</title>
+    <meta
+      name="description"
+      content="Learn how to link independently hosted games, welcome players from other engines and test a round trip with Doorway v2."
+    />
+    <meta name="theme-color" content="#141520" />
+    <link rel="icon" href="./assets/door.svg" />
+    <link rel="preload" as="font" href="./assets/manrope.woff2" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./site.css" />
+    <script src="./site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="./index.html" aria-label="Door home"
+          ><img width="35" height="35" src="./assets/door.svg" alt="" />Door</a
+        >
+        <nav aria-label="Main">
+          <a href="./start/index.html">Quickstart</a
+          ><a href="https://github.com/mwufi/openworld/blob/main/PROTOCOL.md">Protocol</a
+          ><a href="./roadmap/index.html">Roadmap</a><a href="./start/index.html#agents">For agents</a>
+        </nav>
+        <a class="github" href="https://github.com/mwufi/openworld"
+          ><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.26.8-.57v-2.24c-3.25.72-3.95-1.4-3.95-1.4-.54-1.38-1.3-1.75-1.3-1.75-1.07-.73.09-.72.09-.72 1.18.08 1.8 1.21 1.8 1.21 1.05 1.8 2.77 1.28 3.44.98a2.5 2.5 0 0 1 .74-1.55c-2.6-.3-5.33-1.3-5.33-5.8 0-1.27.45-2.32 1.2-3.14-.12-.3-.52-1.49.12-3.1 0 0 .98-.32 3.21 1.2a11.3 11.3 0 0 1 5.86 0c2.24-1.52 3.22-1.2 3.22-1.2.64 1.61.24 2.8.12 3.1a4.5 4.5 0 0 1 1.2 3.14c0 4.5-2.74 5.49-5.35 5.78.42.37.8 1.08.8 2.18v3.31c0 .32.21.68.81.57A11.7 11.7 0 0 0 12 .6z"
+            />
+          </svg>
+          GitHub</a
+        >
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero" aria-labelledby="intro">
+        <div class="panorama">
+          <img
+            src="./assets/sky.webp"
+            width="1760"
+            height="920"
+            fetchpriority="high"
+            alt="A gold arch in the purple Sky Garden looks through to a sunny coastal village."
+          />
+          <img
+            hidden
+            src="./assets/azure.webp"
+            width="1760"
+            height="920"
+            loading="lazy"
+            alt="A stone arch in Azure Coast opens onto a neon race at sunset."
+          />
+          <img
+            hidden
+            src="./assets/race.webp"
+            width="1760"
+            height="920"
+            loading="lazy"
+            alt="A pink arch on the racetrack looks back at Azure Coast."
+          />
+        </div>
+        <div class="wrap">
+          <div class="intro">
+            <div class="eyebrow"><i></i>Doorway v2</div>
+            <h1 id="intro">Connect games<br />with a <em>URL.</em></h1>
+            <p>
+              Let players walk from your game into another, even on a different engine. Keep your own hosting,
+              physics and rules.
+            </p>
+            <div class="actions">
+              <a class="btn primary" href="./start/index.html"
+                >Build a door
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+              ></a>
+              <button class="btn play" id="watch" type="button">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16">
+                  <path
+                    d="M3 2a1 1 0 0 1 1.5-.83l10 6a1 1 0 0 1 0 1.66l-10 6A1 1 0 0 1 3 14Z"
+                    fill="currentColor"
+                  /></svg
+                >Watch demo<span>0:26</span>
+              </button>
+            </div>
+          </div>
+          <div class="scenes" role="group" aria-label="Choose a game view">
+            <button type="button" aria-label="Previous view" data-slide="-1">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="m15 5-7 7 7 7" />
+              </svg>
+            </button>
+            <span aria-live="polite"><b>Sky Garden</b> <small>Godot</small></span>
+            <button type="button" aria-label="Next view" data-slide="1">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="m9 5 7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+      <dialog id="film" aria-labelledby="video-title">
+        <div>
+          <h2 id="video-title">A walk through three games</h2>
+          <button type="button" aria-label="Close video">×</button>
+        </div>
+        <video
+          preload="none"
+          controls
+          playsinline
+          src="./assets/crossing.mp4"
+          aria-describedby="description"
+        ></video>
+        <p id="description">
+          Sky Garden in Godot opens into Azure Coast in Three.js. The second arch leads to Neon Rally in
+          Canvas 2D. All three games run on the player’s device. The clip is silent.
+        </p>
+      </dialog>
+      <section class="section wrap" id="how">
+        <span class="eyebrow">How it works</span>
+        <h2>What happens at the doorway?</h2>
+        <ol class="steps">
+          <li>
+            <strong>01</strong>
+            <h3>Discover a game</h3>
+            <p>
+              Your exit points to a URL. The Door browser reads a small file there to find the game and its
+              entrances.
+            </p>
+            <a href="./start/index.html#manifest"
+              >Build a manifest
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+            ></a>
+          </li>
+          <li>
+            <strong>02</strong>
+            <h3>Line up the view</h3>
+            <p>
+              Both games run locally. The browser sends a camera pose to the destination so you can look
+              through the arch before you cross.
+            </p>
+            <a href="https://github.com/mwufi/openworld/blob/main/PROTOCOL.md#align-the-cameras"
+              >Camera conventions
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 18 18 6M7 6h11v11" /></svg
+            ></a>
+          </li>
+          <li>
+            <strong>03</strong>
+            <h3>Pass control</h3>
+            <p>
+              Step across and the new game takes input. It chooses what you can do. Door remembers the way
+              back, even on a one-way link.
+            </p>
+            <a href="./start/index.html#test"
+              >Test the return trip
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+            ></a>
+          </li>
+        </ol>
+      </section>
+      <section class="choose">
+        <div class="section wrap">
+          <div>
+            <span class="eyebrow">Developer guide</span>
+            <h2>Start with one feature.</h2>
+            <p>
+              Travel works as a guest. You can add sign-in, saves and keepsakes when your game needs them.
+            </p>
+            <div class="switch" role="group" aria-label="Integration example">
+              <button type="button" aria-pressed="true" data-show="exit">
+                Add an exit
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 12h16m-7-7 7 7-7 7" />
+                </svg>
+              </button>
+              <button type="button" aria-pressed="false" data-show="welcome">
+                Receive travelers
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 12h16m-7-7 7 7-7 7" />
+                </svg>
+              </button>
+              <button type="button" aria-pressed="false" data-show="login">
+                Sign in on a website
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 12h16m-7-7 7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="options">
+            <div id="exit">
+              <section class="snippet" aria-label="Your game · JavaScript">
+                <div class="bar">
+                  <span>Your game · JavaScript</span
+                  ><button type="button" data-copy="example-exit">Copy</button>
+                </div>
+                <pre tabindex="0"><code id="example-exit">// In a game using the Door adapter
+door.addDoor({
+  id: 'race',
+  href: 'http://localhost:8083/#start'
+})</code></pre>
+              </section>
+              <p>
+                Draw an arch at the origin and approach from positive Z. This link goes to Neon Rally in the
+                local demo.
+              </p>
+              <a href="./start/index.html#run"
+                >Run the demo
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+              ></a>
+            </div>
+            <div hidden id="welcome">
+              <section class="snippet" aria-label=".well-known/door.json">
+                <div class="bar">
+                  <span>.well-known/door.json</span
+                  ><button type="button" data-copy="example-welcome">Copy</button>
+                </div>
+                <pre tabindex="0"><code id="example-welcome">{
+  "protocol": "doorway/2",
+  "name": "Pier",
+  "runtime": "./play/",
+  "start": { "z": 4 },
+  "doors": [{ "id": "pier" }]
+}</code></pre>
+              </section>
+              <p>
+                Publish this file and connect your game loop. The browser will use the pier as the default
+                arrival point.
+              </p>
+              <a href="./start/index.html#runtime"
+                >Connect your engine
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+              ></a>
+            </div>
+            <div hidden id="login">
+              <section class="snippet" aria-label="Website · JavaScript">
+                <div class="bar">
+                  <span>Website · JavaScript</span
+                  ><button type="button" data-copy="example-login">Copy</button>
+                </div>
+                <pre tabindex="0"><code id="example-login">import { signInWithDoor } from './login.js'
+
+const login = signInWithDoor('http://localhost:8084')
+const player = await login.finish()
+if (player) await createYourSession(player.ticket)
+else signInButton.onclick = () => login.begin()</code></pre>
+              </section>
+              <p>
+                Register your callback with the provider. Connect your sign-in button and verify the ticket on
+                your server before starting a session.
+              </p>
+              <a
+                href="https://github.com/mwufi/openworld/blob/main/api/README.md#sign-in-from-an-existing-website"
+                >Read the sign-in guide
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M6 18 18 6M7 6h11v11" /></svg
+              ></a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <aside class="wrap invite">
+        <div>
+          <span class="eyebrow">Community roadmap</span>
+          <h2>Will it work in your engine?</h2>
+          <p>Help test the first world built outside this project.</p>
+        </div>
+        <a class="btn filled" href="./roadmap/index.html"
+          >See the roadmap
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 12h16m-7-7 7 7-7 7" /></svg
+        ></a>
+      </aside>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./index.html" aria-label="Door home"
+          ><img width="35" height="35" src="./assets/door.svg" alt="" />Door</a
+        ><a href="./llms.txt">llms.txt</a
+        ><a href="https://github.com/mwufi/openworld/blob/main/api/README.md">Player API</a
+        ><a href="https://github.com/mwufi/openworld/issues">Issues</a
+        ><a href="https://github.com/mwufi/openworld/blob/main/ROADMAP.md#help-shape-it">Licensing</a>
+      </div>
+    </footer>
+  </body>
+</html>
