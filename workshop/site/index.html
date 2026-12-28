@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#13131d" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Door Workshop</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/editor.css" />
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <div class="brand">
+          <svg width="34" height="34" viewBox="0 0 44 44" aria-hidden="true">
+            <path d="M5 38V21a17 17 0 0 1 34 0v17H33V21a11 11 0 1 0-22 0v17Z" fill="#c9ff99"/>
+            <path d="M16 38V21a7 7 0 0 1 12-5v18Z" fill="#c9ff99"/>
+            <circle cx="24" cy="26" r="1.55" fill="#202432"/>
+          </svg>
+          Door <span>Workshop</span>
+        </div>
+        <div id="nav" class="actions"></div>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div id="notice" role="status">Opening the district…</div>
+      <div id="editor" hidden>
+        <section class="heading">
+          <div>
+            <div class="title"><h1 id="name"></h1><span id="badge"></span></div>
+            <p id="description"></p>
+          </div>
+          <div id="primary" class="actions"></div>
+        </section>
+        <div class="layout">
+          <section class="board" aria-label="District">
+            <div class="tools">
+              <div id="view" class="actions"></div>
+              <div id="edit" class="actions"></div>
+            </div>
+            <div class="space">
+              <canvas id="scene" tabindex="0" role="application" aria-label="District grid" width="1200" height="808">
+                Edit a district with arrows, Enter to place and Backspace to erase.
+              </canvas>
+            </div>
+            <div class="bottom">
+              <div id="summary"></div>
+              <div id="walk"></div>
+            </div>
+            <div id="feedback" aria-live="polite" hidden></div>
+          </section>
+          <aside id="sidebar">
+            <div id="tabs"></div>
+            <div id="panel"></div>
+          </aside>
+        </div>
+        <div id="foot"></div>
+      </div>
+    </main>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <div class="modal-top">
+        <h2 id="modal-title"></h2>
+        <button id="dismiss" aria-label="Close"></button>
+      </div>
+      <div id="body"></div>
+      <div id="error" role="alert" hidden></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <!-- district -->
+    <script src="/editor.js"></script>
+  </body>
+</html>

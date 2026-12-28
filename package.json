@@ -16,6 +16,7 @@
     "test:offline": "OFFLINE=1 node --test tests/browser.mjs",
     "tour": "node tools/tour.mjs",
     "build:guide": "node tools/build-guide.mjs",
+    "build:workshop": "node tools/build-workshop.mjs",
     "build:sites": "npm run build:garden && node tools/build-sites.mjs",
     "preview:sites": "python3 tools/serve-sites.py",
     "test:occlusion": "node --test tests/occlusion.mjs",
@@ -31,6 +32,7 @@
     "test:guide": "node --test tests/guide.mjs",
     "test:links": "node --test tests/links.mjs",
     "test:device": "node --test tests/device.mjs",
+    "test:workshop": "node --test tests/workshop.mjs",
     "bench": "node --test tests/performance.mjs"
   },
   "dependencies": {

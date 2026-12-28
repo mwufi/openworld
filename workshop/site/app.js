@@ -1,0 +1,773 @@
+import './style.css'
+import {
+  $,
+  el,
+  p,
+  button,
+  link,
+  tool,
+  modal,
+  close,
+  toast,
+  download,
+  box,
+  fileButton,
+  textField,
+  when,
+  icon,
+} from './ui.js'
+import { builder, difference } from './board.js'
+import { validateArt, assetRow } from './art.js'
+import { api, id, url, endpoint, invitation, forgetInvite, projects, remember, projectKey } from './client.js'
+import { checkPlot, unrealRows } from '../../sdk/plot.js'
+import { isMarket } from '../../examples/market/draw.js'
+
+const inline = $('snapshot')
+let scene, config, role, token, board, access, roleNotice
+let tab = 'Build',
+  selected,
+  review,
+  watch,
+  leaving = false
+const own = (path) => api(endpoint + path, token)
+const send = (path, data) => api(endpoint + path, token, data)
+const del = (path) => api(endpoint + path, token, undefined, true)
+const source = () => api(endpoint + '/source')
+const owner = () => role === 'owner'
+const local = () => config?.local
+const play = () => (config?.game && isMarket(scene.kit) ? config.game + '/p/' + id + '/' : null)
+const editURL = (id) => '/p/' + id
+const canEdit = () => ['sample', 'owner', 'invited', 'offline'].includes(role)
+const tabs = ['Build', 'Review', 'History']
+const guide = 'https://github.com/mwufi/openworld/tree/main/workshop'
+const editAssets = (data) =>
+  Object.fromEntries((scene.kit.textures || []).map((key) => [key, data.assets[key] ?? null]))
+const label = (text) => el('h3', 'label', text)
+const actions = (...kids) => el('div', 'actions', ...kids)
+
+function check(data, kit = scene.kit) {
+  const result = checkPlot(kit, data.layout)
+  if (!result.ok) throw Error(result.error.message)
+  validateArt(kit, data.assets)
+  return result
+}
+
+async function init() {
+  if (inline) {
+    scene = JSON.parse(inline.textContent)
+    role = 'offline'
+  } else {
+    const invite = invitation()
+    ;[config, scene] = await Promise.all([api('/settings.json'), source()])
+    role = id === 'market' && local() ? 'sample' : 'visitor'
+    token = invite || projects()[id]?.ownerKey
+    if (token) {
+      try {
+        access = await own('/access')
+        role = access.role === 'owner' ? 'owner' : access.used ? 'sent' : 'invited'
+      } catch (error) {
+        if (error.status !== 403 && error.status !== 409) throw error
+        if (invite) forgetInvite()
+        roleNotice = 'This key has expired or the district has changed. Ask the owner for a new invite.'
+        token = null
+      }
+    }
+    if (owner()) await refreshReview()
+  }
+  check(scene, scene.kit)
+  render()
+  if (owner()) {
+    clearInterval(watch)
+    watch = setInterval(() => {
+      if (!document.hidden && !$('modal').open && !selected) refreshReview(true).catch(() => {})
+    }, 12000)
+    window.onfocus = () => {
+      if (!selected && owner()) refreshReview(true).catch(() => {})
+    }
+  }
+}
+function render() {
+  document.title = scene.name + ' · Door Workshop'
+  $('notice').hidden = true
+  $('editor').hidden = false
+  $('name').textContent = scene.name
+  $('description').textContent =
+    roleNotice ||
+    {
+      sample: 'Try an edit, then save your own copy to invite a friend.',
+      owner: 'Build here, then review your changes before publishing.',
+      invited: 'You can send one proposal. The owner decides what goes live.',
+      sent: 'Your proposal is with the owner. Only published changes appear in the game.',
+      visitor: 'You’re looking at the published district.',
+      offline:
+        scene.id === 'market'
+          ? 'Build a market, test the route and save your layout.'
+          : 'Edit the district and send your proposal file back to the owner.',
+    }[role]
+  const nav = $('nav')
+  if (inline) nav.replaceChildren(el('span', 'offline', icon('file'), 'Offline editor'))
+  else {
+    const list = button('My projects', 'projects', openProjects, 'quiet')
+    const integrate = button('Use in a game', 'code', connect, 'quiet')
+    nav.replaceChildren(list, integrate)
+    if (owner()) nav.append(tool('Project settings', 'dots', settings))
+  }
+  $('foot').replaceChildren(
+    el(
+      'span',
+      '',
+      icon('lock'),
+      role === 'offline'
+        ? 'Works offline. Nothing leaves this device.'
+        : role === 'owner'
+          ? 'Draft edits stay here until you send them for review.'
+          : role === 'invited'
+            ? 'One district · One proposal · Expires ' + when(access.expires)
+            : role === 'sample'
+              ? 'Your edits stay on this device until you save a copy.'
+              : 'Published layout · Version ' + scene.revision,
+    ),
+  )
+  if (!inline) $('foot').append(link('Workshop guide', guide, 'out', 'quiet'))
+  board?.stop()
+  board = builder(scene, update)
+  tab = 'Build'
+  selected = null
+  update()
+}
+function update() {
+  const isDirty = board.dirty && canEdit()
+  const badge = $('badge')
+  badge.textContent =
+    role === 'offline'
+      ? 'v' + scene.revision
+      : role === 'sample'
+        ? 'Example'
+        : role === 'invited'
+          ? 'Invited'
+          : role === 'sent'
+            ? 'Sent'
+            : isDirty
+              ? 'Draft'
+              : 'Live · v' + scene.revision
+  badge.className = isDirty ? 'draft' : role
+  const primary = $('primary')
+  primary.replaceChildren()
+  const launch = play()
+  if (launch) primary.append(link('Play live', launch, 'play'))
+  if (role === 'sample' || (role === 'visitor' && local()))
+    primary.append(button('Make a copy', 'copy', () => newProject({ ...scene, ...board.draft }), 'primary'))
+  if (owner()) primary.append(button('Share & invite', 'user', share, 'primary'))
+  if (role === 'offline' || role === 'invited') {
+    const title =
+      role === 'invited' ? 'Send proposal' : scene.id === 'market' ? 'Save layout' : 'Save proposal'
+    const b = button(title, role === 'invited' ? 'out' : 'export', submit, 'primary')
+    b.disabled = !isDirty && scene.id !== 'market'
+    primary.append(b)
+  }
+  if (!canEdit() && !local())
+    primary.append(button('Get layout', 'export', () => download('district.json', scene), 'primary'))
+  $('tabs').replaceChildren()
+  const panel = $('panel')
+  panel.replaceChildren()
+  if (owner()) {
+    for (const name of tabs) {
+      const b = button(name, null, async () => {
+        if (name !== 'Build') await refreshReview()
+        setTab(name)
+      })
+      b.setAttribute('aria-pressed', String(name === tab))
+      if (name === 'Review' && review?.proposals.length)
+        b.append(el('span', 'count', review.proposals.length))
+      $('tabs').append(b)
+    }
+    if (tab !== 'Build') return reviewPanel(panel)
+  }
+  if (canEdit()) {
+    board.palette(panel)
+    if (owner() && isDirty) {
+      panel.append(
+        button('Review edits', 'check', submit, 'primary'),
+        button('Discard edits', null, () => confirmDiscard(), 'quiet'),
+      )
+    }
+  } else {
+    board.show(scene)
+    panel.append(
+      el('h2', '', role === 'sent' ? 'Proposal sent' : 'District files'),
+      p(
+        role === 'sent'
+          ? 'The owner can inspect the changes and publish a new version. This view shows the live district.'
+          : 'Get the approved layout or take a copy with you.',
+      ),
+    )
+    for (const slot of scene.kit.textures || []) panel.append(assetRow(slot, scene.assets[slot]))
+    if (!inline)
+      panel.append(
+        movie(),
+        button('Get layout', 'export', () => download('district.json', scene)),
+      )
+  }
+}
+function setTab(name, item) {
+  selected = item
+  tab = name
+  board.show(name === 'Build' ? undefined : item?.snapshot || scene)
+  update()
+}
+function confirmDiscard() {
+  modal(
+    'Discard your edits?',
+    p(
+      'This brings the editor back to version ' +
+        scene.revision +
+        '. Your published district stays the same.',
+    ),
+    button(
+      'Discard edits',
+      null,
+      () => {
+        board.reset()
+        close()
+      },
+      'danger',
+    ),
+    button('Keep editing', null, close),
+  )
+}
+function leave(path) {
+  leaving = true
+  location.assign(path)
+}
+function newProject(snapshot) {
+  const { input, node } = textField('Project name', 56, snapshot?.name || 'Night Market')
+  const create = button(
+    'Create project',
+    'plus',
+    async () => {
+      if (!input.reportValidity()) return
+      const data = { name: input.value.trim() }
+      if (snapshot) {
+        check(snapshot, snapshot.kit)
+        Object.assign(data, { kit: snapshot.kit, layout: snapshot.layout, assets: snapshot.assets })
+      }
+      const { id, ownerKey } = await api('/v1/projects', null, data)
+      await ownProject(id, ownerKey, data.name)
+    },
+    'primary',
+  )
+  modal(
+    'Create a project',
+    p('The first version will be public to anyone with the game link. You’ll control all future edits.'),
+    node,
+    create,
+  )
+  input.select()
+}
+async function ownProject(id, key, name) {
+  try {
+    remember(id, key, name)
+  } catch {
+    modal(
+      'Save your owner key',
+      p('This browser blocked storage. Save the key now so you can open this project in My projects.'),
+      button('Save owner key', 'export', () => backup(id, key), 'primary'),
+    )
+    return
+  }
+  leave(editURL(id))
+}
+function backup(id, ownerKey) {
+  download('door-owner-' + id + '.json', { url: location.origin + '/v1/projects/' + id, ownerKey })
+}
+function openProjects() {
+  const list = el('div', 'stack')
+  for (const [id, data] of Object.entries(projects())) {
+    if (!/^[\w-]{16}$/.test(id)) continue
+    list.append(button(data.name, 'blocks', () => location.assign(editURL(id))))
+  }
+  modal(
+    'My projects',
+    p('Owner keys saved in this browser let you manage these projects.'),
+    list,
+    ...(local()
+      ? [
+          button('Create a market', 'plus', () => newProject(), 'primary'),
+          fileButton('Import a district', async (file) => {
+            const data = JSON.parse(await file.text())
+            check(data, data.kit)
+            newProject(data)
+          }),
+        ]
+      : []),
+    fileButton(
+      'Open with an owner key',
+      async (file) => {
+        const data = JSON.parse(await file.text())
+        const { url, id } = projectKey(data)
+        const info = await api(url.pathname + '/access', data.ownerKey)
+        if (info.role !== 'owner') throw Error('Use an owner key.')
+        const title = (await api(url.pathname)).name
+        forgetInvite()
+        await ownProject(id, data.ownerKey, title)
+      },
+      undefined,
+      'lock',
+    ),
+    button('Browse the example', 'globe', () => location.assign('/'), 'quiet'),
+  )
+}
+function movie() {
+  return link('See poster', url + '/poster.png', 'picture')
+}
+function connect() {
+  const version = url + '/revisions/' + scene.revision
+  const text =
+    "import { loadDistrict } from './sdk/workshop.js'\n\nconst district = await loadDistrict(\n  " +
+    JSON.stringify(url) +
+    ',\n  localKit\n)'
+  modal(
+    'Use in a game',
+    p('Use this public URL to follow the latest approved version. Keep a copy of the kit with your game.'),
+    box('Project URL', url),
+    label('Three.js or JavaScript'),
+    el('pre', '', text),
+    actions(
+      link('Integration guide', 'https://github.com/mwufi/openworld/tree/main/examples/market'),
+      button('Get kit', 'export', () => download('kit.json', scene.kit)),
+    ),
+    label('Keep version ' + scene.revision),
+    box('Pinned URL', version),
+    actions(
+      button('Unreal rows', 'export', () => download('Market.json', unrealRows(check(scene).placements))),
+      button('Full snapshot', 'export', () => download('district.json', scene)),
+    ),
+    actions(
+      movie(),
+      ...(scene.kit.columns * scene.kit.rows <= 256 && config.video
+        ? [link('Watch video', url + '/tour.mp4', 'play')]
+        : []),
+    ),
+  )
+}
+
+addEventListener('beforeunload', (event) => {
+  if (board?.dirty && !leaving && canEdit()) {
+    event.preventDefault()
+    event.returnValue = true
+  }
+})
+
+init().catch((err) => {
+  $('notice').hidden = false
+  $('notice').replaceChildren(
+    p(err.message),
+    button('Try again', null, () => location.reload()),
+    ...(!inline ? [button('Open sample', 'blocks', () => leave('/'))] : []),
+  )
+})
+
+function submit() {
+  const draft = board.draft
+  check(draft)
+  if (inline && scene.id === 'market') {
+    download('market.json', { ...scene, ...draft })
+    leaving = true
+    toast('Saved. Import this file from My projects in Workshop.')
+    return
+  }
+  const { input, node } = textField('What did you change?', 100)
+  input.placeholder = 'Moved a tree beside the tea shop'
+  const data = { layout: draft.layout, assets: editAssets(draft) }
+  const share = button(
+    inline ? 'Save file' : owner() ? 'Open review' : 'Send to owner',
+    inline ? 'export' : 'check',
+    async () => {
+      if (!input.reportValidity()) return
+      const body = { ...data, note: input.value.trim() }
+      if (!body.note) throw Error('Describe your changes first.')
+      if (inline) {
+        download('proposal-' + scene.id + '.json', { protocol: 'door-proposal/1', id: scene.id, ...body })
+        leaving = true
+        close()
+        toast('Send this proposal file back to the owner.')
+        return
+      }
+      const created = await send('/proposals', body)
+      close()
+      if (owner()) {
+        board.reset()
+        await refreshReview()
+        await inspect(created.id)
+      } else {
+        role = 'sent'
+        forgetInvite()
+        render()
+        toast('Proposal sent for review.')
+      }
+    },
+    'primary',
+  )
+  modal(
+    inline ? 'Save a proposal' : owner() ? 'Review your edits' : 'Send a proposal',
+    p(
+      inline
+        ? 'Send the JSON file to the owner to review.'
+        : owner()
+          ? 'Check your draft alongside the live version before publishing.'
+          : 'Your invite covers one proposal. The owner can approve it or leave the district as it is.',
+    ),
+    node,
+    share,
+  )
+  input.focus()
+}
+async function refreshReview(quiet = false) {
+  const next = await own('/review')
+  if (quiet && JSON.stringify(next) === JSON.stringify(review)) return
+  review = next
+  if (quiet && board && !selected && owner()) {
+    if (review.history[0].revision !== scene.revision)
+      toast('A newer version is available. Reload to see it.')
+    update()
+  }
+}
+async function inspect(change) {
+  const draft = await own('/proposals/' + change)
+  check(draft, { ...scene.kit, revision: draft.base })
+  setTab('Review', { draft, snapshot: draft })
+}
+async function version(row) {
+  const snapshot = await api(endpoint + '/revisions/' + row.revision + '/source')
+  check(snapshot, snapshot.kit)
+  setTab('History', { row, snapshot })
+}
+async function afterChange(message) {
+  close()
+  scene = await source()
+  await refreshReview()
+  render()
+  toast(message)
+}
+function reviewPanel(panel) {
+  const live = review.history[0]?.revision
+  if (scene.revision !== live) {
+    panel.append(
+      p('This project changed. Reload to review version ' + live + '.'),
+      button('Reload', null, () => location.reload()),
+    )
+    return
+  }
+  if (selected) {
+    const { draft, row, snapshot } = selected
+    const title = draft ? 'Proposal' : 'Version ' + row.revision
+    const label = draft ? 'Proposed' : 'v' + row.revision
+    const before = button('Live v' + scene.revision, null, () => compare(false))
+    const after = button(label, null, () => compare(true))
+    const compare = (next) => {
+      before.setAttribute('aria-pressed', String(!next))
+      after.setAttribute('aria-pressed', String(next))
+      board.show(next ? snapshot : scene)
+      $('view').replaceChildren(el('div', 'toggle', before, after))
+      panel.querySelectorAll('.asset').forEach((b) => b.remove())
+      for (const slot of change.art) {
+        stats.after(assetRow(slot, (next ? snapshot : scene).assets[slot]))
+      }
+    }
+    const change = difference(scene, snapshot)
+    const stats = el(
+      'div',
+      'stats',
+      p('Pieces added', el('b', '', change.plus)),
+      p('Pieces removed', el('b', '', change.minus)),
+      p('Textures changed', el('b', '', change.art.length)),
+    )
+    panel.append(
+      el(
+        'div',
+        'panel-row',
+        el('h2', '', title),
+        tool('Back to list', 'close', () => setTab(tab)),
+      ),
+      el('h3', 'note', (draft || row).note),
+      p(when((draft || row).created)),
+      stats,
+    )
+    compare(true)
+    if (draft) {
+      if (draft.base !== scene.revision)
+        panel.append(
+          p('Based on version ' + draft.base + '. Ask the builder to revise it against the new layout.'),
+        )
+      else {
+        panel.append(
+          p('Publishing updates the public layout and closes all current invites.'),
+          button(
+            'Publish version ' + (scene.revision + 1),
+            'check',
+            async () => {
+              await send('/proposals/' + draft.id + '/publish', { base: scene.revision })
+              await afterChange('Version ' + (scene.revision + 1) + ' is live.')
+            },
+            'primary',
+          ),
+        )
+      }
+      panel.append(
+        button(
+          'Decline',
+          null,
+          () =>
+            modal(
+              'Decline proposal?',
+              p('This removes the private draft. The live district won’t change.'),
+              button(
+                'Decline proposal',
+                null,
+                async () => {
+                  await del('/proposals/' + draft.id)
+                  await refreshReview()
+                  close()
+                  setTab('Review')
+                },
+                'danger',
+              ),
+              button('Keep proposal', null, close),
+            ),
+          'quiet danger',
+        ),
+      )
+    } else if (row.revision !== scene.revision) {
+      panel.append(
+        button(
+          'Restore version ' + row.revision,
+          'time',
+          () => {
+            modal(
+              'Restore version ' + row.revision + '?',
+              p(
+                'Publish its layout and artwork as version ' +
+                  (scene.revision + 1) +
+                  '. All existing versions stay available. Current invites will close.',
+              ),
+              button(
+                'Confirm restore',
+                'time',
+                async () => {
+                  await send('/restore', { base: scene.revision, revision: row.revision })
+                  await afterChange('Version ' + row.revision + ' restored.')
+                },
+                'primary',
+              ),
+              button('Cancel', null, close),
+            )
+          },
+          'primary',
+        ),
+      )
+    }
+    return
+  }
+  if (tab === 'Review') {
+    panel.append(el('h2', '', 'Proposals'))
+    if (!review.proposals.length)
+      panel.append(p('No proposals yet. Invite a builder or open a proposal they sent you.'))
+    for (const item of review.proposals) {
+      const b = button('', null, () => inspect(item.id), 'entry')
+      b.append(
+        el(
+          'span',
+          '',
+          el('strong', '', item.note),
+          el('small', '', (item.invite ? 'Invited builder' : 'Owner or file') + ' · v' + item.base),
+        ),
+        icon('next'),
+      )
+      panel.append(b)
+    }
+    panel.append(
+      fileButton('Import proposal', async (file) => {
+        const { protocol, id: target, layout, assets, note } = JSON.parse(await file.text())
+        if (protocol !== 'door-proposal/1' || target !== id)
+          throw Error('Choose a proposal for this district.')
+        const result = await send('/proposals', { layout, assets, note })
+        await refreshReview()
+        await inspect(result.id)
+      }),
+      button(
+        'Refresh',
+        'rotate',
+        async () => {
+          await refreshReview()
+          setTab('Review')
+        },
+        'quiet',
+      ),
+    )
+  } else {
+    panel.append(el('h2', '', 'Version history'), p('Select an older version to compare or restore it.'))
+    for (const item of review.history) {
+      const b = button('', null, () => version(item), 'entry')
+      b.append(
+        el('span', 'version', 'v' + item.revision),
+        el('span', '', el('strong', '', item.note), el('small', '', when(item.created))),
+        item.revision === scene.revision ? el('em', '', 'Live') : icon('next'),
+      )
+      panel.append(b)
+    }
+  }
+}
+
+async function share(initial) {
+  await refreshReview()
+  const inviteArea = el('div', 'stack')
+  const builder = el('a', '', icon('export'), 'Download offline editor')
+  builder.href = editURL(id) + '/builder.html'
+  builder.download = ''
+  const create = button(
+    'Create invite link',
+    'user',
+    async () => {
+      const result = await send('/invites', { base: scene.revision })
+      inviteArea.replaceChildren(
+        box('Contributor invite', location.origin + editURL(id) + '#invite=' + result.key),
+        p('Copy it now. This private link won’t be shown again.'),
+      )
+      await refreshReview()
+      showKeys()
+    },
+    'primary',
+  )
+  const active = el('div', 'stack')
+  function showKeys() {
+    active.replaceChildren()
+    const unused = review.invites.filter((row) => !row.used)
+    if (unused.length) active.append(label('Active invites'))
+    for (const row of unused) {
+      const revoke = button(
+        'Revoke',
+        null,
+        async () => {
+          await del('/invites/' + row.id)
+          await share(1)
+        },
+        'quiet danger',
+      )
+      active.append(el('div', 'panel-row', p('Expires ' + when(row.expires)), revoke))
+    }
+  }
+  showKeys()
+  inviteArea.append(create)
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  builder.className = 'primary'
+  const panels = [
+    el(
+      'div',
+      'stack',
+      label('Build on another device'),
+      p('Send this file to a friend. They can open it in a browser, edit the district and save a proposal.'),
+      builder,
+      p('When they send it back, open Review → Import proposal. Only you can publish.'),
+    ),
+    el(
+      'div',
+      'stack',
+      label('Invite a builder'),
+      ...(loopback
+        ? [
+            el(
+              'p',
+              'callout',
+              'This link works only on this computer. Use Offline file for a friend on another device.',
+            ),
+          ]
+        : []),
+      p(
+        'One private link lets a person or agent propose one change to version ' +
+          scene.revision +
+          '. It expires in 24 hours.',
+      ),
+      inviteArea,
+      active,
+    ),
+    el(
+      'div',
+      'stack',
+      label('Share the live version'),
+      p('Anyone with this link can open the published district. It includes no editing permissions.'),
+      ...(loopback ? [el('p', 'callout', 'Local links work on this computer only.')] : []),
+      box('Public game link', play() || location.origin + editURL(id)),
+    ),
+  ]
+  const tabs = el('div', 'chooser')
+  const choose = (i) => {
+    panels.forEach((node, n) => {
+      node.hidden = n !== i
+      tabs.children[n].setAttribute('aria-pressed', String(n === i))
+    })
+  }
+  for (const [i, title] of ['Offline file', 'Invite link', 'Play link'].entries()) {
+    tabs.append(button(title, null, () => choose(i)))
+  }
+  choose(Number.isInteger(initial) ? initial : loopback ? 0 : 1)
+  modal('Share & invite', tabs, ...panels)
+}
+function settings() {
+  const save = button('Download owner key', 'export', () => backup(id, token), 'primary')
+  const rotate = button('Replace owner key', 'lock', () =>
+    modal(
+      'Replace this key?',
+      p(
+        'The previous key and all invites will stop working. Pending proposals will be deleted. Published versions stay available.',
+      ),
+      button(
+        'Replace key',
+        null,
+        async () => {
+          const result = await send('/rotate', {})
+          token = result.ownerKey
+          await ownProject(id, token, scene.name)
+        },
+        'danger',
+      ),
+      button('Cancel', null, close),
+    ),
+  )
+  const remove = button(
+    'Delete project',
+    null,
+    () => {
+      const { input, node } = textField('Type the project name to confirm', 56)
+      modal(
+        'Delete ' + scene.name + '?',
+        p(
+          'All versions, artwork, invites and drafts will be removed from this service. Already downloaded copies may still exist.',
+        ),
+        node,
+        button(
+          'Permanently delete',
+          null,
+          async () => {
+            if (input.value !== scene.name) throw Error('Enter the full project name.')
+            await del('')
+            remember(id, null)
+            leave('/')
+          },
+          'danger',
+        ),
+        button('Cancel', null, close),
+      )
+    },
+    'quiet danger',
+  )
+  modal(
+    'Project settings',
+    p(
+      'This browser holds your owner key. Back it up before clearing browser data. Anyone with the file can publish or delete this project.',
+    ),
+    save,
+    rotate,
+    button('Export published district', 'export', () => download('district.json', scene)),
+    remove,
+  )
+}
