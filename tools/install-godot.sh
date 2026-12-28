@@ -20,8 +20,13 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 cd "$stage"
 release="https://github.com/godotengine/godot/releases/download/$version-stable/Godot_v$version-stable"
-curl -fsSL --retry 3 "${release}_linux.$arch.zip" -o editor.zip
-curl -fsSL --retry 3 "${release}_export_templates.tpz" -o templates.zip
+# GitHub occasionally resets the release transfer mid-download (curl 56).
+# Retry from a new output file. Both downloads still have to match the pinned hashes.
+download_godot_release() {
+  curl -fsSL --retry 4 --retry-all-errors --connect-timeout 15 --retry-max-time 480 "$1" -o "$2"
+}
+download_godot_release "${release}_linux.$arch.zip" editor.zip
+download_godot_release "${release}_export_templates.tpz" templates.zip
 sha256sum -c <<SUMS
 $editor_sha  editor.zip
 $templates_sha  templates.zip
