@@ -44,6 +44,12 @@ const editAssets = (data) =>
   Object.fromEntries((scene.kit.textures || []).map((key) => [key, data.assets[key] ?? null]))
 const label = (text) => el('h3', 'label', text)
 const actions = (...kids) => el('div', 'actions', ...kids)
+function scopeName(scope) {
+  if (scope === 'layout') return 'Layout only'
+  if (scope === 'texture:sign') return 'District sign only'
+  if (scope?.startsWith('texture:')) return 'Artwork only · ' + scope.slice(8)
+  return scene.kit.textures?.length ? 'Layout and artwork' : 'Layout'
+}
 
 function check(data, kit = scene.kit) {
   const result = checkPlot(kit, data.layout)
@@ -96,7 +102,7 @@ function render() {
     {
       sample: 'Try an edit, then save your own copy to invite a friend.',
       owner: 'Build here, then review your changes before publishing.',
-      invited: 'You can send one proposal. The owner decides what goes live.',
+      invited: scopeName(access?.scope) + '. You can send one proposal for the owner to review.',
       sent: 'Your proposal is with the owner. Only published changes appear in the game.',
       visitor: 'You’re looking at the published district.',
       offline:
@@ -130,7 +136,7 @@ function render() {
   )
   if (!inline) $('foot').append(link('Workshop guide', guide, 'out', 'quiet'))
   board?.stop()
-  board = builder(scene, update)
+  board = builder(scene, update, role === 'invited' ? access.scope : undefined)
   tab = 'Build'
   selected = null
   update()
@@ -377,7 +383,9 @@ function submit() {
     return
   }
   const { input, node } = textField('What did you change?', 100)
-  input.placeholder = 'Moved a tree beside the tea shop'
+  input.placeholder = access?.scope?.startsWith('texture:')
+    ? 'Painted a new sign'
+    : 'Moved a tree beside the tea shop'
   const data = { layout: draft.layout, assets: editAssets(draft) }
   const share = button(
     inline ? 'Save file' : owner() ? 'Open review' : 'Send to owner',
@@ -579,7 +587,11 @@ function reviewPanel(panel) {
           'span',
           '',
           el('strong', '', item.note),
-          el('small', '', (item.invite ? 'Invited builder' : 'Owner or file') + ' · v' + item.base),
+          el(
+            'small',
+            '',
+            (item.invite ? 'Invited · ' + scopeName(item.scope) : 'Owner or file') + ' · v' + item.base,
+          ),
         ),
         icon('next'),
       )
@@ -621,6 +633,14 @@ function reviewPanel(panel) {
 async function share(initial) {
   await refreshReview()
   const inviteArea = el('div', 'stack')
+  const scope = el('select')
+  const slots = scene.kit.textures || []
+  for (const value of slots.length
+    ? ['district', 'layout', ...slots.map((s) => 'texture:' + s)]
+    : ['layout']) {
+    scope.append(new Option(scopeName(value), value))
+  }
+  if (slots.length) inviteArea.append(el('label', 'field', 'What can they change?', scope))
   const builder = el('a', '', icon('export'), 'Download offline editor')
   builder.href = editURL(id) + '/builder.html'
   builder.download = ''
@@ -628,8 +648,9 @@ async function share(initial) {
     'Create invite link',
     'user',
     async () => {
-      const result = await send('/invites', { base: scene.revision })
+      const result = await send('/invites', { base: scene.revision, scope: scope.value })
       inviteArea.replaceChildren(
+        label(scopeName(result.scope)),
         box('Contributor invite', location.origin + editURL(id) + '#invite=' + result.key),
         p('Copy it now. This private link won’t be shown again.'),
       )
@@ -653,7 +674,9 @@ async function share(initial) {
         },
         'quiet danger',
       )
-      active.append(el('div', 'panel-row', p('Expires ' + when(row.expires)), revoke))
+      active.append(
+        el('div', 'panel-row', p(scopeName(row.scope), el('br'), 'Expires ' + when(row.expires)), revoke),
+      )
     }
   }
   showKeys()
@@ -710,7 +733,20 @@ async function share(initial) {
     tabs.append(button(title, null, () => choose(i)))
   }
   choose(Number.isInteger(initial) ? initial : loopback ? 0 : 1)
-  modal('Share & invite', tabs, ...panels)
+  modal(
+    'Share & invite',
+    ...(board.dirty
+      ? [
+          el(
+            'p',
+            'callout',
+            'These options share the live version. Your edits stay private until you publish.',
+          ),
+        ]
+      : []),
+    tabs,
+    ...panels,
+  )
 }
 function settings() {
   const save = button('Download owner key', 'export', () => backup(id, token), 'primary')

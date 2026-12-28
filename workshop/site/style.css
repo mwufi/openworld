@@ -49,6 +49,7 @@ body {
 }
 button,
 input,
+select,
 a {
   font: inherit;
   color: inherit;
@@ -816,6 +817,7 @@ dialog::backdrop {
   overflow-wrap: anywhere;
 }
 input,
+select,
 pre {
   background: #12121e;
   color: var(--text);

@@ -151,3 +151,33 @@ test('the portable editor makes no network requests and a file proposal is check
   await owner.request.delete(project, { headers: { Authorization: 'Bearer ' + token } })
   assert.deepEqual(errors, [])
 })
+
+test('a sign painter can preview artwork without being able to move or remove pieces', async (t) => {
+  const { owner, player, errors, project, token } = await setup(t)
+  try {
+    const guest = await player(390, 844)
+    await click(owner, 'Share & invite')
+    await click(owner, 'Invite link')
+    await owner.getByLabel('What can they change?').selectOption('texture:sign')
+    await click(owner, 'Create invite link')
+    await guest.goto(await owner.getByLabel('Contributor invite').inputValue())
+    await guest.locator('#badge.invited').waitFor()
+    assert.equal(await guest.locator('[data-piece]').count(), 0)
+    await place(guest, 0, 5)
+    await stage(guest).press('Backspace')
+    assert.equal(await guest.getByRole('button', { name: 'Send proposal' }).isDisabled(), true)
+    await click(guest, /District sign/)
+    await click(guest, 'Use this artwork')
+    await click(guest, 'Send proposal')
+    await guest.getByLabel('What did you change?').fill('New cat sign')
+    await click(guest, 'Send to owner')
+    await guest.locator('#badge.sent').waitFor()
+    await click(owner, 'Close')
+    await click(owner, /^Review/)
+    await click(owner, /District sign only/)
+    assert.match(await owner.locator('.stats').textContent(), /added0.*removed0.*changed1/)
+    assert.deepEqual(errors, [])
+  } finally {
+    await owner.request.delete(project, { headers: { Authorization: 'Bearer ' + token } })
+  }
+})

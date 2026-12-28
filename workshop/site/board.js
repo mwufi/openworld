@@ -23,15 +23,17 @@ export function difference(a, b) {
   return { changed: !!(plus || minus || art.length), plus, minus, art }
 }
 
-export function builder(scene, change) {
+export function builder(scene, change, scope = 'district') {
   const { kit } = scene
+  const canMove = scope === 'district' || scope === 'layout'
   const c = $('scene')
   c.setAttribute(
     'aria-label',
     kit.columns +
       ' by ' +
       kit.rows +
-      ' district. Use arrow keys to select tiles, Enter to place and Backspace to remove.',
+      ' district.' +
+      (canMove ? ' Use arrow keys to select tiles, Enter to place and Backspace to remove.' : ''),
   )
   const ctx = c.getContext('2d')
   const pick = el('canvas')
@@ -137,9 +139,9 @@ export function builder(scene, change) {
       el('span', '', icon('blocks'), data.layout.items.length + ' pieces'),
       el('span', 'grid-size', kit.columns + ' × ' + kit.rows + ' grid'),
     )
-    if (editing) drawDistrict(hit, kit, data.layout.items, result, { picking: true })
-    c.classList.toggle('edit', editing)
-    c.tabIndex = editing ? 0 : -1
+    if (editing && canMove) drawDistrict(hit, kit, data.layout.items, result, { picking: true })
+    c.classList.toggle('edit', editing && canMove)
+    c.tabIndex = editing && canMove ? 0 : -1
     paint()
   }
   function jump(next) {
@@ -207,7 +209,7 @@ export function builder(scene, change) {
     save({ ...data, layout: proposed.layout })
   }
   c.onpointermove = (e) => {
-    if (!editing || walkID || e.pointerType === 'touch') return
+    if (!editing || !canMove || walkID || e.pointerType === 'touch') return
     const tile = at(e),
       key = [tile.x, tile.z, tile.remove].join()
     if (hoverKey === key) return
@@ -220,17 +222,17 @@ export function builder(scene, change) {
     if (!walkID) paint()
   }
   c.onclick = (e) => {
-    if (editing) place(propose(at(e)))
+    if (editing && canMove) place(propose(at(e)))
   }
   function rotate() {
-    if (piece === '_erase') return
+    if (!canMove || piece === '_erase') return
     turn = (turn + 1) % 4
     hoverKey = marker = undefined
     onPalette?.()
     paint()
   }
   c.onkeydown = (e) => {
-    if (!editing) return
+    if (!editing || !canMove) return
     const [x, z] = marker?.tile || kit.entry
     const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
     if (delta) {
@@ -260,7 +262,7 @@ export function builder(scene, change) {
     }
     if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'r') rotate()
   }
-  function palette(panel) {
+  function pieces(panel) {
     const grid = el('div', 'palette')
     const rotateBtn = button('Rotate', 'rotate', rotate, 'rotate')
     rotateBtn.title = 'Rotate clockwise (R)'
@@ -321,7 +323,16 @@ export function builder(scene, change) {
       budget,
       bar,
     )
-    for (const slot of kit.textures ?? [])
+  }
+  function palette(panel) {
+    if (canMove) pieces(panel)
+    else
+      panel.append(
+        el('h2', '', 'Artwork'),
+        el('p', '', 'Select the image to draw or upload your design. The layout is locked.'),
+      )
+    for (const slot of kit.textures ?? []) {
+      if (scope !== 'district' && scope !== 'texture:' + slot) continue
       panel.append(
         assetRow(slot, data.assets[slot], (next) => {
           const assets = { ...data.assets }
@@ -332,6 +343,7 @@ export function builder(scene, change) {
           save({ ...data, assets })
         }),
       )
+    }
   }
   show()
   return {
@@ -349,7 +361,7 @@ export function builder(scene, change) {
       save(next)
     },
     reset() {
-      history = [history[0]]
+      history = [{ layout: scene.layout, assets: scene.assets }]
       jump(0)
     },
   }
