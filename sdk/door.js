@@ -6,7 +6,7 @@ const protocol = 'doorway/2'
 const still = () => ({ forward: 0, side: 0, lift: 0 })
 export function createDoor() {
   let port,
-    identity,
+    startup,
     visit = 0,
     seq = 0,
     waiting = false
@@ -29,11 +29,13 @@ export function createDoor() {
     player: null,
     bag: [],
     ready(info) {
-      identity = { engine: 'Web', ...info, type: 'ready', protocol }
-      if (port) announce()
+      if (startup?.type === 'error') return
+      startup = { engine: 'Web', ...info, type: 'ready', protocol }
+      announce()
     },
     fail() {
-      send({ type: 'error' })
+      startup = { type: 'error' }
+      announce()
     },
     open(id) {
       return open.has(id)
@@ -59,11 +61,11 @@ export function createDoor() {
     submit: (score, board = 'main') => call('submit', { board, score }),
     addDoor(spec) {
       dynamic.set(spec.id, spec)
-      if (identity) send({ type: 'register', door: spec })
+      if (startup?.type === 'ready') send({ type: 'register', door: spec })
     },
     removeDoor(id) {
       dynamic.delete(id)
-      if (identity) send({ type: 'remove', id })
+      if (startup?.type === 'ready') send({ type: 'remove', id })
     },
     // Useful with existing game triggers and simple link-only integrations.
     cross(id) {
@@ -96,7 +98,10 @@ export function createDoor() {
     port?.postMessage(payload)
   }
   function announce() {
-    send(identity)
+    // The engine can finish loading or fail before the viewer connects.
+    if (!port || !startup) return
+    send(startup)
+    if (startup.type === 'error') return
     for (const spec of dynamic.values()) send({ type: 'register', door: spec })
   }
   function call(method, args = {}) {
@@ -214,7 +219,7 @@ export function createDoor() {
     port = e.ports[0]
     port.onmessage = receive
     window.removeEventListener('message', handshake)
-    if (identity) announce()
+    announce()
   }
   window.addEventListener('message', handshake)
   return door

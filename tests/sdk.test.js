@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createDoor } from '../sdk/door.js'
 
-function connect(t) {
+function connect(t, start = (api) => api.ready({ engine: 'Demo' })) {
   const parent = {}
   let onmessage
   globalThis.window = {
@@ -18,7 +18,7 @@ function connect(t) {
     delete globalThis.document
   })
   const api = createDoor()
-  api.ready({ engine: 'Demo' })
+  start(api)
   const messages = []
   const port = { postMessage: (m) => messages.push(structuredClone(m)) }
   const hello = {
@@ -31,11 +31,26 @@ function connect(t) {
   onmessage({ ...hello, source: {} })
   assert.equal(messages.length, 0)
   onmessage(hello)
-  assert.equal(messages[0].type, 'ready')
   return { api, messages, send: (type, visit, args) => port.onmessage({ data: { type, visit, ...args } }) }
 }
 const pose = { x: 0, y: 1.6, z: 4, yaw: 0, pitch: 0, fov: 62 }
 const arch = { id: 'door', x: 0, y: 0, z: 0, yaw: 0 }
+
+test('the viewer receives an early startup error as soon as it connects', (t) => {
+  const { messages } = connect(t, (api) => {
+    api.addDoor(arch)
+    api.fail()
+  })
+  assert.deepEqual(messages, [{ type: 'error' }])
+})
+
+test('a game can still report a failure after announcing its engine', (t) => {
+  const { api, messages } = connect(t)
+  assert.equal(messages[0].type, 'ready')
+  api.fail()
+  api.ready()
+  assert.deepEqual(messages.at(-1), { type: 'error' })
+})
 
 test('a preview cannot move, save or cross, and a closed door blocks an active crossing', async (t) => {
   const { api, messages, send } = connect(t)
