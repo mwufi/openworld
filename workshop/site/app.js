@@ -20,6 +20,7 @@ import { builder, difference } from './board.js'
 import { validateArt, assetRow } from './art.js'
 import { api, id, url, endpoint, invitation, forgetInvite, projects, remember, projectKey } from './client.js'
 import { creatorPass, clearPass, checkReplacement, replaceOwnerKey } from './client.js'
+import { createProject, recoverCreation, pendingHere, pendingProjects } from './client.js'
 import { checkPlot, unrealRows } from '../../sdk/plot.js'
 import { short } from '../../sdk/links.js'
 import { isMarket } from '../../examples/market/draw.js'
@@ -170,8 +171,16 @@ async function init() {
     if (scene.id === 'market') offlineStudio = scene
     role = 'offline'
   } else {
+    const pending = pendingHere()
     pass = creatorPass()
     const invite = invitation()
+    if (pending) {
+      const project = await recoverCreation(pending).catch(() => null)
+      if (project) {
+        clearPass()
+        return ownProject(project, pending.name, true)
+      }
+    }
     ;[config, scene] = await Promise.all([api('/settings.json'), source()])
     if (pass) {
       try {
@@ -188,6 +197,8 @@ async function init() {
         roleNotice = err.message
       }
     }
+    if (pending || (!pass && id === 'market' && pendingProjects().length))
+      roleNotice = 'Open My projects to check whether Workshop saved your project.'
     role = id === 'market' && canCreate() ? 'sample' : 'visitor'
     const saved = projects()[id]
     token = invite || saved?.ownerKey
@@ -437,11 +448,11 @@ function newProject(snapshot, back) {
         check(snapshot, snapshot.kit)
         Object.assign(data, { kit: snapshot.kit, layout: snapshot.layout, assets: snapshot.assets })
       }
-      const { id, ownerKey } = await api('/v1/projects', pass, data)
+      const project = await createProject(data.name, pass, data)
       if (role === 'sample' && snapshot?.layout === board.draft.layout) clearDraft()
       clearPass()
       pass = null
-      await ownProject(id, ownerKey, data.name, !local())
+      await ownProject(project, data.name, !local() || project.needsBackup)
     },
     'primary',
   )
@@ -457,14 +468,14 @@ function newProject(snapshot, back) {
   )
   input.select()
 }
-async function ownProject(id, key, name, needsBackup = false) {
+async function ownProject({ id, ownerKey, temporaryId }, name, needsBackup = false) {
   try {
-    remember(id, key, name)
+    remember(id, ownerKey, name, temporaryId)
   } catch {
     modal(
       'Save your owner key',
       p('This browser blocked storage. Save the key now so you can open this project in My projects.'),
-      button('Save owner key', 'export', () => backup(id, key), 'primary'),
+      button('Save owner key', 'export', () => backup(id, ownerKey), 'primary'),
     )
     return
   }
@@ -543,18 +554,44 @@ async function importHistory(file) {
       'Publish a copy',
       'plus',
       async () => {
-        const { id, ownerKey } = await api('/v1/projects/import', pass, file)
+        const project = await createProject(name, pass, file)
         clearPass()
         pass = null
-        await ownProject(id, ownerKey, name, true)
+        await ownProject(project, name, true)
       },
       'primary',
     ),
     button('Cancel', null, openProjects, 'quiet'),
   )
 }
+async function checkCreation(item) {
+  try {
+    const project = await recoverCreation(item)
+    if (pendingHere()?.temporaryId === item.temporaryId) clearPass()
+    await ownProject(project, item.name, true)
+  } catch (error) {
+    if (error.status !== 403) throw Error('Reconnect and check again. Keep your browser data.')
+    modal(
+      'Project not found yet',
+      p('Workshop may still be saving “' + item.name + '”. Wait a moment and check again.'),
+      button('Check again', 'time', () => checkCreation(item), 'primary'),
+      p('Only forget this key if the project was never saved. Without it, you could lose access.'),
+      button(
+        'Forget pending key',
+        null,
+        () => {
+          remember(item.temporaryId, null)
+          openProjects()
+        },
+        'quiet danger',
+      ),
+    )
+  }
+}
 function openProjects() {
   const list = el('div', 'stack')
+  for (const item of pendingProjects())
+    list.append(button('Check for “' + item.name + '”', 'time', () => checkCreation(item)))
   for (const [id, data] of Object.entries(projects())) {
     if (!/^[\w-]{16}$/.test(id)) continue
     list.append(button(data.name, 'blocks', () => location.assign(editURL(id))))
@@ -590,7 +627,7 @@ function openProjects() {
         if (info.role !== 'owner') throw Error('Use an owner key.')
         const title = (await api(url.pathname)).name
         forgetInvite()
-        await ownProject(id, data.ownerKey, title)
+        await ownProject({ id, ownerKey: data.ownerKey }, title)
       },
       undefined,
       'lock',

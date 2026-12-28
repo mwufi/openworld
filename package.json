@@ -39,7 +39,7 @@
     "test:links": "node --test tests/links.mjs",
     "test:device": "node --test tests/device.mjs",
     "test:workshop": "node --test --test-concurrency=1 tests/workshop.mjs tests/designer.mjs",
-    "test:creator": "node --test tests/creator.mjs",
+    "test:creator": "node --test --test-concurrency=1 tests/creator.mjs tests/recovery.mjs",
     "test:market": "node --test --test-concurrency=1 tests/market.mjs tests/export.mjs tests/custom.mjs",
     "bench": "node --test tests/performance.mjs"
   },

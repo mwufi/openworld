@@ -28,6 +28,10 @@ An offline file contains the public district and no credentials. A person who re
 
 If an invite expires during editing, choose **Download draft** or **Save proposal file** before closing the tab. Send that file privately to the owner. An owner who sees **Save earlier draft** after someone publishes can use the same **Review → Import proposal** flow. Importing a draft never publishes it.
 
+If the connection drops while you’re creating a project or importing history, reconnect and reload the same tab. Workshop checks whether the project was saved, even if your one-use invite now says it was used. If you closed the tab, open **My projects** in the same browser and choose **Check for** beside the project name. Keep your browser data until you’ve downloaded the owner key. Check again before creating another copy.
+
+Recovery needs browser storage and a Workshop that supports it over HTTPS or localhost. On older services or with storage blocked, save the owner key as soon as you receive it. A lost reply in that case can leave you without access.
+
 If you need to replace an owner key, open **Project settings → Replace owner key**. This closes all invites and deletes pending proposals. The browser saves the replacement before requesting the change. If the connection drops, reopen the project in the same browser once you’re online. Keep your browser data until you’ve downloaded the working key. Replace any old key files you use on other devices or with the CLI.
 
 ## Review two builders’ work together
