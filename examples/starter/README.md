@@ -4,6 +4,8 @@ In this generated folder, run `node serve.mjs` with Node 24 and visit [localhost
 
 To cross a door, start the [reference browser and games](https://github.com/mwufi/openworld#run-door-with-orbstack) and click **Open in Door**. Hold **W** to walk into the pink arch. In the other game release **W**, press **T** and walk back.
 
+Try [the pier entrance](http://localhost:8086/#pier) and [the exit](http://localhost:8086/#exit). You’ll start at opposite ends of the room. **Open in Door** keeps the entrance and leaves out query parameters and unknown fragments.
+
 - `.well-known/door.json` names the game and connects its exit. The green arch receives travelers at Z = 0. The pink arch leads out at Z = 8.
 - `play/main.js` connects the same game to local controls or the Door browser.
 - `play/draw.js` draws the room. Replace this and `movePlayer` with your engine’s camera and movement.

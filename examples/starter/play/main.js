@@ -1,4 +1,5 @@
 import { createDoor } from '../sdk/door.js'
+import { entrance, wrap } from '../sdk/geometry.js'
 import { draw } from './draw.js'
 
 // Replace movePlayer and draw with your own controls and renderer. The room
@@ -28,11 +29,12 @@ requestAnimationFrame(frame)
 // The same game loads directly on its own site. In that mode the exits
 // stay closed until the player chooses a browser that can connect them.
 function standalone() {
+  const start = { x: 0, y: 1.6, z: 4, yaw: Math.PI, pitch: 0, fov: 62 }
   const state = {
     active: true,
     visible: true,
     axes: { forward: 0 },
-    pose: { x: 0, y: 1.6, z: 4, yaw: Math.PI, pitch: 0, fov: 62 },
+    pose: { ...start },
     ready() {},
     present(pose) {
       state.pose = pose
@@ -41,7 +43,7 @@ function standalone() {
       return false
     },
   }
-  const turn = () => (state.pose.yaw = state.pose.yaw === 0 ? Math.PI : 0)
+  const turn = () => (state.pose.yaw = wrap(state.pose.yaw + Math.PI))
   const stop = () => (state.axes.forward = 0)
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyW') state.axes.forward = 1
@@ -61,13 +63,27 @@ function standalone() {
   walk?.addEventListener('lostpointercapture', stop)
   const link = document.querySelector('#visit')
   if (link) {
-    link.href = 'http://localhost:8080/#visit=' + encodeURIComponent(game.href)
+    // Only share an entrance from our manifest. The page URL may include a private launch token.
+    function selectEntrance(doors, reset = false) {
+      const gate = doors.find(({ id }) => id === location.hash.slice(1))
+      const target = new URL(game)
+      if (gate) {
+        target.hash = gate.id
+        state.pose = entrance({ x: 0, y: 0, z: 0, yaw: 0, ...gate }, start.fov)
+      } else if (reset) {
+        state.pose = { ...start }
+      }
+      link.href = 'http://localhost:8080/#visit=' + encodeURIComponent(target.href)
+    }
     fetch(new URL('.well-known/door.json', game))
       .then((response) => response.json())
-      .then(({ name }) => {
+      .then(({ name, doors = [] }) => {
         document.title = name
         document.querySelector('h1').textContent = name
+        selectEntrance(doors)
+        window.addEventListener('hashchange', () => selectEntrance(doors, true))
       })
+      .catch(() => selectEntrance([]))
   }
   return state
 }
