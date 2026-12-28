@@ -1,20 +1,37 @@
 import * as T from 'three'
 import { archCutout } from '../../../sdk/arch.js'
 import { plotGroup } from '../../../sdk/three.js'
+import { along, isMarket } from '../draw.js'
+import { plan } from '../plan.js'
+import { blocks } from './blocks.js'
 import { models } from './models.js'
 import { random, signTexture, surround } from './art.js'
 
-export function square({ kit, layout, route }, art) {
+export function square(district, art) {
+  const { kit, route } = district
   const scene = new T.Scene()
-  const { box, add, paper, glow, label, sign, finish, factories, staticWorld: base, colors } = models(scene)
-  const { ink, plum, wood, cream, pink } = colors
+  const builder = models(scene)
+  const board = plan(kit)
+  const market = isMarket(kit)
   const moon = new T.DirectionalLight(0xffcecd, 2.3)
   moon.position.set(-5, 12, 6)
   scene.add(new T.HemisphereLight(0xf3deff, 0xb080df, 1.8), moon)
+  const roll = random(523)
+  if (market) stalls(scene, builder, district, roll)
+  else blocks(scene, builder, district, board, art)
+  const openings = board.live ? gates(scene, builder, board, market) : []
+  if (market) festoons(builder, roll, art)
+  builder.finish()
+  const { gems, animate } = festival(scene, builder.glow, kit, route, roll, market)
+  return { scene, gems, openings, animate }
+}
+
+function stalls(scene, builder, { kit, layout, route }, roll) {
+  const { box, add, factories, staticWorld: base, colors } = builder
+  const { ink, plum, wood, cream, pink } = colors
   surround(scene)
   const group = plotGroup(T.Group, kit, layout, factories)
   base.add(group)
-  const roll = random(523)
   const floor = 0x3b325e
   box(base, 6, -0.19, 5, 15, 0.16, 15, floor)
   const path = new Set(route.map(([x, z]) => x + z * kit.columns))
@@ -103,22 +120,30 @@ export function square({ kit, layout, route }, art) {
       add(base, 'gem', xx, y + 1, z, 0.14, 0.28, 0.14, pink, 1)
     }
   }
+}
+
+function gates(scene, builder, board, market) {
+  const { box, add, glow, label, staticWorld: base, colors } = builder
+  const { ink, plum, cream } = colors
   const openings = []
   for (const rear of [false, true]) {
     const arch = new T.Group()
-    arch.position.set(6, 0, rear ? 12 : -2)
+    const gate = rear ? board.rear : board.front
+    arch.position.set(gate.x, 0, gate.z)
     if (rear) arch.rotation.y = Math.PI
     base.add(arch)
     const tint = rear ? 0x8eafff : 0xff62bb
     const core = rear ? 0xdde6ff : 0xfff1be
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const x = side * (2 + i * 1.43)
-        box(arch, x, 0.6, 0, 0.22, 1.2, 0.22, plum)
-        box(arch, x, 1.14, 0, 0.32, 0.2, 0.32, tint, 1)
+      if (market) {
+        for (let i = 0; i < 4; i++) {
+          const x = side * (2 + i * 1.43)
+          box(arch, x, 0.6, 0, 0.22, 1.2, 0.22, plum)
+          box(arch, x, 1.14, 0, 0.32, 0.2, 0.32, tint, 1)
+        }
+        box(arch, side * 4.55, 0.9, 0, 4.85, 0.16, 0.15, ink)
+        box(arch, side * 4.55, 0.55, 0, 4.85, 0.12, 0.12, tint, 1)
       }
-      box(arch, side * 4.55, 0.9, 0, 4.85, 0.16, 0.15, ink)
-      box(arch, side * 4.55, 0.55, 0, 4.85, 0.12, 0.12, tint, 1)
       box(arch, 2.02 * side, 1.55, 0, 0.43, 3.1, 0.41, ink)
       box(arch, 1.865 * side, 1.55, 0.206, 0.12, 3.1, 0.079, core, 1)
       box(arch, 2.14 * side, 1.55, 0.21, 0.12, 3.1, 0.079, tint, 1)
@@ -143,7 +168,7 @@ export function square({ kit, layout, route }, art) {
       add(arch, 'gem', 2.39 * Math.cos(a), 3.1 + 2.39 * Math.sin(a), 0.01, 0.125, 0.22, 0.125, core, 1)
     }
     const cut = archCutout()
-    cut.position.set(6, 0, arch.position.z)
+    cut.position.copy(arch.position)
     scene.add(cut)
     const geometry = cut.geometry.clone()
     const veil = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: 0x574489, side: T.DoubleSide }))
@@ -157,6 +182,10 @@ export function square({ kit, layout, route }, art) {
       glow(arch, 0, 5.98, 0.28, 1.8, 0xffbd72)
     }
   }
+  return openings
+}
+
+function festoons({ box, paper, sign, staticWorld: base, colors: { ink } }, roll, art) {
   // Festoon cables run above the stalls. No layout can place one in the lane.
   for (const z of [0.45, 7.6]) {
     const y = (x) => 4.3 + 0.044 * (x - 6) ** 2
@@ -174,13 +203,25 @@ export function square({ kit, layout, route }, art) {
     }
   }
   sign(art)
-  finish()
+}
+
+function festival(scene, glow, kit, route, roll, market) {
   const gems = []
+  const headings = []
+  const size = market ? 1 : Math.min(1, (route.length - 1) / 3)
   const geo = new T.OctahedronGeometry(0.205)
   for (let i = 1; i <= 3; i++) {
-    const [x, z] = route[Math.round((i * (route.length - 1)) / 4)]
+    // Keep the first gem outside the pickup radius on two-tile boards.
+    const progress = route.length === 2 ? 0.31 + (i - 1) / 4 : i / 4
+    const step = progress * (route.length - 1)
+    const [x, z] = market ? route[Math.round(step)] : along(route, progress)
+    const next = Math.ceil(step)
+    const horizontal = !market && route[next][0] !== route[next - 1][0]
+    headings.push(horizontal ? Math.PI / 2 : 0)
+    const offset = i % 2 ? 0.32 : -0.32
     const token = new T.Group()
-    token.position.set(x * 2 + (i % 2 ? 0.32 : -0.32), 1, z * 2)
+    token.scale.setScalar(size)
+    token.position.set(x * 2 + (horizontal ? 0 : offset), 1, z * 2 + (horizontal ? offset : 0))
     const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xffec80 }))
     mesh.scale.y = 1.5
     token.add(mesh)
@@ -193,8 +234,11 @@ export function square({ kit, layout, route }, art) {
     gems.push(token)
     scene.add(token)
   }
+  const width = kit.columns * 2 + 1
+  const depth = kit.rows * 2 + 2
+  const total = market ? 260 : T.MathUtils.clamp(width * depth, 60, 2048)
   const petals = new T.BufferGeometry(),
-    points = new Float32Array(260 * 3)
+    points = new Float32Array(total * 3)
   const coords = points.map(() => roll())
   const vertices = new T.BufferAttribute(points, 3)
   petals.setAttribute('position', vertices)
@@ -202,20 +246,20 @@ export function square({ kit, layout, route }, art) {
   wind.frustumCulled = false
   scene.add(wind)
   function animate(t, festival) {
-    const count = festival ? 260 : 58
+    const count = festival ? total : Math.round(total / 4.5)
     for (let i = 0; i < count; i++) {
       const x = i * 3
-      points[x] = coords[x] * 15 - 1.5 + 0.7 * Math.sin(t * 0.67 + i)
+      points[x] = coords[x] * width - 1.5 + 0.7 * Math.sin(t * 0.67 + i)
       points[x + 1] = (coords[x + 1] * 8 + 8 - ((t * 0.79) % 8)) % 8
-      points[x + 2] = coords[x + 2] * 14 - 2 + 0.4 * Math.cos(t + i)
+      points[x + 2] = coords[x + 2] * depth - 2 + 0.4 * Math.cos(t + i)
     }
     vertices.needsUpdate = true
     petals.setDrawRange(0, count)
     wind.material.size = festival ? 0.091 : 0.045
     gems.forEach((m, i) => {
-      m.position.y = 1.12 + 0.085 * Math.sin(t * 2 + i)
-      m.rotation.y = Math.sin(t * 1.8 + i) * 0.85
+      m.position.y = 1.12 + (1 - size) * 0.5 + 0.085 * Math.sin(t * 2 + i)
+      m.rotation.y = headings[i] + Math.sin(t * 1.8 + i) * 0.85
     })
   }
-  return { scene, gems, openings, animate }
+  return { gems, animate }
 }
