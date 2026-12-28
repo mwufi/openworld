@@ -32,7 +32,20 @@ export function drawDistrict(
   kit,
   items,
   result,
-  { time = 0, walker, blocked = false, sign, background = false, cursor, path = true } = {},
+  {
+    time = 0,
+    walker,
+    blocked = false,
+    sign,
+    background = false,
+    cursor,
+    path = true,
+    solo = false,
+    picking = false,
+    ghost,
+    remove = -1,
+    detail = false,
+  } = {},
 ) {
   c.save()
   c.setTransform(c.canvas.width / 600, 0, 0, c.canvas.height / 404, 0, 0)
@@ -53,9 +66,10 @@ export function drawDistrict(
   }
   const { columns, rows, exit } = kit
   const { left, top, scale } = projection(kit)
+  let pick
   const pt = (x, z, h = 0) => [left + (x - z) * 43 * scale, top + ((x + z) * 21 - h) * scale]
   function poly(color, ...points) {
-    c.fillStyle = color
+    c.fillStyle = pick || color
     c.beginPath()
     for (const point of points) c.lineTo(...point)
     c.closePath()
@@ -69,6 +83,7 @@ export function drawDistrict(
     poly(a, face(x, z, h + t), face(x + w, z, h + t), face(x + w, z + d, h + t), face(x, z + d, h + t))
   }
   function glow([x, y], radius, color) {
+    if (picking) return
     const colorRamp = c.createRadialGradient(x, y, 0, x, y, radius)
     colorRamp.addColorStop(0, color)
     colorRamp.addColorStop(1, color.slice(0, 7) + '00')
@@ -209,6 +224,40 @@ export function drawDistrict(
       for (let i = 0; i < 5; i++) block(x + 0.74, z + 0.5 + i * 0.21, 0.03, 0.12, height + 10, 9, white)
     }
   }
+  if (solo) {
+    const item = items[0],
+      shape = shapes.get(item.piece)
+    const [x, y] = pt(
+      (item.turn % 2 ? shape.depth : shape.width) / 2,
+      (item.turn % 2 ? shape.width : shape.depth) / 2,
+    )
+    const h = market ? (item.piece === 'lantern' ? 60 : 81) : 32
+    const sum = shape.width + shape.depth
+    const zoom = (0.92 * Math.min(c.canvas.width / (43 * sum), c.canvas.height / (21 * sum + h))) / scale
+    c.setTransform(
+      zoom,
+      0,
+      0,
+      zoom,
+      c.canvas.width / 2 - x * zoom,
+      c.canvas.height / 2 - (y - (h * scale) / 2) * zoom,
+    )
+    drawItem(item)
+    c.restore()
+    return
+  }
+  const order = (a, b) => a.x + a.z - b.x - b.z
+  if (picking) {
+    items
+      .map((item, index) => ({ ...item, index }))
+      .sort(order)
+      .forEach((item) => {
+        pick = '#' + (item.index + 1).toString(16).padStart(6, '0')
+        drawItem(item)
+      })
+    c.restore()
+    return
+  }
   glow([300, 218], 252, '#7865dc78')
   for (let i = 0; i < 50; i++) {
     c.fillStyle = ['#dbd1ff', '#8176c9', '#c5f99e'][i % 3]
@@ -219,6 +268,12 @@ export function drawDistrict(
   block(0, 0, columns, rows, -32, 28, ['#373360', '#262348', '#312561'])
   block(0, 0, columns, rows, -15, 3, ['#555580', '#5b52a0', '#8875d8'])
   block(0, 0, columns, rows, -9, 9, dark)
+  if (detail) {
+    for (let i = 0; i < columns; i++)
+      block(i + 0.18, rows, 0.42, 0.025, -25, 3, i % 2 ? colors.arcade : colors.tea)
+    for (let i = 0; i < rows; i++)
+      block(columns, i + 0.15, 0.025, 0.55, -25, 3, i % 2 ? colors.tea : colors.arcade)
+  }
   for (let x = 0; x < columns; x++)
     for (let z = 0; z < rows; z++) {
       const unsafe = blocked && z === 3
@@ -239,7 +294,27 @@ export function drawDistrict(
     }
   const draw = [...items, { role: 'gate', x: exit[0], z: exit[1] }]
   if (walker) draw.push({ role: 'walker', x: walker[0], z: walker[1] })
-  draw.sort((a, b) => a.x + a.z - b.x - b.z).forEach(drawItem)
+  if (ghost) draw.push(ghost)
+  draw.sort(order).forEach((item) => {
+    if (item === ghost || item === items[remove]) c.globalAlpha = 0.52
+    drawItem(item)
+    c.globalAlpha = 1
+  })
+  if (cursor) {
+    const [x, z] = cursor
+    c.strokeStyle = ghost || remove !== -1 ? '#d1ffad' : '#ffb3a2'
+    c.lineWidth = 2
+    c.beginPath()
+    for (const [u, v] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ])
+      c.lineTo(...pt(x + u, z + v, 8))
+    c.closePath()
+    c.stroke()
+  }
   if (blocked) {
     const [x1, y1] = pt(0, 3.5, 62),
       [x2, y2] = pt(7, 3.5, 62)
