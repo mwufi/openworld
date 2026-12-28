@@ -18,15 +18,21 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     show(title, back)
     panel.dataset.view = 'player'
   }
-  function run(operation) {
+  function run(operation, progress = 'Waiting for your account provider…') {
     return async (e) => {
       e?.preventDefault()
       if (busy) return
       busy = true
       // The same dialog hosts unrelated screens. Closing it releases the
       // controls immediately, even if the provider is still responding.
+      const trigger = document.activeElement
       const area = content.firstChild
       const current = () => panel.open && area === content.firstChild
+      const delay = setTimeout(() => {
+        if (!current()) return
+        $('panelProgress').textContent = progress
+        $('panelProgress').hidden = false
+      }, 450)
       function complete(text, next) {
         if (current()) {
           next?.()
@@ -38,12 +44,14 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
         panel.removeEventListener('close', release)
         $('panelBack').disabled = false
         actions.inert = content.inert = false
-        panel.removeAttribute('aria-busy')
+        clearTimeout(delay)
+        $('panelProgress').hidden = true
+        content.removeAttribute('aria-busy')
       }
       panel.addEventListener('close', release)
       $('panelBack').disabled = true
       actions.inert = content.inert = true
-      panel.setAttribute('aria-busy', 'true')
+      content.setAttribute('aria-busy', 'true')
       $('message').hidden = true
       try {
         await operation(complete)
@@ -55,16 +63,22 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       } finally {
         busy = false
         release()
+        if (current() && document.activeElement === document.body) trigger?.focus()
       }
     }
   }
   function auth(method, name, color) {
-    return run(async (complete) => {
-      const linking = !!player.identity
-      await player.signin(method, name || player.profile.name, color || player.profile.color)
-      if (linking) complete(method === 'wallet' ? 'Wallet linked.' : 'Passkey added.', security)
-      else complete('Signed in as ' + player.profile.name, close)
-    })
+    return run(
+      async (complete) => {
+        const linking = !!player.identity
+        await player.signin(method, name || player.profile.name, color || player.profile.color)
+        if (linking) complete(method === 'wallet' ? 'Wallet linked.' : 'Passkey added.', security)
+        else complete('Signed in as ' + player.profile.name, close)
+      },
+      method === 'wallet'
+        ? 'Check your wallet for a signature request.'
+        : 'Check your device for a passkey prompt.',
+    )
   }
   function providerLink(back) {
     const link = button('', () => service(back), 'provider-link')
@@ -109,7 +123,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     form.onsubmit = run(async (complete) => {
       await player.useProvider(url.value)
       complete('Provider changed. Your accounts stay separate.', back)
-    })
+    }, 'Checking the account provider…')
     content.append(
       el(
         'p',
@@ -253,7 +267,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     screen('Account settings', passport)
     const options = el('div', 'settings-list')
     options.append(
-      row('Sign-in methods', 'Manage passkeys and wallets', 'key', security),
+      row('Sign-in methods', 'View or add passkeys and wallets', 'key', security),
       row('Bookmarks and data', 'Sync bookmarks, export data or delete your account', 'bookmark', data),
     )
     content.append(options)
@@ -273,12 +287,15 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
 
     const { list, selected } = accessOptions(scopes, allowed, player.profile.name)
     function apply(values) {
-      return run(async (complete) => {
-        const next = values()
-        await player.setPermissions(game.origin, next)
-        reply?.(next.length ? player.view(peer) : null)
-        complete(confirmation(game.name, next), close)
-      })
+      return run(
+        async (complete) => {
+          const next = values()
+          await player.setPermissions(game.origin, next)
+          reply?.(next.length ? player.view(peer) : null)
+          complete(confirmation(game.name, next), close)
+        },
+        'Updating sharing for ' + game.name + '…',
+      )
     }
     const title = reply ? game.name + ' is asking for access' : 'What can ' + game.name + ' use?'
     function refresh() {

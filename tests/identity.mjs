@@ -344,6 +344,23 @@ test(
     await dialog.getByText(service, { exact: true }).waitFor()
     assert.equal(traffic.filter((url) => url.includes('.example')).length, 1)
 
+    await page.evaluate(() => {
+      window.ethereum = {
+        request: () =>
+          new Promise((_, reject) => {
+            window.decline = () => reject({ code: 4001 })
+          }),
+      }
+    })
+    await press('Use an Ethereum wallet')
+    await press('Continue to wallet')
+    await dialog.getByText('Check your wallet for a signature request.').waitFor()
+    await page.evaluate(() => window.decline())
+    await dialog.getByText('Sign-in canceled.').waitFor()
+    assert.ok(await dialog.locator('#panelProgress').isHidden())
+    assert.ok(await dialog.getByRole('button', { name: 'Continue to wallet' }).isEnabled())
+    await press('Back')
+
     // Closing during discovery must leave the next dialog usable. The reply
     // can update the chosen provider without pulling us back into sign-in.
     const slow = 'https://slow.example'
@@ -353,10 +370,12 @@ test(
     await dialog.getByLabel('Provider URL').fill(slow)
     await press('Use this provider')
     const request = await pending.promise
+    await dialog.getByText('Checking the account provider…').waitFor()
     await press('Close')
     await page.locator('#bag').tap()
     const keepsakes = dialog.getByRole('heading', { name: 'Your keepsakes' })
     await keepsakes.waitFor()
+    await dialog.locator('#panelProgress').waitFor({ state: 'hidden' })
     assert.equal(await dialog.locator('#content').evaluate((node) => node.inert), false)
     await request.fulfill({
       headers: { 'access-control-allow-origin': '*' },

@@ -472,15 +472,19 @@ form,
   gap: 10px;
 }
 #content p,
+#panelProgress,
 #message {
   font-size: 13.5px;
   color: var(--muted);
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
+#panelProgress,
+#message {
+  margin-top: 12px;
+}
 #message {
   color: #ffd18f;
-  margin-top: 12px;
 }
 a {
   color: var(--acid);
@@ -804,11 +808,11 @@ label {
   text-decoration: none;
   font-weight: 800;
 }
-dialog[aria-busy='true'] #content {
+dialog #content[aria-busy='true'] {
   opacity: 0.64;
   cursor: progress;
 }
-dialog[aria-busy='true'] h1::after {
+dialog:has(#content[aria-busy='true']) h1::after {
   content: '…';
 }
 #perf {
