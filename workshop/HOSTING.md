@@ -14,7 +14,7 @@ docker compose -f compose.workshop.yaml up --build --wait
 
 Replace the example address with your domain. Store the random key in your secret manager and reuse it on later starts. Only administrators should have access to Docker, the container environment and expanded Compose configuration. Keep environment files out of source control. The service accepts a random operator key of 32–192 URL-safe characters.
 
-Forward the HTTPS origin to `127.0.0.1:8087`. Preserve the original Host, Origin, CORS, ETag, Range and security headers. Avoid redirects and shared caching of private responses. Redact Authorization in all logs. Limit body sizes and request rates at the proxy. The service also limits a socket address to 120 writes and 1,200 reads per minute per listener. Behind a proxy those limits may cover everyone together. The service ignores forwarded client IPs.
+Forward the HTTPS origin to `127.0.0.1:8087`. Preserve the original Host, Origin, Authorization, Door-Owner-Digest, CORS, ETag, Range and security headers. Avoid redirects and shared caching of private responses. Redact Authorization and Door-Owner-Digest in logs. Limit body sizes and request rates at the proxy. The service also limits a socket address to 120 writes and 1,200 reads per minute per listener. Behind a proxy those limits may cover everyone together. The service ignores forwarded client IPs.
 
 To serve Night Market too, configure three more distinct bare HTTPS origins before starting. Proxy `MARKET_ORIGIN` to `127.0.0.1:8088`. Point `RALLY_ORIGIN` to an independently hosted copy of Neon Rally and `BROWSER_ORIGIN` to your Door viewer. Without those sites, leave all three unset. The editor, integration downloads and HTTP API still work. Change the host ports with `WORKSHOP_PORT` and `MARKET_PORT` if needed.
 
@@ -33,6 +33,10 @@ node tools/workshop.mjs invite-creator ../private-friend-link
 ```
 
 Send only the contents of the new private text file to your friend. They can use the link within 24 hours to start one project. A failed validation doesn’t spend it. Their browser gets the owner key and offers to back it up. The operator can revoke unspent links and remove projects. The operator API doesn’t return owner keys or expose draft review. A person with access to the underlying database can read its contents.
+
+A creator using Node 24 can put the original link in `DOOR_CREATOR_INVITE` and run `node tools/workshop.mjs create ../my-game examples/market/neon-heights.json`. The same environment variable works for `import`. The CLI takes the destination from the link and refuses a different `WORKSHOP_ORIGIN`. Keep the link and owner directory private.
+
+When the provider advertises `ownerRecovery`, the CLI saves a private key in `.door-pending.json` before publishing. If the connection drops, run `node tools/workshop.mjs recover ../my-game` when back online. This looks up the project without publishing another copy. On success, keep `.door-owner.json` as a private backup. If the provider never committed the project, the key won't resolve. Check whether the creator link is still unused before starting again.
 
 Use the [HTTP contract](PROTOCOL.md) to list or revoke links. Changing the operator secret alone does not cancel outstanding invites. Close them explicitly. Test link expiry, key recovery, reporting and project removal before opening a service to a community. Keep creation restricted to people you trust. The initial version is public and there is no automated moderation.
 

@@ -1,5 +1,6 @@
 // Requires only Node 24. Keys never belong in a game's public files or logs.
-import { mkdir, open, writeFile } from 'node:fs/promises'
+import { mkdir, open, unlink, writeFile } from 'node:fs/promises'
+import { createHash, randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { join } from 'node:path'
 import { webAddress } from '../sdk/links.js'
@@ -13,6 +14,7 @@ const help = `Use node tools/workshop.mjs with one of these commands
   create DIR [source.json]     Make a copy of the market or import a kit and layout
   archive DIR FILE.ndjson      Save all published versions to a new file for Git
   import DIR FILE.ndjson       Publish a copy of a history with a new owner key
+  recover DIR                  Finish a create or import after a lost response
   pull PROJECT_URL DIR         Check out an approved version without a key
   propose DIR "short note"     Submit layout.json and assets.json using DOOR_INVITE
   invite DIR [scope]           Save a one-use link for district, layout or texture:sign
@@ -23,10 +25,11 @@ const help = `Use node tools/workshop.mjs with one of these commands
   invite-creator DIR           As operator, save a one-project starter link privately
 
 Use an empty new path for create or pull. Set WORKSHOP_ORIGIN to choose the service.
+For one hosted project, set DOOR_CREATOR_INVITE to the one-use link from the operator.
 Provide WORKSHOP_ADMIN_KEY only for operator actions on an explicitly configured host.
 Keep the entire owner directory private. Send only the invite link to a contributor.`
 
-const privateFile = { flag: 'wx', mode: 0o600 }
+const privateFile = { flag: 'wx', mode: 0o600, flush: true }
 const format = (value) => JSON.stringify(value, null, 2) + '\n'
 async function file(path, archive = false) {
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
@@ -63,13 +66,14 @@ function origin(value) {
     throw Error('Use a bare Workshop origin without a trailing slash.')
   return value
 }
-async function request(url, key, body) {
+async function request(url, key, body, ownerDigest) {
   const upload = Buffer.isBuffer(body)
   const download = url.endsWith('/history')
   const response = await fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: {
       ...(key ? { Authorization: 'Bearer ' + key } : {}),
+      ...(ownerDigest ? { 'Door-Owner-Digest': ownerDigest } : {}),
       ...(body ? { 'Content-Type': upload ? historyType : 'application/json' } : {}),
     },
     body: upload ? body : body ? JSON.stringify(body) : undefined,
@@ -97,15 +101,15 @@ async function request(url, key, body) {
   }
   if (!response.ok) {
     const reason = value?.error
-    if (reason && typeof reason.code === 'string' && typeof reason.message === 'string')
-      throw Error(
-        JSON.stringify({
-          code: reason.code.slice(0, 40),
-          message: reason.message.slice(0, 220),
-          path: reason.path?.slice?.(0, 120),
-        }),
-      )
-    throw Error('Workshop returned HTTP ' + response.status)
+    const message =
+      reason && typeof reason.code === 'string' && typeof reason.message === 'string'
+        ? JSON.stringify({
+            code: reason.code.slice(0, 40),
+            message: reason.message.slice(0, 220),
+            path: typeof reason.path === 'string' ? reason.path.slice(0, 120) : undefined,
+          })
+        : 'Workshop returned HTTP ' + response.status
+    throw Object.assign(Error(message), { status: response.status })
   }
   return value
 }
@@ -154,6 +158,73 @@ function change(value) {
   return value
 }
 
+function creator(command) {
+  const { DOOR_CREATOR_INVITE: link, WORKSHOP_ORIGIN: host, WORKSHOP_ADMIN_KEY: key } = process.env
+  if (link && command !== 'invite-creator') {
+    if (key) throw Error('Use the creator link without an operator key.')
+    const url = webAddress(link)
+    const pass = /^#create=(dwc_[\w-]{43})$/.exec(url.hash)?.[1]
+    if (!pass || url.pathname !== '/' || url.search || (host && url.origin !== host))
+      throw Error('Use the original creator link for this Workshop.')
+    return { host: url.origin, key: pass }
+  }
+  if (key && !host) throw Error('Set WORKSHOP_ORIGIN explicitly before using an operator key.')
+  return { host: origin(host || 'http://localhost:' + (process.env.WORKSHOP_PORT || 8087)), key }
+}
+
+const pending = '.door-pending.json'
+const validKey = (key) => typeof key === 'string' && /^dwo_[\w-]{43}$/.test(key)
+
+async function finishProject(dir, host, id, ownerKey, staged) {
+  if (!/^[\w-]{16}$/.test(id) || !validKey(ownerKey)) throw Error('Invalid project credentials.')
+  const url = host + '/v1/projects/' + id
+  await save(dir, '.door-owner.json', { url, ownerKey })
+  if (staged) await unlink(join(dir, pending))
+  return {
+    ...(await checkout(url, dir)),
+    manage: host + '/p/' + id,
+    privateKeyFile: join(dir, '.door-owner.json'),
+  }
+}
+
+async function recover(dir) {
+  const { host, ownerKey } = await file(join(dir, pending))
+  if (!validKey(ownerKey)) throw Error('Use the original pending key file.')
+  const { id } = await request(origin(host) + '/v1/owned-project', ownerKey)
+  return finishProject(dir, host, id, ownerKey, true)
+}
+
+async function createProject(dir, host, key, input) {
+  const config = await request(host + '/.well-known/door-workshop.json')
+  if (config.protocol !== workshopProtocol || config.origin !== host) throw Error('Unexpected Workshop.')
+  const endpoint = host + '/v1/projects' + (Buffer.isBuffer(input) ? '/import' : '')
+  await mkdir(dir, { mode: 0o700 })
+  await writeFile(join(dir, '.gitignore'), '.door-*\n', privateFile)
+  if (config.ownerRecovery !== true) {
+    const { id, ownerKey } = await request(endpoint, key, input)
+    return finishProject(dir, host, id, ownerKey, false)
+  }
+  // Write the only copy of this key before spending a one-use invitation.
+  // A lost reply may mean the server already published the entire history.
+  const ownerKey = 'dwo_' + randomBytes(32).toString('base64url')
+  await save(dir, pending, { host, ownerKey })
+  const digest = createHash('sha256').update(ownerKey).digest('hex')
+  let result
+  try {
+    result = await request(endpoint, key, input, digest)
+  } catch (error) {
+    if (error.status >= 400 && error.status < 500) throw error
+    try {
+      result = await request(host + '/v1/owned-project', ownerKey)
+    } catch {
+      throw Error(
+        'Couldn’t confirm publication. Keep this directory private and run recover with the same directory when reconnected.',
+      )
+    }
+  }
+  return finishProject(dir, host, result.id, result.ownerKey ?? ownerKey, true)
+}
+
 async function run([cmd, dir, arg, base, merge, ...extra]) {
   if (!cmd || cmd === '--help') {
     console.log(help)
@@ -161,13 +232,9 @@ async function run([cmd, dir, arg, base, merge, ...extra]) {
   }
   if (!dir || extra.length || (merge !== undefined && (cmd !== 'publish' || !/^[a-f0-9]{64}$/.test(merge))))
     throw Error(help)
+  if (cmd === 'recover' && arg === undefined) return recover(dir)
   if (cmd === 'create' || cmd === 'import' || cmd === 'invite-creator') {
-    const key = process.env.WORKSHOP_ADMIN_KEY
-    if (key && !process.env.WORKSHOP_ORIGIN)
-      throw Error('Set WORKSHOP_ORIGIN explicitly before using an operator key.')
-    const host = origin(
-      process.env.WORKSHOP_ORIGIN || 'http://localhost:' + (process.env.WORKSHOP_PORT || 8087),
-    )
+    const { host, key } = creator(cmd)
     if (cmd === 'invite-creator') {
       if (!key || arg) throw Error('Set WORKSHOP_ADMIN_KEY and supply a new private directory.')
       await mkdir(dir, { mode: 0o700 })
@@ -188,22 +255,7 @@ async function run([cmd, dir, arg, base, merge, ...extra]) {
       check(kit, layout)
       input = { name, kit, layout, assets }
     }
-    await mkdir(dir, { mode: 0o700 })
-    await writeFile(join(dir, '.gitignore'), '.door-*\n', { ...privateFile })
-    const { id, ownerKey } = await request(
-      host + '/v1/projects' + (cmd === 'import' ? '/import' : ''),
-      key,
-      input,
-    )
-    if (!/^[\w-]{16}$/.test(id) || !/^dwo_[\w-]{43}$/.test(ownerKey))
-      throw Error('Invalid project credentials.')
-    const url = host + '/v1/projects/' + id
-    await save(dir, '.door-owner.json', { url, ownerKey })
-    return {
-      ...(await checkout(url, dir)),
-      manage: host + '/p/' + id,
-      privateKeyFile: join(dir, '.door-owner.json'),
-    }
+    return createProject(dir, host, key, input)
   }
   if (cmd === 'pull' && arg) {
     projectURL(dir)

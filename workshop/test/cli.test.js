@@ -89,3 +89,85 @@ test('a developer and an agent exchange only a scoped invitation and review the 
   await assert.rejects(run(['import', 'broken', 'partial.ndjson']), /history/i)
   await assert.rejects(stat(join(dir, 'broken')), { code: 'ENOENT' })
 })
+
+test('one-use creator links survive lost create and import replies without publishing a second copy', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'door-creator-'))
+  const repo = new Repository(':memory:')
+  const writes = []
+  let provider,
+    online = false,
+    legacy = false
+  const srv = createServer((req, res) => {
+    assert.doesNotMatch(req.url, /dw[oci]_[\w-]+/)
+    if (legacy && req.url === '/.well-known/door-workshop.json')
+      return res.end(JSON.stringify({ protocol: 'door-workshop/1', origin }))
+    if (req.method === 'POST') {
+      writes.push(req.url)
+      if (legacy) assert.equal(req.headers['door-owner-digest'], undefined)
+      else {
+        assert.match(req.headers['door-owner-digest'], /^[0-9a-f]{64}$/)
+        // Disconnect only after the transaction has passed all server checks.
+        const end = res.end
+        res.end = function (...args) {
+          if (this.statusCode === 201) return this.destroy()
+          return end.apply(this, args)
+        }
+      }
+    }
+    if (req.url === '/v1/owned-project' && !online) return res.destroy()
+    provider.emit('request', req, res)
+  })
+  srv.listen(0, '127.0.0.1')
+  await once(srv, 'listening')
+  const origin = 'http://127.0.0.1:' + srv.address().port
+  provider = service({ repo, origin, adminKey: 'o'.repeat(32) })
+  t.after(async () => {
+    srv.close()
+    repo.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const cli = fileURLToPath(new URL('../../tools/workshop.mjs', import.meta.url))
+  const run = async (args, pass, settings = {}) => {
+    const env = { PATH: process.env.PATH, ...settings }
+    if (pass) env.DOOR_CREATOR_INVITE = origin + '/#create=' + pass.key
+    try {
+      const { stdout, stderr } = await promisify(execFile)(process.execPath, [cli, ...args], {
+        cwd: dir,
+        env,
+      })
+      assert.doesNotMatch(stdout + stderr, /dw[oci]_[\w-]{43}/)
+      return JSON.parse(stdout)
+    } catch (e) {
+      assert.doesNotMatch(e.stderr ?? '', /dw[oci]_[\w-]{43}/)
+      throw e
+    }
+  }
+  const pass = repo.grant()
+  await assert.rejects(
+    run(['create', 'wrong'], pass, { WORKSHOP_ORIGIN: 'https://other.example' }),
+    /original creator link/,
+  )
+  await assert.rejects(run(['create', 'mixed'], pass, { WORKSHOP_ADMIN_KEY: 'x'.repeat(32) }), /operator key/)
+  await assert.rejects(run(['create', 'owner'], pass), /confirm publication.+recover/)
+  assert.equal(repo.grants().length, 0)
+  const staged = join(dir, 'owner', '.door-pending.json')
+  assert.equal((await stat(staged)).mode & 0o777, 0o600)
+  const saved = JSON.parse(await readFile(staged, 'utf8'))
+  assert.equal(saved.host, origin)
+  assert.match(saved.ownerKey, /^dwo_[\w-]{43}$/)
+  assert.deepEqual(writes, ['/v1/projects'])
+  online = true
+  const owner = await run(['recover', 'owner'])
+  assert.equal(JSON.parse(await readFile(join(dir, owner.privateKeyFile), 'utf8')).ownerKey, saved.ownerKey)
+  await assert.rejects(stat(staged), { code: 'ENOENT' })
+  await run(['archive', 'owner', 'releases.ndjson'])
+  const other = await run(['import', 'copy', 'releases.ndjson'], repo.grant())
+  assert.notEqual(other.url, owner.url)
+  assert.deepEqual(writes, ['/v1/projects', '/v1/projects/import'])
+  assert.equal((await run(['review', 'copy'])).history.length, 1)
+  await assert.rejects(stat(join(dir, 'copy', '.door-pending.json')), { code: 'ENOENT' })
+  legacy = true
+  const old = await run(['create', 'older'], repo.grant())
+  assert.ok(old.url.startsWith(origin + '/v1/projects/'))
+  assert.equal((await run(['review', 'older'])).history.length, 1)
+})
