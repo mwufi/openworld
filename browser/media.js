@@ -1,3 +1,4 @@
+import { readPreview } from './preview.js'
 import { el, button } from './icons.js'
 
 // A manifest is untrusted. Fetch only the declared same-origin resources,
@@ -9,27 +10,9 @@ async function file(href, video, signal) {
     redirect: 'error',
     referrerPolicy: 'no-referrer',
   })
-  const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
-  const types = video ? ['video/mp4', 'video/webm'] : ['image/png', 'image/jpeg', 'image/webp', 'image/avif']
-  if (!response.ok || !types.includes(type)) {
-    await response.body?.cancel()
-    throw Error('Invalid preview.')
-  }
-  const limit = video ? 8 * 1024 * 1024 : 2 * 1024 * 1024
-  const chunks = [],
-    reader = response.body.getReader()
-  let size = 0
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    if ((size += value.length) > limit) {
-      await reader.cancel()
-      throw Error('Oversized preview.')
-    }
-    chunks.push(value)
-  }
+  const blob = await readPreview(response, video ? 'video' : 'poster')
   signal.throwIfAborted()
-  const url = URL.createObjectURL(new Blob(chunks, { type }))
+  const url = URL.createObjectURL(blob)
   signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true })
   return url
 }

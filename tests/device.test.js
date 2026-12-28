@@ -64,7 +64,7 @@ test('device checks are lazy, cache results, support software WebGL and fail clo
   ])
 })
 test('the hosting check verifies preview MIME types, anonymous CORS and response sizes', async () => {
-  async function check(headers) {
+  async function check(headers, media = 'a small response') {
     return checkWorld(base + '?user=private', 'https://viewer.example', async (url, config) => {
       assert.equal(config.credentials, 'omit')
       assert.equal(config.redirect, 'error')
@@ -74,7 +74,7 @@ test('the hosting check verifies preview MIME types, anonymous CORS and response
           { headers: { 'Access-Control-Allow-Origin': '*' } },
         )
       if (String(url).endsWith('play/')) return new Response('', { headers: { 'Content-Type': 'text/html' } })
-      return new Response('', { headers })
+      return new Response(media, { headers })
     })
   }
   const valid = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'video/mp4' }
@@ -82,4 +82,18 @@ test('the hosting check verifies preview MIME types, anonymous CORS and response
   await assert.rejects(check({ ...valid, 'Content-Type': 'text/html' }), /MIME/)
   await assert.rejects(check({ ...valid, 'Access-Control-Allow-Origin': 'null' }), /CORS/)
   await assert.rejects(check({ ...valid, 'Content-Length': 9000000 }), /too large/)
+  await assert.rejects(check(valid, ''), /empty/)
+  for (const headers of [valid, { ...valid, 'Content-Length': 12 }]) {
+    let cancelled = false
+    const media = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(new Uint8Array(1024 * 1024))
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    await assert.rejects(check(headers, media), /too large/)
+    assert.equal(cancelled, true)
+  }
 })

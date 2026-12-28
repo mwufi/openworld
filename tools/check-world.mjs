@@ -1,5 +1,6 @@
 // Standalone HTTP checks for the common reasons a live door won't open.
 // Import the real client parser, but never execute a game's scripts here.
+import { readPreview } from '../browser/preview.js'
 import { pathToFileURL } from 'node:url'
 import { address, discover } from '../browser/manifest.js'
 import { doorURL } from '../sdk/links.js'
@@ -46,17 +47,12 @@ export async function checkWorld(value, client, request = fetch) {
       redirect: 'error',
       headers: { Origin: viewer },
     })
-    await response.body?.cancel()
     const cors = response.headers.get('access-control-allow-origin')
-    const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
-    const video = kind === 'video'
-    const allowed = video
-      ? ['video/mp4', 'video/webm']
-      : ['image/png', 'image/jpeg', 'image/webp', 'image/avif']
-    if (!response.ok || (cors !== '*' && cors !== viewer) || !allowed.includes(type))
-      throw Error('Check the ' + kind + ' URL, anonymous CORS and MIME type.')
-    if (Number(response.headers.get('content-length')) > (video ? 8 : 2) * 1024 * 1024)
-      throw Error('The ' + kind + ' is too large for a preview.')
+    if (cors !== '*' && cors !== viewer) {
+      await response.body?.cancel()
+      throw Error('Allow anonymous CORS on the preview ' + kind + ' for ' + viewer + '.')
+    }
+    await readPreview(response, kind)
   }
   return { info, visit: doorURL(here.href, viewer) }
 }
