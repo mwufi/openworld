@@ -197,10 +197,7 @@ function privateRoute(repo, id, path, key, verb, body) {
     if (path === 'invites') return repo.invite(id, key, body)
     if (path === 'proposals') return repo.propose(id, key, body)
     if (path === 'restore') return repo.restore(id, key, body)
-    if (path === 'rotate') {
-      only(body, [])
-      return repo.rotate(id, key)
-    }
+    if (path === 'rotate') return repo.rotate(id, key, body)
     if (action === 'proposals' && handle && step === 'publish') return repo.publish(id, key, handle, body)
   }
   if (verb === 'DELETE' && handle && !step) {

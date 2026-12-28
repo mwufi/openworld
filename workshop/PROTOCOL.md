@@ -42,12 +42,20 @@ Send JSON over the issuing origin. Use `Authorization: Bearer KEY` for private a
 | `DELETE /proposals/ID` | Owner | Reject a proposal without changing the current release. |
 | `POST /proposals/ID/publish` | Owner | Send `{ base }`. Compare the reviewed and current revisions in a single transaction. Retrying a successful publish returns its original revision. |
 | `POST /restore` | Owner | Send `{ revision, base }`. Copy a past release into the next revision. |
-| `POST /rotate` | Owner | Send `{}`. Replace the owner key, closing all invites and deleting private drafts. |
+| `POST /rotate` | Owner | Send `{ nextOwnerDigest }` to activate a key you’ve saved. Replacing the owner key closes invites and deletes private proposals. |
 | `DELETE` on the project | Owner or operator | Remove all versions, pending proposals and invites. Previously downloaded copies remain with recipients. |
 
 A contributor scope is `district` (default), `layout` or `texture:NAME`. An art invite can change one named texture and must preserve the layout. Omitted texture slots keep their current contents. Set a slot to `null` to remove it. Each image is `{ width, height, rgba }` with canonical base64 bytes in row order from the top left, four 8-bit RGBA channels per pixel. Owners review the merged result.
 
 A private editor invite uses `/p/PROJECT_ID#invite=KEY`. A creator invite uses `/#create=KEY`. The editor removes the fragment before other navigation and keeps an unused link in session storage when available. Treat the entire link as a secret. Use `POST /v1/creator-invites` with `{}` to issue one, `GET` on the same path to list unspent IDs, and `DELETE /v1/creator-invites/ID` to revoke. These are operator actions. A creator can check their own link with `GET /v1/creator-invites/access`.
+
+## Replace an owner key
+
+1. Generate 32 bytes with a cryptographically secure random source. Encode them as unpadded base64url and prefix the result with `dwo_`. Save the full key privately alongside the current key before requesting a change.
+2. Authenticate `POST /rotate` with the current key. Set `nextOwnerDigest` to the lowercase hex SHA-256 of the new key’s UTF-8 text, including `dwo_` and no newline. The response is `{ "rotated": true }`. The server stores only the digest.
+3. If the reply is lost, check `GET /access` with the new key. Once it returns the owner role, keep the new key and discard the old one. If access is denied, check the original key. Keep both until you can confirm the result. Don’t automatically retry a write.
+
+For older clients, sending `{}` still generates a key on the server and returns `{ ownerKey }`. Losing that response can lock you out. A provider that rejects `nextOwnerDigest` needs an update to support recovery.
 
 ## Combine independent edits
 

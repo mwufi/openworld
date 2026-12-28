@@ -160,6 +160,16 @@ const schemas = {
   }),
   Publish: object({ base: revision, merge }, ['base']),
   Restore: object({ base: revision, revision }),
+  Rotate: object(
+    {
+      nextOwnerDigest: {
+        type: 'string',
+        pattern: '^[0-9a-f]{64}$',
+        description: 'SHA-256 of a new dwo_ key including the prefix. Save the key locally before sending.',
+      },
+    },
+    [],
+  ),
   Published: object({ revision }),
 }
 
@@ -306,8 +316,8 @@ export function openAPI(origin, { local = false } = {}) {
     p + '/rotate',
     'rotate',
     'Replace the owner key and clear invites and drafts',
-    object({ ownerKey: key('dwo') }),
-    { keys: owner, body: object({}) },
+    { oneOf: [object({ rotated: { const: true } }), object({ ownerKey: key('dwo') })] },
+    { keys: owner, body: 'Rotate' },
   )
   add(
     'delete',

@@ -249,14 +249,24 @@ export class Repository {
       return { revoked: true }
     })
   }
-  rotate(id, key) {
-    this.owner(id, key)
-    const ownerKey = secret('dwo')
+  rotate(id, key, body = {}) {
+    only(body, ['nextOwnerDigest'])
+    const { nextOwnerDigest } = body
     return this.transaction(() => {
-      this.run('UPDATE projects SET owner=? WHERE id=?', digest(ownerKey), id)
+      const current = this.owner(id, key)
+      if (
+        nextOwnerDigest !== undefined &&
+        (typeof nextOwnerDigest !== 'string' ||
+          !/^[0-9a-f]{64}$/.test(nextOwnerDigest) ||
+          nextOwnerDigest === current.owner)
+      )
+        fail(400, 'rotation', 'Use the SHA-256 digest of a new owner key.', 'nextOwnerDigest')
+      // Older clients ask the provider to generate and return the new key.
+      const ownerKey = nextOwnerDigest === undefined ? secret('dwo') : null
+      this.run('UPDATE projects SET owner=? WHERE id=?', nextOwnerDigest ?? digest(ownerKey), id)
       this.run('DELETE FROM invites WHERE project=?', id)
       this.run('DELETE FROM proposals WHERE project=?', id)
-      return { ownerKey }
+      return ownerKey ? { ownerKey } : { rotated: true }
     })
   }
   propose(id, key, body) {

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { createHash, randomBytes } from 'node:crypto'
 import { Repository } from '../repository.js'
 import { service } from '../service.js'
 const operator = 'a'.repeat(40)
@@ -94,6 +95,45 @@ test('only public approved snapshots, media and discovery metadata allow anonymo
   await call(url, { method: 'DELETE', bearer: invite.key }, 403)
   await call(url, { method: 'DELETE', bearer: operator })
   await call(pinned, {}, 404)
+})
+
+test('a saved replacement takes effect once and the old rotation request still works', async (t) => {
+  const call = await serve(t)
+  const { body: owner } = await call(path, post({}), 201)
+  const url = path + '/' + owner.id
+  const { body: live } = await call(url)
+  const { body: invite } = await call(url + '/invites', post({ base: live.revision }, owner.ownerKey))
+  await call(url + '/proposals', post({ layout: live.layout, note: 'Private draft' }, invite.key))
+  const digest = (key) => createHash('sha256').update(key).digest('hex')
+  const next = 'dwo_' + randomBytes(32).toString('base64url')
+  const body = { nextOwnerDigest: digest(next) }
+  const rotate = (data, key = owner.ownerKey, status = 200) => call(url + '/rotate', post(data, key), status)
+  for (const bad of [null, [], [body.nextOwnerDigest], 'bad', digest(owner.ownerKey)])
+    await rotate({ nextOwnerDigest: bad }, owner.ownerKey, 400)
+  await rotate({ ownerKey: next }, owner.ownerKey, 400)
+  await rotate(body, invite.key, 403)
+  await rotate(body, operator, 403)
+  const before = (await call(url + '/review', { bearer: owner.ownerKey })).body
+  assert.equal(before.invites.length, 1)
+  assert.equal(before.proposals.length, 1)
+  const result = await rotate(body)
+  assert.deepEqual(result.body, { rotated: true })
+  assert.equal(result.headers['cache-control'], 'no-store')
+  assert.equal(result.headers['access-control-allow-origin'], undefined)
+  for (const bearer of [owner.ownerKey, invite.key, body.nextOwnerDigest])
+    await call(url + '/access', { bearer }, 403)
+  assert.deepEqual((await call(url + '/review', { bearer: next })).body, {
+    history: before.history,
+    proposals: [],
+    invites: [],
+  })
+  await rotate(body, owner.ownerKey, 403)
+  await rotate(body, next, 400)
+  assert.deepEqual((await call(url)).body, live)
+  const legacy = await rotate({}, next)
+  assert.match(legacy.body.ownerKey, /^dwo_[\w-]{43}$/)
+  await call(url + '/access', { bearer: next }, 403)
+  await call(url + '/review', { bearer: legacy.body.ownerKey })
 })
 
 test('creation is restricted to the local demo or an operator with an explicit key', async (t) => {
