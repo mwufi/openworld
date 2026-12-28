@@ -1,3 +1,4 @@
+import { ExtrudeGeometry, Shape } from 'three'
 import { buildBoats } from './harbor-boats.js'
 import { buildLane } from './harbor-lane.js'
 import { buildMarket } from './harbor-market.js'
@@ -29,9 +30,52 @@ function compass({ add, sheet }, x, z, radius, y) {
   add('pole', brass, x, y + 0.03, z, radius * 0.12, 0.02, radius * 0.12)
 }
 
+// Cut a row of vaulted bays into the last metre of the quay. From the
+// ramp you can see the water and the curved stonework inside each one.
+function seawall({ add, box, at }) {
+  const stone = 0xc88d69
+  box(stone, 13.4, -2.35, 1, 9.2, 4.6, 28)
+  for (const [lo, hi] of [
+    [-13, -10.65],
+    [2.85, 8.23],
+    [13.63, 15],
+  ]) {
+    box(stone, 18.5, -2.35, (lo + hi) / 2, 1, 4.6, hi - lo)
+  }
+  box(0xf4c592, 19, -0.429, 1, 0.145, 0.124, 28)
+
+  function vault(radius, depth, border) {
+    const profile = new Shape()
+    profile.moveTo(-radius, -2.25)
+    if (border) profile.absarc(0, 0, radius, Math.PI, 0, true)
+    else {
+      profile.lineTo(-radius, 2.35)
+      profile.lineTo(radius, 2.35)
+    }
+    profile.lineTo(radius, -2.25)
+    profile.lineTo(0.865, -2.25)
+    profile.absarc(0, 0, 0.865, 0, Math.PI, false)
+    profile.lineTo(-0.865, -2.25)
+    profile.closePath()
+    return new ExtrudeGeometry(profile, { depth, curveSegments: 5, bevelEnabled: false })
+  }
+  const bay = vault(1.35, 1, false),
+    trim = vault(1.03, 0.041, true)
+  for (const z of [-9.3, -6.6, -3.9, -1.2, 1.5, 9.58, 12.28]) {
+    at(19, -2.4, z, Math.PI / 2, () => {
+      add(bay, stone, 0, 0, -1, 1, 1, 1)
+      add(trim, 0xf0b681, 0, 0, 0, 1, 1, 1)
+      box(0x244763, 0, -0.42, -1, 2.16, 3.34, 0.062)
+      box(0xffd497, 0, 0.944, 0.056, 0.287, 0.348, 0.125)
+      for (const side of [-1, 1]) box(0xffd497, side * 0.921, 0, 0.053, 0.316, 0.16, 0.134)
+      add('pole', 0x1685af, 0, -1.494, -0.374, 0.985, 0.026, 0.918)
+    })
+  }
+}
+
 function waterfront(kit) {
   const { box } = kit
-  box(0xc88d69, 13.9, -2.35, 1, 10.2, 4.6, 28)
+  seawall(kit)
   box(0xdeae82, 14, -2.35, 16.5, 3.6, 4.6, 3)
   const limestone = [0xf3ce9b, 0xf4d5ae, 0xf6dbb0, 0xffe4be, 0xf9dcac]
   for (let row = 0; row < 20; row++) {
