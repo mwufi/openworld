@@ -42,6 +42,11 @@ test(
     const page = await b.newPage({ viewport: { width: 860, height: 540 } })
     const { request } = page
     page.setDefaultTimeout(44000)
+    const viewer = await (await request.get(client + 'client.json')).json()
+    if (viewer.workshop) {
+      assert.equal(viewer.workshop, workshop)
+      assert.equal(viewer.worlds.find((w) => w.name === 'Night Market').href, sample)
+    }
     const auth = (key) => ({ Authorization: 'Bearer ' + key })
     const creation = await request.post(workshop + 'v1/projects', { data: { name: 'Sunset District' } })
     assert.equal(creation.status(), 201)

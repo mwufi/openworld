@@ -325,6 +325,12 @@ function help() {
     guide.textContent = 'Build a door · Developer guide ↗'
     guide.className = 'link subtle'
     content.append(guide)
+    if (settings.workshop) {
+      const workshop = externalLink(settings.workshop)
+      workshop.textContent = 'Build a district · Workshop ↗'
+      workshop.className = 'link subtle'
+      content.append(workshop)
+    }
   }
   if (nav.current) {
     content.append(el('h2', '', 'Connected game'), el('code', '', nav.current.runtime))

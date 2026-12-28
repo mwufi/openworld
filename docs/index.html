@@ -388,6 +388,29 @@ else signInButton.onclick = () => login.begin()</code></pre>
           </div>
         </div>
       </section>
+      <section id="districts" class="wrap section district" aria-labelledby="district-title">
+        <figure>
+          <img src="./assets/market.jpg" width="1080" height="690" loading="lazy" id="street"
+            alt="The player looks past lit ramen and tea stalls toward a doorway into Neon Rally." />
+          <img src="./assets/market-plan.png" width="900" height="606" loading="lazy" id="plan" hidden
+            alt="The market layout has eight pieces and a clear path from the station to the door." />
+          <div role="group" aria-label="Night Market view">
+            <button type="button" data-market="street" aria-pressed="true">In the game</button>
+            <button type="button" data-market="plan" aria-pressed="false">Layout</button>
+          </div>
+        </figure>
+        <div>
+          <span class="eyebrow">Door Workshop</span>
+          <h2 id="district-title">Let a friend build one block.</h2>
+          <p>Give a friend or coding agent the pieces for a night market. They can move stalls or paint
+            a sign. You review their changes, publish a version and walk through it in Three.js.</p>
+          <p>Download a working game kit, an offline preview and Unreal Data Table rows.</p>
+          <div class="actions">
+            <a class="btn filled" data-service="editor" href="https://github.com/mwufi/openworld/tree/main/workshop">Get Workshop</a>
+            <a data-service="market" href="https://github.com/mwufi/openworld/tree/main/examples/market">See the example ↗</a>
+          </div>
+        </div>
+      </section>
       <aside class="wrap invite">
         <div>
           <span class="eyebrow">Community roadmap</span>
@@ -417,6 +440,7 @@ else signInButton.onclick = () => login.begin()</code></pre>
           ><img width="35" height="35" src="./assets/door.svg" alt="" />Door</a
         ><a href="./llms.txt">llms.txt</a
         ><a href="https://github.com/mwufi/openworld/blob/main/api/README.md">Player API</a
+        ><a href="#districts">Workshop</a
         ><a href="https://github.com/mwufi/openworld/issues">Issues</a
         ><a href="https://github.com/mwufi/openworld/blob/main/ROADMAP.md#help-shape-it">Licensing</a>
       </div>

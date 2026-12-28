@@ -45,6 +45,8 @@ ARG RALLY_PORT
 ARG API_PORT
 
 FROM viewer AS browser-build
+ARG MARKET_PORT
+ARG WORKSHOP_PORT
 COPY --from=browser-source / ./
 RUN node tools/build-sites.mjs browser
 

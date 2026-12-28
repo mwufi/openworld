@@ -19,6 +19,8 @@ const url = (id, port) => {
 }
 const client = url('browser', 8080)
 const api = env.DOOR_GUEST_ONLY === '1' ? null : url('api', 8084)
+const editor = api && (env.WORKSHOP_ORIGIN || env.WORKSHOP_PORT) ? url('workshop', 8087) + '/' : null
+const market = api && (env.MARKET_ORIGIN || env.MARKET_PORT) ? url('market', 8088) + '/p/market/' : null
 const sites = Object.fromEntries(games.map((id, i) => [id, url(id, 8081 + i) + '/']))
 const chosen = process.argv.slice(2)
 const targets = chosen.length ? chosen : ['browser', ...games]
@@ -69,6 +71,10 @@ for (const id of targets) {
       color: ['#e8bfff', '#70e6f3', '#ff9fc5'][i],
     })),
   }
+  if (id === 'browser') {
+    if (editor) settings.workshop = editor
+    if (market) settings.worlds.push({ href: market, name: 'Night Market', icon: 'globe', color: '#c7ff9c' })
+  }
   save(dir + '/client.json', settings)
   writeFileSync(
     dir + '/licenses.txt',
@@ -84,7 +90,7 @@ for (const id of targets) {
   cpSync('sdk', dir + '/sdk', { recursive: true })
   if (id === 'browser') {
     const { buildGuide } = await import('./build-guide.mjs')
-    await buildGuide(dir + '/docs', client, sites.rally)
+    await buildGuide(dir + '/docs', client, sites.rally, { editor, market })
     continue
   }
   mkdirSync(dir + '/.well-known', { recursive: true })

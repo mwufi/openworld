@@ -5,8 +5,31 @@ import { starterFiles } from './create-world.mjs'
 
 // The unbuilt site works as static HTML. Add the ZIP button to the local
 // demo and downloadable guide, always using this checkout's actual SDK.
-export async function buildGuide(dir, client, rally) {
+export async function buildGuide(dir, client, rally, { editor, market } = {}) {
   cpSync('docs', dir, { recursive: true })
+  // A downloaded guide links to setup instructions. A running stack can
+  // take the developer straight into the editor or the published game.
+  for (const name of ['index.html', 'platform/index.html']) {
+    const path = dir + '/' + name
+    let source = readFileSync(path, 'utf8')
+    for (const [id, href, label] of [
+      ['editor', editor, 'Open Workshop ↗'],
+      ['market', market, 'Play Night Market ↗'],
+    ]) {
+      if (href)
+        source = source.replace(
+          new RegExp('data-service="' + id + '" href="[^"]+">[^<]+'),
+          () =>
+            'data-service="' +
+            id +
+            '" href="' +
+            href +
+            '" target="_blank" rel="noopener noreferrer">' +
+            label,
+        )
+    }
+    writeFileSync(path, source)
+  }
   const assets = dir + '/assets'
   copyFileSync('node_modules/fflate/LICENSE', assets + '/fflate-LICENSE.txt')
   await build({

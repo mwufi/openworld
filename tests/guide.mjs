@@ -25,6 +25,18 @@ test('the developer site generates a valid manifest and stays usable on a phone'
   await page.goto(guide)
   assert.equal(await page.locator('#play-local').getAttribute('href'), client)
   assert.equal(await page.locator('#play-local').isVisible(), true)
+  const config = await (await page.request.get(client + 'client.json')).json()
+  if (config.workshop) {
+    assert.equal(await page.locator('[data-service="editor"]').getAttribute('href'), config.workshop)
+    assert.equal(
+      await page.locator('[data-service="market"]').getAttribute('href'),
+      config.worlds.find((w) => w.name === 'Night Market').href,
+    )
+  }
+  await page.getByRole('button', { name: 'Layout', exact: true }).click()
+  assert.equal(await page.locator('#plan').isVisible(), true)
+  await page.getByRole('button', { name: 'In the game' }).click()
+  assert.equal(await page.locator('#street').isVisible(), true)
   const landing = JSON.parse(await page.locator('#example-welcome').textContent())
   assert.equal(parseManifest(landing, example).entrance, 'pier')
   await page.getByRole('button', { name: 'Next view' }).click()

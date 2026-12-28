@@ -2,6 +2,15 @@
 const select = (selector) => document.querySelector(selector)
 const all = (selector) => document.querySelectorAll(selector)
 
+for (const button of all('[data-market]')) {
+  button.addEventListener('click', () => {
+    for (const item of all('[data-market]')) {
+      item.setAttribute('aria-pressed', String(item === button))
+      document.getElementById(item.dataset.market).hidden = item !== button
+    }
+  })
+}
+
 for (const button of all('[data-copy]')) {
   button.addEventListener('click', async () => {
     const code = document.getElementById(button.dataset.copy)
