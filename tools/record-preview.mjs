@@ -7,30 +7,13 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual, parseArgs, promisify } from 'node:util'
-import { chromium } from 'playwright-core'
-import { address, discover, parseManifest } from '../browser/manifest.js'
+import { local, withLocalViewer } from './local-viewer.mjs'
+import { discover, parseManifest } from '../browser/manifest.js'
 import { entrance, wrap } from '../sdk/geometry.js'
 
 const execute = promisify(execFile)
 const fps = 18
 const count = 4 * fps
-const modules = new Set([
-  '/browser/peer.js',
-  '/browser/device.js',
-  '/browser/manifest.js',
-  '/sdk/geometry.js',
-  '/sdk/links.js',
-])
-const controller =
-  '<!doctype html><style>body{margin:0;background:#111}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style><body></body>'
-
-function local(value) {
-  const url = address(value)
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.search)
-    throw Error('Serve a trusted build on localhost without a query string.')
-  return url
-}
-
 async function connect(info) {
   const { deviceCheck, Unsupported } = await import('/browser/device.js')
   const { Peer } = await import('/browser/peer.js')
@@ -71,96 +54,26 @@ async function connect(info) {
   return peer.engine
 }
 
-async function render(info, pose, temp, { software, assets }) {
-  const allowed = new Set([info.origin])
-  for (const value of assets || []) {
-    const url = local(value)
-    if (url.href !== url.origin + '/') throw Error('Use a local origin for --assets.')
-    allowed.add(url.origin)
-  }
-  if (software && info.requires.includes('gpu'))
-    throw Error('This game needs hardware graphics acceleration. Omit --software on a GPU worker.')
-  const executablePath =
-    process.env.CHROMIUM_PATH ||
-    [
-      '/usr/bin/chromium',
-      '/usr/bin/google-chrome',
-      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-      chromium.executablePath(),
-    ].find(existsSync)
-  if (!executablePath) throw Error('Install Chrome or Chromium and set CHROMIUM_PATH to its executable.')
-  const browser = await chromium.launch({
-    executablePath,
-    args: software ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : [],
-  })
-  const timer = setTimeout(() => browser.close().catch(() => {}), 180000)
-  try {
-    const context = await browser.newContext({
-      acceptDownloads: false,
-      serviceWorkers: 'block',
-      permissions: [],
-      viewport: { width: 960, height: 600 },
-      deviceScaleFactor: 1.4,
-    })
-    // An intercepted viewer on a different origin exercises the normal referrer
-    // and MessagePort checks. Only trusted, local, read-only inputs are needed.
-    const viewer = ['http://127.0.0.1:9997', 'http://127.0.0.1:9998'].find((url) => !allowed.has(url))
-    if (!viewer) throw Error('Leave a loopback origin free on port 9997 or 9998.')
-    let blocked
-    const stopped = Promise.withResolvers()
-    await context.routeWebSocket('**/*', (socket) => socket.close())
-    await context.route('**/*', async (route) => {
-      const request = route.request()
-      const url = new URL(request.url())
-      if (url.origin === viewer) {
-        if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: controller })
-        if (modules.has(url.pathname))
-          return route.fulfill({
-            contentType: 'text/javascript',
-            body: await readFile(new URL('..' + url.pathname, import.meta.url)),
-          })
-      } else if (allowed.has(url.origin) && ['GET', 'HEAD', 'OPTIONS'].includes(request.method())) {
-        try {
-          const response = await route.fetch({ maxRedirects: 0, timeout: 30000 })
-          if (response.status() < 300 || response.status() >= 400) return route.fulfill({ response })
-        } catch {
-          return route.abort('failed')
-        }
-      }
-      blocked =
-        'Blocked a write, redirect or unapproved origin. Serve assets locally and use --assets for a second local origin.'
-      stopped.resolve()
-      return route.abort('blockedbyclient')
-    })
-    const page = await context.newPage()
-    try {
-      await page.goto(viewer + '/')
-      const engine = await Promise.race([page.evaluate(connect, info), stopped.promise])
-      for (let i = 0; i < count; i++) {
-        if (blocked) throw Error(blocked)
-        const angle = (i * 2 * Math.PI) / count
-        await page.evaluate((p) => window.look(p), {
-          ...pose,
-          yaw: wrap(pose.yaw + 0.24 * Math.sin(angle)),
-          fov: pose.fov - 2 * (1 - Math.cos(angle)),
-        })
-        await page.screenshot({
-          path: join(temp, String(i).padStart(3, '0') + '.jpg'),
-          type: 'jpeg',
-          scale: 'css',
-          quality: 93,
-          timeout: 10000,
-        })
-      }
-      if (blocked) throw Error(blocked)
-      return engine
-    } catch (error) {
-      throw blocked ? Error(blocked) : error
+async function render(info, pose, temp, options) {
+  return withLocalViewer(info, options, async (page) => {
+    const engine = await page.evaluate(connect, info)
+    for (let i = 0; i < count; i++) {
+      const angle = (i * 2 * Math.PI) / count
+      await page.evaluate((p) => window.look(p), {
+        ...pose,
+        yaw: wrap(pose.yaw + 0.24 * Math.sin(angle)),
+        fov: pose.fov - 2 * (1 - Math.cos(angle)),
+      })
+      await page.screenshot({
+        path: join(temp, String(i).padStart(3, '0') + '.jpg'),
+        type: 'jpeg',
+        scale: 'css',
+        quality: 93,
+        timeout: 10000,
+      })
     }
-  } finally {
-    clearTimeout(timer)
-    await browser.close()
-  }
+    return engine
+  })
 }
 
 export async function recordPreview(value, directory, options = {}) {

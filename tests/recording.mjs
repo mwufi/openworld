@@ -1,31 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { once } from 'node:events'
-import { mkdtemp, readFile, writeFile, rm, appendFile, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { project } from './local-game.mjs'
+import { readFile, writeFile, appendFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { checkWorld } from '../tools/check-world.mjs'
 import { createWorld, starterManifest } from '../tools/create-world.mjs'
 import { recordPreview } from '../tools/record-preview.mjs'
-
-async function project(t, extra = {}) {
-  const root = await mkdtemp(join(tmpdir(), 'door-movie-test-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
-  const game = join(root, 'game')
-  const viewer = 'http://localhost:8080'
-  const manifest = { ...starterManifest('https://rally.example/'), ...extra }
-  createWorld(game, manifest, viewer)
-  const { server } = await import(pathToFileURL(join(game, 'serve.mjs')))
-  const site = server().listen(0, '127.0.0.1')
-  t.after(() => site.close())
-  await once(site, 'listening')
-  const url = 'http://localhost:' + site.address().port + '/'
-  const output = join(game, 'clip')
-  const path = join(game, '.well-known', 'door.json')
-  return { game, viewer, manifest, url, output, path, site }
-}
 
 test(
   'recording a real entrance never activates the game or visits another world',
