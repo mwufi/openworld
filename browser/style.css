@@ -751,12 +751,6 @@ label {
   #toast {
     bottom: max(204px, 39vh);
   }
-  .line:has([aria-label='Your party code']) {
-    flex-wrap: wrap;
-  }
-  .line [aria-label='Your party code'] {
-    min-width: 165px;
-  }
 }
 @media (max-width: 400px) {
   .actions {
@@ -869,11 +863,4 @@ dialog[aria-busy='true'] h1::after {
   border-radius: 50%;
   background: var(--badge);
   margin-right: 6px;
-}
-[aria-label='Your party code'] {
-  font:
-    500 13px 'IBM Plex Mono',
-    monospace;
-  min-width: 0;
-  flex: 1;
 }
