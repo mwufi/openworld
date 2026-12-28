@@ -84,7 +84,7 @@ export function description(scene, media) {
       ? {
           preview: {
             poster: prefix + '/poster.png',
-            ...(media.video ? { video: prefix + '/tour.mp4' } : {}),
+            ...(media.offersVideo(scene) ? { video: prefix + '/tour.mp4' } : {}),
           },
         }
       : {}),
