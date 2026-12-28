@@ -63,7 +63,7 @@ test('the developer site generates a valid manifest and stays usable on a phone'
   const text = await page.request.get(guide + 'llms.txt')
   assert.match(await text.text(), /Doorway v2/)
   await page.setViewportSize({ width: 320, height: 650 })
-  for (const url of ['index.html', 'start/index.html', 'roadmap/index.html']) {
+  for (const url of ['index.html', 'start/index.html', 'roadmap/index.html', 'platform/index.html']) {
     await page.goto(guide + url)
     await page.evaluate(() => document.fonts.ready)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320, url)
@@ -75,6 +75,42 @@ test('the developer site generates a valid manifest and stays usable on a phone'
     assert.deepEqual(deadAnchors, [])
   }
   assert.deepEqual(errors, [])
+})
+
+test('the platform study shows the route, links to evidence and exports filtered requirements', async (t) => {
+  const browser = await launch(t)
+  const page = await browser.newPage({ viewport: { width: 1000, height: 720 } })
+  page.setDefaultTimeout(6000)
+  const guide = client + 'docs/platform/'
+  await page.goto(guide)
+  const rows = page.locator('#rows details')
+  assert.equal(await rows.count(), 54)
+  assert.equal(await page.locator('#chart > div').count(), 41)
+  await page.locator('[data-scene="blocked"]').click()
+  assert.match(await page.locator('#route').textContent(), /walkable path/)
+  await page.locator('[data-scene="empty"]').click()
+  assert.match(await page.locator('#route').textContent(), /Path open.*0 objects/)
+  await page.locator('#phase').selectOption('First')
+  assert.equal(await rows.count(), 12)
+  await page.getByRole('button', { name: /^Districts/ }).click()
+  const count = await rows.count()
+  assert.ok(count > 0 && count < 12)
+  await page.reload()
+  assert.equal(await rows.count(), count)
+  const pending = page.waitForEvent('download')
+  await page.locator('#download').click()
+  const file = await pending
+  const data = JSON.parse(await readFile(await file.path(), 'utf8'))
+  assert.equal(data.requirements.length, count)
+  assert.ok(data.requirements.every((r) => r.phase === 'First' && r.area === 'Districts'))
+  await page.locator('#reset').click()
+  assert.equal(await rows.count(), 54)
+  await page.goto(guide + '#item-layout')
+  await page.locator('#item-layout[open]').waitFor()
+  assert.match(
+    await page.locator('#item-layout .references a').first().getAttribute('href'),
+    new RegExp('Roblox/creator-docs/blob/' + data.snapshot.roblox + '/.+#L[0-9]+-L[0-9]+$'),
+  )
 })
 
 test(

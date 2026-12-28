@@ -15,6 +15,7 @@ FROM viewer AS browser-build
 COPY docs/ docs/
 COPY tools/build-guide.mjs tools/create-world.mjs tools/pack-starter.js tools/
 COPY examples/starter/ examples/starter/
+COPY examples/market/*.json examples/market/
 COPY examples/hello/play/draw.js examples/hello/play/
 RUN node tools/build-sites.mjs browser
 

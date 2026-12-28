@@ -10,7 +10,7 @@ From the repository root, with Node 24, run
 node tools/check-plot.mjs examples/market/kit.json examples/market/layout.json
 ```
 
-The sample costs 18 of 24 points. The path runs from the station at (3, 5) to the door at (3, 0). Copy [layout.json](layout.json), move a tree and run the checker with the new file. A failed check writes a JSON error to stderr and exits with code 1. An input or file error exits with code 2. Each input file is capped at 256 KiB.
+The sample costs 18 of 25 points. The path runs from the station at (3, 5) to the door at (3, 0). Copy [layout.json](layout.json), move a tree and run the checker with the new file. A failed check writes a JSON error to stderr and exits with code 1. An input or file error exits with code 2. Each input file is capped at 256 KiB.
 
 Try this task with a coding agent.
 

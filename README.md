@@ -4,6 +4,8 @@ Walk from a Godot garden through a Three.js village and into a Canvas 2D race. *
 
 [Build with Door](docs/) · [For agents](docs/llms.txt) · [Community roadmap](ROADMAP.md) · [Protocol guide](PROTOCOL.md) · [Player services](api/README.md)
 
+Read [what Door can learn from Roblox](docs/platform.md), browse the [local requirements explorer](http://localhost:8080/docs/platform/) or try the [night market example](examples/market/) for a player-built part of a game.
+
 ## Run Door with OrbStack
 
 Start OrbStack and run these commands in Terminal. You only need Git and OrbStack on your Mac.

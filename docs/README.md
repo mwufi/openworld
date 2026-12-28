@@ -4,6 +4,8 @@ Door lets a player walk from one web game into another. Keep your engine, hostin
 
 [Protocol](../PROTOCOL.md) · [For coding agents](llms.txt) · [Player services](../api/README.md) · [Community roadmap](../ROADMAP.md)
 
+[What Door can learn from Roblox](platform.md) maps an open platform to 54 testable requirements. Explore them in the [local guide](http://localhost:8080/docs/platform/) or try the [player-built market](../examples/market/) with Three.js or Unreal Data Table rows.
+
 ## Pick the smallest integration
 
 | Goal | Start here |

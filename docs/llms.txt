@@ -25,6 +25,10 @@
 - [Player services, ticket verification and OAuth](https://raw.githubusercontent.com/mwufi/openworld/main/api/README.md)
 - [Website login helper](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/login.js)
 - [Community roadmap and licensing status](https://raw.githubusercontent.com/mwufi/openworld/main/ROADMAP.md)
+- [Roblox study and proposed platform requirements](https://raw.githubusercontent.com/mwufi/openworld/main/docs/platform/requirements.json)
+- [Local district example](https://raw.githubusercontent.com/mwufi/openworld/main/examples/market/README.md)
+
+The study separates observations from proposals. Treat "test" as a suggested acceptance criterion. Check the current implementation before claiming support. For an offline district draft, run node tools/check-plot.mjs examples/market/kit.json examples/market/layout.json from the checkout. Only use the game owner's kit.
 
 ## Generate a runnable game
 

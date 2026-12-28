@@ -30,6 +30,29 @@ export async function buildGuide(dir, client, rally) {
     .replace('<!-- starter bundle -->', '<script src="../assets/starter.js" defer></script>')
     .replaceAll('http://localhost:8083/#start', rally + '#start')
   writeFileSync(start, html)
+
+  // Bundle the evidence and example together so the ZIP also works over file://.
+  const study = dir + '/platform'
+  await build({
+    configFile: false,
+    publicDir: false,
+    logLevel: 'warn',
+    build: {
+      lib: {
+        entry: 'docs/platform/explorer.js',
+        name: 'PlatformStudy',
+        formats: ['iife'],
+        fileName: () => 'study.js',
+      },
+      outDir: study,
+      emptyOutDir: false,
+    },
+  })
+  const page = study + '/index.html'
+  writeFileSync(
+    page,
+    readFileSync(page, 'utf8').replace('type="module" src="./explorer.js"', 'src="./study.js"'),
+  )
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await buildGuide('dist/guide', 'http://localhost:8080', 'http://localhost:8083/')
