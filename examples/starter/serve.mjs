@@ -12,25 +12,29 @@ const paths = new Map([
   ['/sdk/door.js', 'sdk/door.js'],
   ['/sdk/geometry.js', 'sdk/geometry.js'],
 ])
+const types = {
+  html: 'text/html',
+  js: 'text/javascript',
+  json: 'application/json',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+}
 
 export function server() {
   return createServer(async (req, res) => {
     const url = req.url.split('?')[0]
-    const clip = /^\/[\w-]{1,60}\/(?:cover\.jpg|tour\.mp4)$/.test(url)
+    const clip = /^\/[\w-]{1,60}\/(?:cover\.(?:jpg|png|webp|avif)|tour\.(?:mp4|webm))$/.test(url)
     const file = clip ? url.slice(1) : paths.get(url)
     if (!file) return res.writeHead(404).end()
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return res.writeHead(405).end()
     try {
       const data = await readFile(new URL(file, import.meta.url))
-      const type = clip
-        ? file.endsWith('.jpg')
-          ? 'image/jpeg'
-          : 'video/mp4'
-        : file.endsWith('.html')
-          ? 'text/html'
-          : file.endsWith('.json')
-            ? 'application/json'
-            : 'text/javascript'
+      const type = types[file.split('.').at(-1)]
+      res.setHeader('X-Content-Type-Options', 'nosniff')
       if (type === 'application/json' || clip) res.setHeader('Access-Control-Allow-Origin', '*')
       if (req.method === 'OPTIONS') return res.writeHead(204).end()
       res.setHeader('Content-Type', type + (clip ? '' : '; charset=utf-8'))

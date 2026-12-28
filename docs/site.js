@@ -79,6 +79,16 @@ if (form) {
   const download = select('#download')
   const code = select('#manifest-code')
   const problem = select('#problem')
+  const clearFiles = select('#clear-files')
+  const types = {
+    poster: { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' },
+    video: { 'video/mp4': 'mp4', 'video/webm': 'webm' },
+  }
+  clearFiles.addEventListener('click', () => {
+    select('#poster').value = select('#video').value = ''
+    select('#poster').focus()
+    form.dispatchEvent(new Event('input'))
+  })
 
   function update() {
     const label = name.value.trim()
@@ -102,11 +112,42 @@ if (form) {
     }
     name.setAttribute('aria-invalid', String(invalidName))
     target.setAttribute('aria-invalid', String(invalidURL))
-    copy.disabled = download.hidden = invalidName || invalidURL
+    const requires = Array.from(all('input[name="requires"]:checked'), (field) => field.value)
+    const preview = {}
+    let issue = '',
+      count = 0
+    for (const kind of ['poster', 'video']) {
+      const field = select('#' + kind)
+      const file = field.files[0]
+      field.removeAttribute('aria-invalid')
+      if (!file) continue
+      count++
+      const poster = kind === 'poster'
+      const limit = poster ? 2 : 8
+      if (!Object.hasOwn(types[kind], file.type) || !file.size || file.size > limit * 1024 * 1024) {
+        field.setAttribute('aria-invalid', 'true')
+        issue = poster
+          ? 'Choose a JPEG, PNG, WebP or AVIF picture up to 2 MiB.'
+          : 'Choose an MP4 or WebM clip up to 8 MiB.'
+      } else {
+        preview[kind] = './preview/' + (poster ? 'cover' : 'tour') + '.' + types[kind][file.type]
+      }
+    }
+    clearFiles.hidden = !count
+    select('#extras').textContent = [
+      requires.length && requires.length + ' required',
+      count && count + (count === 1 ? ' file' : ' files'),
+    ]
+      .filter(Boolean)
+      .map((x) => ' · ' + x)
+      .join('')
+    copy.disabled = download.hidden = invalidName || Boolean(invalidURL) || !!issue
     if (copy.disabled) {
       problem.textContent = invalidName
         ? 'Enter a game name of 1 to 40 characters.'
-        : 'Use HTTPS or localhost without credentials. An optional entrance looks like #pier.'
+        : invalidURL
+          ? 'Use HTTPS or localhost without credentials. An optional entrance looks like #pier.'
+          : issue
       code.textContent = 'Fix the field above to generate door.json.'
       download.removeAttribute('href')
       return
@@ -117,6 +158,8 @@ if (form) {
         protocol: 'doorway/2',
         name: label,
         runtime: './play/',
+        ...(requires.length ? { requires } : {}),
+        ...(count ? { preview } : {}),
         start: { z: 4, yaw: Math.PI },
         doors: [{ id: 'pier' }, { id: 'exit', z: 8, yaw: Math.PI, href }],
       },

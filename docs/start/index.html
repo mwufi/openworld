@@ -128,6 +128,44 @@ npm run example</code></pre>
                   spellcheck="false"
                   aria-describedby="problem"
               /></label>
+              <details class="cli" id="devices">
+                <summary>Device requirements &amp; previews <span id="extras"></span></summary>
+                <p>
+                  Skip this for Pier. For your own game, check only what players need to run it. Every
+                  selected check must pass.
+                </p>
+                <fieldset class="features">
+                  <legend>Required on the player’s device</legend>
+                  <label><input type="checkbox" name="requires" value="webgl2" />WebGL 2</label>
+                  <label><input type="checkbox" name="requires" value="webgpu" />WebGPU</label>
+                  <label><input type="checkbox" name="requires" value="wasm" />WebAssembly</label>
+                  <label><input type="checkbox" name="requires" value="gpu" />GPU only</label>
+                </fieldset>
+                <p>
+                  GPU only asks the browser to check for hardware acceleration. It can’t guarantee a frame
+                  rate.
+                </p>
+                <div class="media-head">
+                  <strong>Show a preview if play is unavailable</strong
+                  ><button type="button" id="clear-files" hidden>Clear files</button>
+                </div>
+                <p>
+                  Choose a picture, a silent clip or both. Files stay on your device and go in the game ZIP.
+                  If you use just the manifest, publish the files at the paths it shows.
+                </p>
+                <label for="poster">Picture · JPEG, PNG, WebP or AVIF up to 2 MiB</label>
+                <input
+                  type="file"
+                  id="poster"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  aria-describedby="problem"
+                />
+                <label for="video">Clip · MP4 or WebM up to 8 MiB</label>
+                <input type="file" id="video" accept="video/mp4,video/webm" aria-describedby="problem" />
+                <a href="https://github.com/mwufi/openworld/blob/main/PROTOCOL.md#record-a-preview"
+                  >Record a clip of your game ↗</a
+                >
+              </details>
             </form>
             <p role="status" id="problem"></p>
             <button type="button" id="starter" class="btn filled" hidden>
@@ -359,8 +397,10 @@ requestAnimationFrame(tick)</code></pre>
           <section id="agents">
             <span class="eyebrow">For coding agents</span>
             <h2>Hand off the integration.</h2>
-            <p>For a player-built part of your game, <a href="../index.html#districts">try Door Workshop</a>.
-              Its game kit includes a Three.js loader and Unreal Data Table rows.</p>
+            <p>
+              For a player-built part of your game, <a href="../index.html#districts">try Door Workshop</a>.
+              Its game kit includes a Three.js loader and Unreal Data Table rows.
+            </p>
             <p>
               Give your agent the <a href="../llms.txt">plain-text guide</a> and a concrete test. It links
               directly to the protocol, adapter, reference game and player API.
