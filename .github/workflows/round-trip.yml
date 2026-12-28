@@ -24,6 +24,8 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
+      - name: Install the SDK in independent TypeScript games with and without Three.js
+        run: npm ci --prefix tests/sdk && npm run test:sdk
       - name: Check the optional player service
         run: npm ci --prefix api && npm test --prefix api
       - name: Check the publishing service, agent commands and video renderer

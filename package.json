@@ -16,6 +16,8 @@
     "test:offline": "OFFLINE=1 node --test tests/browser.mjs",
     "tour": "node tools/tour.mjs",
     "build:guide": "node tools/build-guide.mjs",
+    "pack:sdk": "node tools/pack-sdk.mjs",
+    "test:sdk": "node --test tests/sdk.mjs",
     "build:workshop": "node tools/build-workshop.mjs",
     "build:sites": "npm run build:garden && node tools/build-sites.mjs",
     "preview:sites": "python3 tools/serve-sites.py",

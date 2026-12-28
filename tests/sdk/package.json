@@ -1,0 +1,9 @@
+{
+  "name": "door-sdk-test",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "typescript": "5.9.3"
+  }
+}

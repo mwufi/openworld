@@ -1,0 +1,26 @@
+{
+  "name": "@mwufi/door",
+  "version": "0.1.0",
+  "description": "Link independent games, receive Doorway visits and load approved Workshop districts.",
+  "private": true,
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/mwufi/openworld.git", "directory": "sdk" },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": "./index.js",
+    "./door": "./door.js",
+    "./links": "./links.js",
+    "./login": "./login.js",
+    "./geometry": "./geometry.js",
+    "./plot": "./plot.js",
+    "./workshop": "./workshop.js",
+    "./three": "./three.js",
+    "./arch": "./arch.js"
+  },
+  "files": ["*.js", "*.d.ts"],
+  "peerDependencies": { "three": ">=0.160.0" },
+  "peerDependenciesMeta": { "three": { "optional": true } }
+}
