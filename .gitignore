@@ -8,6 +8,10 @@ api/data/
 previews/
 
 workshop/data/
+*.sqlite
+*.sqlite-*
+*.sqlite.tmp
+door-owner-*.json
 .door-*
 .env
 .env.*

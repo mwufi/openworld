@@ -10,5 +10,9 @@ godot/.godot
 api/data
 
 workshop/data
+**/*.sqlite
+**/*.sqlite-*
+**/*.sqlite.tmp
+**/door-owner-*.json
 **/.env*
 **/.door-*
