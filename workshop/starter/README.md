@@ -4,7 +4,7 @@ Open `Preview.html` to turn the model around offline. You can send this whole fo
 
 ## Add it to Three.js
 
-Copy the `door` directory into your source tree. Use your game's existing installation of `three`. The preview uses Three.js r188. Add these lines in your scene setup.
+Copy the `door` directory into your source tree. Use your game's existing installation of `three`. The preview uses Three.js r188. TypeScript declarations come with the kit. TypeScript users also need `@types/three` matching their engine. Add these lines in your scene setup.
 
 ```js
 import { createDistrict } from './door/three.js'

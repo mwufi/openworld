@@ -17,7 +17,7 @@ export function starter(dir, origin) {
       name === 'README.md' ||
       name === 'Three-LICENSE.txt' ||
       name === 'Door-LICENSE.txt' ||
-      (name.startsWith('door/') && name.endsWith('.js'))
+      (name.startsWith('door/') && (name.endsWith('.js') || name.endsWith('.d.ts')))
     ) {
       staticFiles[name] = readFileSync(join(root, file))
     }

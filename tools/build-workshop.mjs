@@ -58,7 +58,8 @@ await rm(template, { recursive: true, force: true })
 await cp('workshop/starter', template, { recursive: true })
 await mkdir(template + '/door/sdk', { recursive: true })
 for (const name of ['plot', 'workshop', 'links', 'three', 'geometry', 'door', 'arch']) {
-  await copyFile('sdk/' + name + '.js', template + '/door/sdk/' + name + '.js')
+  for (const ext of ['.js', '.d.ts'])
+    await copyFile('sdk/' + name + ext, template + '/door/sdk/' + name + ext)
 }
 for (const name of ['art', 'models']) {
   await copyFile('examples/market/play/' + name + '.js', template + '/door/' + name + '.js')

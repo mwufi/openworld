@@ -112,7 +112,7 @@ Use Node 24 and `npm ci` for the client and SDK. Run `npm ci --prefix api && npm
 
 ```sh
 npm test
-npm ci --prefix tests/sdk && npm run test:sdk
+npm run build:workshop && npm ci --prefix tests/sdk && npm run test:sdk
 npm run test:record
 npm run check:workshop -- http://localhost:8087/v1/projects/market examples/market/kit.json --media
 npm run test:workshop

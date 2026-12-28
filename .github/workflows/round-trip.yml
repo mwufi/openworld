@@ -24,8 +24,6 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
-      - name: Install the SDK in independent TypeScript games with and without Three.js
-        run: npm ci --prefix tests/sdk && npm run test:sdk
       - name: Check the optional player service
         run: npm ci --prefix api && npm test --prefix api
       - name: Check the publishing service, agent commands and video renderer
@@ -37,6 +35,8 @@ jobs:
           npm test --prefix workshop
           npm run build:workshop -- --editor
           npm run test:creator
+      - name: Install the SDK and game kit in independent TypeScript games
+        run: npm ci --prefix tests/sdk && npm run test:sdk
       - name: Install Godot and its web export templates
         run: |
           sh tools/install-godot.sh "$RUNNER_TEMP/bin"
