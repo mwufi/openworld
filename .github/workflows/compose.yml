@@ -80,6 +80,16 @@ jobs:
           curl -fsS http://localhost:8087/.well-known/door-workshop.json | grep door-workshop
           curl -fsS http://localhost:8088/p/market/.well-known/door.json | grep webgl2
           curl -fsS http://localhost:8087/v1/projects/market/tour.mp4 -o /dev/null
+      - name: Restore a live Workshop backup and reject a second restore over it
+        run: |
+          umask 077
+          snapshot="$RUNNER_TEMP/workshop.sqlite"
+          docker compose exec -T workshop node backup.js > "$snapshot"
+          docker compose exec -T -e DOOR_DATA=/tmp/recovery workshop node restore.js < "$snapshot"
+          if docker compose exec -T -e DOOR_DATA=/tmp/recovery workshop node restore.js < "$snapshot" 2>"$RUNNER_TEMP/refusal.log"; then
+            exit 1
+          fi
+          grep -F 'workshop.sqlite already exists' "$RUNNER_TEMP/refusal.log"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: runner.arch == 'X64'
         with:
