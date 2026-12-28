@@ -40,3 +40,23 @@ test('doors keep the same approach, prevent tunneling and let stranded players b
     near(travel({ ...p, x: 1.7 }, 10, 0, () => true).z, outside.z)
   }
 })
+
+test('the causeway rises to the lighthouse and the gallery stays above the island', () => {
+  const square = travel(home, 15.5)
+  const mid = travel(square, 0, 16.625)
+  near(mid.y, 1.6 + 1.35 / 2)
+  near(travel(mid, 5).x, 15.5)
+  const elbow = travel(square, 0, 23)
+  near(elbow.y, 2.95)
+  const station = travel(elbow, -9)
+  near(station.x, 5)
+  near(station.z, 29)
+  near(travel(station, -5).x, 4.35)
+  const deck = { ...station, y: 9.76 }
+  near(travel(deck, 18).x, 5.8)
+  const balcony = travel(deck, -5)
+  near(balcony.x, 2.3)
+  near(balcony.y, 9.76)
+  const rail = travel(balcony, 0, -5)
+  near(Math.hypot(rail.x - 0.6, rail.z - 29), 3.35)
+})

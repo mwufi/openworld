@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { Box3, Group, Raycaster, Vector3 } from 'three'
 import { harborFloor } from '../src/harbor-floor.js'
 import { buildHarbor } from '../src/harbor.js'
+import { buildLighthouse, makeLift } from '../src/lighthouse.js'
+import { gallery, landing, lighthouseFloor } from '../src/lighthouse-route.js'
 
 const harbor = new Group()
 buildHarbor(harbor)
@@ -35,6 +37,35 @@ test('the walking surface follows the rendered deck and clears the market and ca
       const nearby = strip.filter(({ box }) => box.min.z <= z && z <= box.max.z).map(({ part }) => part)
       const [hit] = ray.intersectObjects(nearby, false)
       assert.ok(hit && Math.abs(hit.point.y - y) < 0.09, `No clear footing at (${x}, ${z})`)
+    }
+  }
+})
+
+test('the lighthouse bridge and gallery have a clear, solid floor', () => {
+  const island = new Group()
+  buildLighthouse(island)
+  island.add(makeLift((group) => group))
+  island.updateMatrixWorld()
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 2.11)
+  const bounds = island.children.map((part) => ({ part, box: new Box3().setFromObject(part, true) }))
+  for (const upstairs of [false, true]) {
+    island.children.at(-1).position.y = upstairs ? gallery : landing
+    island.updateMatrixWorld()
+    for (let ix = -14; ix < 79; ix++) {
+      const x = ix / 5
+      const strip = bounds.filter(({ box }) => box.min.x <= x && x <= box.max.x)
+      for (let iz = 90; iz < 163; iz++) {
+        const z = iz / 5
+        const y = lighthouseFloor(x, z, upstairs)
+        if (y === null) continue
+        const nearby = strip.filter(({ box }) => box.min.z <= z && z <= box.max.z).map(({ part }) => part)
+        ray.ray.origin.set(x, y + 2, z)
+        const [hit] = ray.intersectObjects(nearby, true)
+        assert.ok(
+          hit && Math.abs(hit.point.y - y) < 0.09,
+          `No footing at ${x}, ${y}, ${z}. Hit ${hit?.point.y}`,
+        )
+      }
     }
   }
 })

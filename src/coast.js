@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { buildLighthouse, makeLift } from './lighthouse.js'
+import { landing } from './lighthouse-route.js'
 import { buildHarbor } from './harbor.js'
 import { buildVillage } from './village.js'
 import { visibility, viewCuller } from './visibility.js'
@@ -331,6 +333,7 @@ export function coast(canvas, secondArch = false) {
   buildVillage(staticSet)
   if (secondArch) {
     buildHarbor(staticSet)
+    buildLighthouse(staticSet)
     // Blue glazed borders lead from the arches to the compass in the square.
     box(0xd9aa79, 5.56, -0.04, 6, 6.72, 0.091, 3.38)
     for (let i = 0; i < 8; i++) {
@@ -573,6 +576,8 @@ export function coast(canvas, secondArch = false) {
   const lineFilters = filters ? filters.slice() : null
   const plan = blueprintScene({ sky, sea, landscape, background, rim, staticSet, far, filters: lineFilters })
   const showOpenings = secondArch && openings(scene, plan)
+  const elevator = secondArch && makeLift(bake)
+  if (elevator) scene.add(elevator)
   let blueprint = false
   const dust = new Float32Array(72 * 3)
   const motes = new T.BufferGeometry()
@@ -609,7 +614,8 @@ export function coast(canvas, secondArch = false) {
     resize(w, h) {
       renderer.setSize(w, h, false)
     },
-    render(t, { bounds = null, preview = false, garden = false, sunset = false } = {}) {
+    render(t, { bounds = null, preview = false, garden = false, sunset = false, liftY = landing } = {}) {
+      if (elevator) elevator.position.y = liftY
       const portal = sunset && camera.getWorldDirection(forward).z > 0 ? 12 : garden ? 0 : null
       if (showOpenings) showOpenings(blueprint, garden, sunset)
       const near = preview ? (camera.position.z < 6 ? 0 : 12) : null
