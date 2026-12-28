@@ -10,6 +10,7 @@
   "exit": [3, 0],
   "reserved": [[2, 5], [4, 0]],
   "budget": 25,
+  "textures": ["sign"],
   "pieces": [
     { "id": "noodles", "width": 2, "depth": 1, "cost": 4 },
     { "id": "tea", "width": 2, "depth": 1, "cost": 4 },

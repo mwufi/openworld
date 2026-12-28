@@ -8,3 +8,5 @@ godot/.godot
 
 **/node_modules
 api/data
+
+workshop/data

@@ -28,6 +28,14 @@ export function checkPlot(kit, draft) {
     kit.reserved.length > 4096
   )
     return fail('kit', 'kit', 'Use a valid kit with a grid of at most 64 by 64 cells.')
+  if (
+    kit.textures !== undefined &&
+    (!Array.isArray(kit.textures) ||
+      kit.textures.length > 8 ||
+      new Set(kit.textures).size !== kit.textures.length ||
+      !kit.textures.every((slot) => id(slot) && slot.length <= 32))
+  )
+    return fail('textures', 'kit.textures', 'List up to eight distinct texture slots with lowercase names.')
   const { columns, rows, entry, exit } = kit
   const inside = (x, z) => int(x, 0, columns - 1) && int(z, 0, rows - 1)
   const cell = (x, z) => z * columns + x

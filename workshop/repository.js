@@ -1,0 +1,325 @@
+import { DatabaseSync } from 'node:sqlite'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { fail, label, only, textures, validBase, validateScene } from './validation.js'
+import kit from '../examples/market/kit.json' with { type: 'json' }
+import layout from '../examples/market/layout.json' with { type: 'json' }
+
+export const protocol = 'door-workshop/1'
+const market = { name: 'Night Market', kit, layout }
+const random = (n = 12) => randomBytes(n).toString('base64url')
+const digest = (value) => createHash('sha256').update(value).digest('hex')
+const secret = (prefix) => prefix + '_' + random(32)
+const day = 24 * 60 * 60 * 1000
+const missing = () => fail(404, 'missing', 'This district or version isn’t available.')
+const denied = () =>
+  fail(403, 'permission', 'This key doesn’t give you access. Ask the owner for a new invite.')
+const limit = (message) => fail(429, 'limit', message)
+export function matches(key, hash) {
+  return (
+    !!hash &&
+    typeof key === 'string' &&
+    key.length < 256 &&
+    timingSafeEqual(Buffer.from(digest(key), 'hex'), Buffer.from(hash, 'hex'))
+  )
+}
+
+export class Repository {
+  constructor(file, { now = Date.now, maxProjects = 100, maxRevisions = 128 } = {}) {
+    Object.assign(this, { now, maxProjects, maxRevisions })
+    this.db = new DatabaseSync(file)
+    this.db.exec(`
+      PRAGMA journal_mode=WAL;
+      PRAGMA foreign_keys=ON;
+      PRAGMA busy_timeout=3000;
+      PRAGMA secure_delete=ON;
+      CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT, kit TEXT NOT NULL, head INTEGER NOT NULL
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS revisions (
+        project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        revision INTEGER NOT NULL, layout TEXT NOT NULL, assets TEXT NOT NULL,
+        note TEXT NOT NULL, created INTEGER NOT NULL, source INTEGER, change TEXT,
+        PRIMARY KEY (project,revision)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS invites (
+        project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        id TEXT NOT NULL, token TEXT NOT NULL, base INTEGER NOT NULL,
+        expires INTEGER NOT NULL, used TEXT, PRIMARY KEY (project,id)
+      ) STRICT;
+      CREATE TABLE IF NOT EXISTS proposals (
+        project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        id TEXT NOT NULL, invite TEXT, base INTEGER NOT NULL, layout TEXT NOT NULL,
+        assets TEXT NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL,
+        PRIMARY KEY (project,id)
+      ) STRICT;
+    `)
+    if (!this.one("SELECT 1 FROM projects WHERE id = 'market'")) this.create({}, true)
+    this.prune()
+  }
+  one(sql, ...args) {
+    return this.db.prepare(sql).get(...args)
+  }
+  all(sql, ...args) {
+    return this.db.prepare(sql).all(...args)
+  }
+  run(sql, ...args) {
+    return this.db.prepare(sql).run(...args)
+  }
+  transaction(fn) {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = fn()
+      this.db.exec('COMMIT')
+      return result
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  close() {
+    this.db.close()
+  }
+
+  prune() {
+    this.run('DELETE FROM invites WHERE expires <= ?', this.now())
+    this.run('DELETE FROM proposals WHERE created <= ?', this.now() - 7 * day)
+  }
+  project(id) {
+    return this.one('SELECT * FROM projects WHERE id=?', id) || missing()
+  }
+  owner(id, key) {
+    const project = this.project(id)
+    if (!matches(key, project.owner)) denied()
+    return project
+  }
+  access(id, key) {
+    const p = this.project(id)
+    if (matches(key, p.owner)) return { role: 'owner', base: p.head }
+    const invite = this.one(
+      'SELECT id,base,expires,used FROM invites WHERE project=? AND token=?',
+      id,
+      digest(key || ''),
+    )
+    if (!invite || invite.expires <= this.now()) denied()
+    validBase(invite.base, p.head)
+    return { role: 'contributor', ...invite }
+  }
+  create(body, sample = false) {
+    only(body, ['name', 'kit', 'layout', 'assets'])
+    const { kit, layout } = body.kit === undefined && body.layout === undefined ? market : body
+    validateScene(kit, layout)
+    const name = label(body.name ?? market.name, 'name', 56)
+    const assets = textures(kit, {}, body.assets ?? {})
+    const id = sample ? 'market' : random()
+    const key = sample ? null : secret('dwo')
+    return this.transaction(() => {
+      if (
+        !sample &&
+        this.one('SELECT count(*) AS n FROM projects WHERE owner IS NOT NULL').n >= this.maxProjects
+      )
+        limit('This Workshop has reached its project limit. Ask its operator for space.')
+      this.run(
+        'INSERT INTO projects VALUES (?,?,?,?,?)',
+        id,
+        name,
+        key && digest(key),
+        JSON.stringify(kit),
+        kit.revision,
+      )
+      this.run(
+        'INSERT INTO revisions VALUES (?,?,?,?,?,?,NULL,NULL)',
+        id,
+        kit.revision,
+        JSON.stringify(layout),
+        JSON.stringify(assets),
+        'First version',
+        this.now(),
+      )
+      return { id, ownerKey: key, revision: kit.revision }
+    })
+  }
+  // Only published snapshots have public addresses. Never resolve an ID from a draft here.
+  read(id, revision) {
+    const p = this.project(id)
+    const row =
+      this.one('SELECT * FROM revisions WHERE project=? AND revision=?', id, revision ?? p.head) || missing()
+    return {
+      protocol,
+      id,
+      name: p.name,
+      revision: row.revision,
+      published: row.created,
+      kit: { ...JSON.parse(p.kit), revision: row.revision },
+      layout: JSON.parse(row.layout),
+      assets: JSON.parse(row.assets),
+    }
+  }
+  review(id, key) {
+    this.owner(id, key)
+    return {
+      history: this.all(
+        'SELECT revision,note,created,source FROM revisions WHERE project=? ORDER BY revision DESC',
+        id,
+      ),
+      proposals: this.all(
+        'SELECT id,base,note,created,invite FROM proposals WHERE project=? ORDER BY created DESC',
+        id,
+      ),
+      invites: this.all(
+        'SELECT id,expires,used,base FROM invites WHERE project=? AND expires>? ORDER BY expires DESC',
+        id,
+        this.now(),
+      ),
+    }
+  }
+  invite(id, key, body) {
+    const p = this.owner(id, key)
+    only(body, ['base'])
+    validBase(body.base, p.head)
+    this.prune()
+    if (this.one('SELECT count(*) AS n FROM invites WHERE project=?', id).n >= 24)
+      limit('Revoke an existing invite before making another.')
+    const invite = { id: random(), base: p.head, expires: this.now() + day, key: secret('dwi') }
+    this.run(
+      'INSERT INTO invites VALUES (?,?,?,?,?,NULL)',
+      id,
+      invite.id,
+      digest(invite.key),
+      p.head,
+      invite.expires,
+    )
+    return invite
+  }
+  revoke(id, key, invite) {
+    this.owner(id, key)
+    return this.transaction(() => {
+      this.run('DELETE FROM invites WHERE project=? AND id=?', id, invite)
+      this.run('DELETE FROM proposals WHERE project=? AND invite=?', id, invite)
+      return { revoked: true }
+    })
+  }
+  rotate(id, key) {
+    this.owner(id, key)
+    const ownerKey = secret('dwo')
+    return this.transaction(() => {
+      this.run('UPDATE projects SET owner=? WHERE id=?', digest(ownerKey), id)
+      this.run('DELETE FROM invites WHERE project=?', id)
+      this.run('DELETE FROM proposals WHERE project=?', id)
+      return { ownerKey }
+    })
+  }
+  propose(id, key, body) {
+    const who = this.access(id, key)
+    only(body, ['layout', 'note', 'assets'])
+    const { kit, assets, revision } = this.read(id)
+    const { layout } = body
+    const note = label(body.note, 'note', 100)
+    const { cost } = validateScene(kit, layout)
+    const next = textures(kit, assets, body.assets ?? {})
+    const author = who.id ?? null
+    const change = digest(JSON.stringify([id, author, layout, next, note])).slice(0, 32)
+    if (who.used && who.used !== change) fail(409, 'used', 'This invite has already been used.')
+    const saved = { id: change, base: revision, cost }
+    if (this.one('SELECT 1 FROM proposals WHERE project=? AND id=?', id, change)) return saved
+    if (who.used) fail(409, 'used', 'This invite has already been used.')
+    if (this.one('SELECT count(*) AS n FROM proposals WHERE project=?', id).n >= 24)
+      limit('Review some existing proposals first.')
+    return this.transaction(() => {
+      if (author) {
+        const result = this.run(
+          'UPDATE invites SET used=? WHERE project=? AND id=? AND used IS NULL AND expires>?',
+          change,
+          id,
+          author,
+          this.now(),
+        )
+        if (result.changes !== 1) denied()
+      }
+      this.run(
+        'INSERT INTO proposals VALUES (?,?,?,?,?,?,?,?)',
+        id,
+        change,
+        author,
+        revision,
+        JSON.stringify(layout),
+        JSON.stringify(next),
+        note,
+        this.now(),
+      )
+      return saved
+    })
+  }
+  proposal(id, key, change) {
+    this.owner(id, key)
+    const row = this.one('SELECT * FROM proposals WHERE project=? AND id=?', id, change) || missing()
+    const { layout, assets, ...summary } = row
+    return { ...summary, layout: JSON.parse(layout), assets: JSON.parse(assets) }
+  }
+  decline(id, key, change) {
+    this.owner(id, key)
+    this.run('DELETE FROM proposals WHERE project=? AND id=?', id, change)
+    return { declined: true }
+  }
+  publish(id, key, change, body) {
+    this.owner(id, key)
+    only(body, ['base'])
+    return this.transaction(() => {
+      // A lost HTTP response may cause a retry. It must never republish old work.
+      const prior = this.one('SELECT revision FROM revisions WHERE project=? AND change=?', id, change)
+      if (prior && body.base === prior.revision - 1) return { revision: prior.revision }
+      validBase(body.base, this.project(id).head)
+      const draft = this.proposal(id, key, change)
+      validBase(draft.base, body.base)
+      return this.commit(id, body.base, draft, draft.note, null, change)
+    })
+  }
+  restore(id, key, body) {
+    this.owner(id, key)
+    only(body, ['base', 'revision'])
+    if (!Number.isSafeInteger(body.revision) || body.revision < 0)
+      fail(400, 'revision', 'Choose a published version.')
+    return this.transaction(() => {
+      validBase(body.base, this.project(id).head)
+      if (body.base === body.revision) fail(409, 'current', 'That version is already live.')
+      return this.commit(
+        id,
+        body.base,
+        this.read(id, body.revision),
+        'Restore version ' + body.revision,
+        body.revision,
+        null,
+      )
+    })
+  }
+  commit(id, base, snapshot, note, source, change) {
+    const revision = base + 1
+    const { kit } = this.read(id)
+    if (this.one('SELECT count(*) AS n FROM revisions WHERE project=?', id).n >= this.maxRevisions)
+      limit('Export this project or ask its operator to raise the revision limit.')
+    const layout = { ...snapshot.layout, base: revision }
+    validateScene({ ...kit, revision }, layout)
+    const assets = textures(kit, {}, snapshot.assets)
+    const applied = this.run('UPDATE projects SET head=? WHERE id=? AND head=?', revision, id, base)
+    if (applied.changes !== 1) fail(409, 'stale', 'Review the latest revision first.')
+    this.run(
+      'INSERT INTO revisions VALUES (?,?,?,?,?,?,?,?)',
+      id,
+      revision,
+      JSON.stringify(layout),
+      JSON.stringify(assets),
+      note,
+      this.now(),
+      source,
+      change,
+    )
+    this.run('DELETE FROM invites WHERE project=?', id)
+    if (change) this.run('DELETE FROM proposals WHERE project=? AND id=?', id, change)
+    return { revision }
+  }
+  remove(id, key, admin = false) {
+    const p = admin ? this.project(id) : this.owner(id, key)
+    if (!p.owner) denied()
+    this.run('DELETE FROM projects WHERE id=?', id)
+    return { deleted: true }
+  }
+}
