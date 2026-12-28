@@ -15,7 +15,7 @@ docker compose up --build --wait
 1. Open [Workshop](http://localhost:8087/). Move a stall with the eraser and the piece palette. Click **Test walk** to watch the shortest route. The editor explains blocked paths, overlaps and overspending.
 2. Choose **Make a copy** and name your project. Its first version is public. Use **Project settings → Download owner key** and store the file privately. Your browser keeps a copy. Anyone with the key can publish or delete this district.
 3. Choose **Share & invite**. Pick the option that fits where your friend is playing.
-4. In **Review**, compare **Live** with **Proposed**, including any artwork. Choose **Play in 3D** to walk through the selected version before deciding. Then choose **Publish** or **Decline**. Publishing closes existing invites. Other proposals against the previous version need a fresh review and submission.
+4. In **Review**, compare **Live** with **Proposed**, including any artwork. Choose **Play in 3D** to walk through the selected version before deciding. Then choose **Publish** or **Decline**. Publishing closes existing invites. Older proposals need a fresh review.
 5. Open **Play live**. In Night Market, collect three gems and walk through the far arch into Neon Rally. Press **T** and walk back. Reload an already open game to see a new release. Use **History** to restore an earlier version as a new release.
 
 | Where your friend is | What to share |
@@ -25,6 +25,12 @@ docker compose up --build --wait
 | They only want to play | **Play link** opens the approved market with no edit rights. A localhost link works only on the machine serving it. **Use in a game** also gives you a 3D preview that opens offline. |
 
 An offline file contains the public district and no credentials. A person who receives it can edit any part of the file. The owner imports, validates and reviews it as a new proposal. Use an online invite when you need the server to enforce a narrow edit permission. Only open HTML files from people you trust.
+
+## Review two builders’ work together
+
+Imagine your friend paints a sign while an agent moves a stall. After publishing the stall, open your friend's proposal and select **Combine with v8** if 8 is now live. Compare **Live** with **Combined**, try the result in 3D and decide whether to publish it. **View original proposal** returns to the file your friend submitted. An older offline proposal goes through the same checks when you import it.
+
+If both builders moved the same stall, changed the same sign or blocked the last walking route together, the live version stays in place. Send a new invite based on the current version. See the [merge rules](PROTOCOL.md#combine-independent-edits).
 
 ## Playtest before publishing
 
@@ -91,6 +97,8 @@ node tools/check-workshop.mjs "$PROJECT_URL" ../my-market/kit.json --media
 ```
 
 Use `node tools/workshop.mjs restore ../my-market "$OLDER" "$CURRENT"` to publish a copy of an earlier release. Use a new pull directory before the next proposal. Export `/source` or `District.json` and import it on another provider to move one version. A full service backup preserves private history too.
+
+For an older proposal, run `node tools/workshop.mjs merge ../my-market "$CHANGE_ID"` and review the returned layout and pixels. If approved, use its `base` as the version and append its `merge` value to the publish command.
 
 ## Take your history with you
 

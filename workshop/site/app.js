@@ -263,6 +263,7 @@ function render() {
           if (view === scene) title = 'Live v' + scene.revision
           if (view === selected?.snapshot)
             title = selected.draft ? 'Proposal' : 'Version ' + selected.row.revision
+          if (view === selected?.snapshot && selected.draft?.merge) title = 'Combined'
           board.stop()
           return playtest(scene, view, title)
         },
@@ -691,8 +692,10 @@ async function refreshReview(quiet = false) {
     update()
   }
 }
-async function inspect(change) {
-  const draft = await own('/proposals/' + change)
+async function inspect(change, combined = false) {
+  const draft = await own('/proposals/' + change + (combined ? '/merge' : ''))
+  if (combined && draft.base !== scene.revision)
+    throw Error('A newer version is live. Reload before reviewing.')
   check(draft, { ...scene.kit, revision: draft.base })
   setTab('Review', { draft, snapshot: draft })
 }
@@ -720,8 +723,8 @@ function reviewPanel(panel) {
   }
   if (selected) {
     const { draft, row, snapshot } = selected
-    const title = draft ? 'Proposal' : 'Version ' + row.revision
-    const label = draft ? 'Proposed' : 'v' + row.revision
+    const title = draft ? (draft.merge ? 'Combined edits' : 'Proposal') : 'Version ' + row.revision
+    const label = draft ? (draft.merge ? 'Combined' : 'Proposed') : 'v' + row.revision
     const before = button('Live v' + scene.revision, null, () => compare(false))
     const after = button(label, null, () => compare(true))
     const compare = (next) => {
@@ -765,16 +768,32 @@ function reviewPanel(panel) {
     if (draft) {
       if (draft.base !== scene.revision)
         panel.append(
-          p('Based on version ' + draft.base + '. Ask the builder to revise it against the new layout.'),
+          p(
+            'This was made on version ' +
+              draft.base +
+              '. Check whether it works with the current version before publishing.',
+          ),
+          button('Combine with v' + scene.revision, 'blocks', () => inspect(draft.id, true), 'primary'),
         )
       else {
+        if (draft.merge)
+          panel.append(
+            p(
+              'Review the edit from version ' +
+                draft.from +
+                ' together with version ' +
+                draft.base +
+                '. Try Play in 3D before publishing.',
+            ),
+            button('View original proposal', 'undo', () => inspect(draft.id), 'quiet'),
+          )
         panel.append(
           p('Publishing updates the public layout and closes all current invites.'),
           button(
             'Publish version ' + (scene.revision + 1),
             'check',
             async () => {
-              await send('/proposals/' + draft.id + '/publish', { base: scene.revision })
+              await send('/proposals/' + draft.id + '/publish', { base: scene.revision, merge: draft.merge })
               await afterChange('Version ' + (scene.revision + 1) + ' is live.')
             },
             'primary',
@@ -862,9 +881,16 @@ function reviewPanel(panel) {
         const { protocol, id: target, layout, assets, note } = JSON.parse(await file.text())
         if (protocol !== 'door-proposal/1' || target !== id)
           throw Error('Choose a proposal for this district.')
-        const result = await send('/proposals', { layout, assets, note })
+        const older = Number.isSafeInteger(layout?.base) && layout.base < scene.revision
+        const result = await send('/proposals', {
+          layout,
+          assets,
+          note,
+          ...(older ? { mergeOnto: scene.revision } : {}),
+        })
         await refreshReview()
         await inspect(result.id)
+        if (older) toast('Combined this file with version ' + scene.revision + '. Review the new proposal.')
       }),
       button(
         'Refresh',

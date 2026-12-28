@@ -17,7 +17,8 @@ const help = `Use node tools/workshop.mjs with one of these commands
   propose DIR "short note"     Submit layout.json and assets.json using DOOR_INVITE
   invite DIR [scope]           Save a one-use link for district, layout or texture:sign
   review DIR [change]          List pending changes or inspect one before publishing
-  publish DIR change base      Approve exactly one change at the reviewed version
+  merge DIR change             Preview a stale proposal alongside the latest release
+  publish DIR change base      Approve one change. For a merge append the reviewed checksum
   restore DIR revision base    Publish an older snapshot as a new version
   invite-creator DIR           As operator, save a one-project starter link privately
 
@@ -153,12 +154,13 @@ function change(value) {
   return value
 }
 
-async function run([cmd, dir, arg, base, extra]) {
+async function run([cmd, dir, arg, base, merge, ...extra]) {
   if (!cmd || cmd === '--help') {
     console.log(help)
     return
   }
-  if (!dir || extra) throw Error(help)
+  if (!dir || extra.length || (merge !== undefined && (cmd !== 'publish' || !/^[a-f0-9]{64}$/.test(merge))))
+    throw Error(help)
   if (cmd === 'create' || cmd === 'import' || cmd === 'invite-creator') {
     const key = process.env.WORKSHOP_ADMIN_KEY
     if (key && !process.env.WORKSHOP_ORIGIN)
@@ -220,7 +222,7 @@ async function run([cmd, dir, arg, base, extra]) {
     const assets = await file(join(dir, 'assets.json'))
     return request(url + '/proposals', key, { layout, note: arg, assets })
   }
-  if (!['invite', 'review', 'publish', 'restore', 'archive'].includes(cmd)) throw Error(help)
+  if (!['invite', 'review', 'merge', 'publish', 'restore', 'archive'].includes(cmd)) throw Error(help)
   const { url, ownerKey } = await file(join(dir, '.door-owner.json'))
   const { url: project, id } = projectURL(url)
   if (!/^dwo_[\w-]{43}$/.test(ownerKey)) throw Error('Use the owner’s original private key file.')
@@ -241,8 +243,9 @@ async function run([cmd, dir, arg, base, extra]) {
     return { inviteFile, expires: result.expires, scope: result.scope, project: url }
   }
   if (cmd === 'review') return request(url + (arg ? '/proposals/' + change(arg) : '/review'), ownerKey)
+  if (cmd === 'merge') return request(url + '/proposals/' + change(arg) + '/merge', ownerKey)
   if (cmd === 'publish')
-    return request(url + '/proposals/' + change(arg) + '/publish', ownerKey, { base: number(base) })
+    return request(url + '/proposals/' + change(arg) + '/publish', ownerKey, { base: number(base), merge })
   return request(url + '/restore', ownerKey, { revision: number(arg), base: number(base) })
 }
 try {

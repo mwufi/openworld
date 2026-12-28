@@ -430,3 +430,64 @@ test(
     }
   },
 )
+
+test('a new version can carry a friend’s sign forward and leave the live stalls untouched', async (t) => {
+  const { owner, errors, project, token, id } = await setup(t)
+  const headers = { Authorization: 'Bearer ' + token }
+  const { layout } = await api(owner, project)
+  const sign = { width: 1, height: 1, rgba: 'AQIDBA==' }
+  const proposed = async (data) => {
+    const answer = await owner.request.post(project + '/proposals', { headers, data })
+    assert.ok(answer.ok())
+    return (await answer.json()).id
+  }
+  try {
+    const change = await proposed({
+      layout: { ...layout, items: layout.items.slice(1) },
+      note: 'Remove the bar',
+    })
+    await proposed({ layout, note: 'New lettering', assets: { sign } })
+    await owner.request.post(project + '/proposals/' + change + '/publish', { headers, data: { base: 7 } })
+    await owner.reload()
+    await click(owner, /^Review/)
+    await click(owner, /New lettering/)
+    assert.equal(await owner.getByRole('button', { name: /Publish version/ }).count(), 0)
+    await click(owner, 'Combine with v8')
+    await owner.getByText('Combined edits').waitFor()
+    assert.match(await owner.locator('#summary').textContent(), /7 pieces/)
+    assert.equal((await api(owner, project)).revision, 8)
+    await click(owner, 'View original proposal')
+    await owner.getByRole('button', { name: 'Combine with v8' }).waitFor()
+    assert.match(await owner.locator('#summary').textContent(), /8 pieces/)
+    await click(owner, 'Combine with v8')
+    await click(owner, 'Publish version 9')
+    await owner.locator('#badge').filter({ hasText: 'v9' }).waitFor()
+    const combined = await api(owner, project + '/source')
+    assert.deepEqual(combined.layout.items, layout.items.slice(1))
+    assert.deepEqual(combined.assets.sign, sign)
+    await click(owner, /^Review/)
+    const file = {
+      protocol: 'door-proposal/1',
+      id,
+      layout: { ...layout, items: layout.items.slice(0, -1) },
+      assets: { sign: null },
+      note: 'From an old file',
+    }
+    await owner.locator('#panel input[type=file]').setInputFiles({
+      name: 'proposal.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(file)),
+    })
+    await owner.getByText('From an old file').waitFor()
+    assert.match(await owner.locator('#summary').textContent(), /6 pieces/)
+    assert.equal((await api(owner, project)).revision, 9)
+    await click(owner, 'Publish version 10')
+    await owner.locator('#badge').filter({ hasText: 'v10' }).waitFor()
+    const latest = await api(owner, project + '/source')
+    assert.deepEqual(latest.layout.items, layout.items.slice(1, -1))
+    assert.deepEqual(latest.assets.sign, sign)
+    assert.deepEqual(errors, [])
+  } finally {
+    await owner.request.delete(project, { headers })
+  }
+})
