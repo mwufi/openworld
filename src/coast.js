@@ -11,9 +11,16 @@ function bake(group, filters) {
   group.updateMatrixWorld()
   const vertex = new T.Vector3(),
     normal = new T.Matrix3()
-  const positions = [],
-    colors = [],
-    normals = []
+  // The whole coast is built once per player. Keep only one copy of each
+  // vertex instead of growing three JS arrays and converting them afterward.
+  let count = 0
+  group.traverse((o) => {
+    if (o.isMesh) count += (o.geometry.index || o.geometry.attributes.position).count
+  })
+  const positions = new Float32Array(3 * count)
+  const colors = new Float32Array(3 * count)
+  const normals = new Float32Array(3 * count)
+  let offset = 0
   group.traverse((o) => {
     if (!o.isMesh) return
     const {
@@ -25,16 +32,17 @@ function bake(group, filters) {
     for (let i = 0; i < (index || position).count; i++) {
       const k = index ? index.getX(i) : i
       vertex.fromBufferAttribute(position, k).applyMatrix4(o.matrixWorld)
-      positions.push(vertex.x, vertex.y, vertex.z)
+      vertex.toArray(positions, offset)
       vertex.fromBufferAttribute(n, k).applyNormalMatrix(normal)
-      normals.push(vertex.x, vertex.y, vertex.z)
-      colors.push(color.r, color.g, color.b)
+      vertex.toArray(normals, offset)
+      color.toArray(colors, offset)
+      offset += 3
     }
-    ends.push(positions.length / 3)
+    ends.push(offset / 3)
   })
   const geometry = new T.BufferGeometry()
   for (const [name, data] of Object.entries({ position: positions, color: colors, normal: normals })) {
-    geometry.setAttribute(name, new T.Float32BufferAttribute(data, 3))
+    geometry.setAttribute(name, new T.BufferAttribute(data, 3))
   }
   if (filters) filters.push(visibility(geometry, ends))
   return new T.Mesh(geometry, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
