@@ -310,8 +310,9 @@ requestAnimationFrame(tick)</code></pre>
                 at eye height 1.6 m. The adapter recognizes the crossing in <code>present</code>.
               </li>
               <li>
-                For a live window, use <code>door.hasView('exit')</code> to decide when to leave the opening
-                transparent. Keep foreground objects opaque.
+                By default, Door draws the preview over your game. To keep foreground objects in front,
+                add <code>composite: 'cutout'</code> to the options in <code>door.ready</code>. In this mode,
+                make the opening transparent only when <code>door.hasView('exit')</code> is true.
               </li>
             </ul>
             <p>
