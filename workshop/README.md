@@ -1,0 +1,83 @@
+# Door Workshop
+
+Let a friend or an agent build a block of your city. You choose the pieces and where players can walk. Your friend edits a layout or draws a sign. You decide what goes live. The game picks up approved changes the next time it loads.
+
+[Open Workshop](http://localhost:8087/) · [Play Night Market](http://localhost:8088/p/market/) · [HTTP contract](PROTOCOL.md) · [Host a service](HOSTING.md) · [OpenAPI](http://localhost:8087/openapi.json) · [For agents](http://localhost:8087/llms.txt)
+
+## Try it with a friend
+
+With OrbStack or Docker running, start from the repository root.
+
+```sh
+docker compose up --build --wait
+```
+
+1. Open [Workshop](http://localhost:8087/). Move a stall with the eraser and the piece palette. Click **Test walk** to watch the shortest route. The editor explains blocked paths, overlaps and overspending.
+2. Choose **Make a copy** and name your project. Its first version is public. Use **Project settings → Download owner key** and store the file privately. Your browser keeps a copy. Anyone with the key can publish or delete this district.
+3. Choose **Share & invite**. Pick the option that fits where your friend is playing.
+4. In **Review**, compare **Live** with **Proposed**, including any artwork. Choose **Publish** or **Decline**. Publishing closes existing invites. Other proposals against the previous version need a fresh review and submission.
+5. Open **Play live**. In Night Market, collect three gems and walk through the far arch into Neon Rally. Press **T** and walk back. Reload an already open game to see a new release. Use **History** to restore an earlier version as a new release.
+
+| Where your friend is | What to share |
+| --- | --- |
+| Another computer, with no server of their own | **Offline file** sends an HTML editor. They open it in a browser, make changes, choose **Save proposal** and send the JSON back. Use **Review → Import proposal**. |
+| Same computer or a shared HTTPS service | **Invite link** lets someone propose one change in 24 hours. Choose layout, a specific texture or both. Try it in a private window. |
+| They only want to play | **Play link** opens the approved market with no edit rights. A localhost link works only on the machine serving it. **Use in a game** also gives you a 3D preview that opens offline. |
+
+An offline file contains the public district and no credentials. A person who receives it can edit any part of the file. The owner imports, validates and reviews it as a new proposal. Use an online invite when you need the server to enforce a narrow edit permission. Only open HTML files from people you trust.
+
+## Use it in your own game
+
+Select **Use in a game → Download game kit**. Open `Preview.html` to orbit the approved layout offline. In a Three.js game, copy the `door` folder into your source tree and add two lines to scene setup.
+
+```js
+import { createDistrict } from './door/three.js'
+
+scene.add(await createDistrict())
+```
+
+The market includes local models and an optional sign. Your scene supplies lighting, ground and physics. The loader reads the current release, checks it against the kit you shipped and uses the packaged layout if the service is unreachable or incompatible. Pass `{ source: 'bundled' }` for zero requests or `{ source: 'pinned' }` to request the exact version from the download. Use HTTPS for a public game and provider.
+
+- **Any web engine** can call `readDistrict()` from `door/district.js`. It returns placements in meters, rotation in quarter turns, route cells and approved textures. No engine dependency.
+- **Unreal** can import `Unreal.json` into a Data Table. The [example](../examples/market/#prepare-rows-for-unreal) explains units and heading. It’s a data export. Map IDs to local Actors and test the result in your project.
+- **A new kit** starts from [kit.json](../examples/market/kit.json) and [layout.json](../examples/market/layout.json). Use `{ "name": "Harbor", "kit": …, "layout": …, "assets": {} }` in **My projects → Import a district**. The editor and preview show generic pieces with their true footprints. Pass a local `factories` map to `createDistrict`. Only Night Market comes with a hosted, walkable sample.
+- **A separate game** needs only a public link. Attach [`linkZone`](../sdk/three.js) to a mesh or use [Doorway v2](../PROTOCOL.md) for a live view and a walkable return.
+
+## Work with a coding agent
+
+Use Node 24 in the checkout. The command needs no package install. Keep the owner directory outside the game and outside the agent's checkout. An operator of a [hosted Workshop](HOSTING.md) can issue a link that lets a friend start their own project.
+
+```sh
+node tools/workshop.mjs create ../my-market
+node tools/workshop.mjs invite ../my-market layout
+```
+
+The command prints a public project URL and a path to a private invite file. Give the agent the public URL and put only the invite link in its `DOOR_INVITE` environment variable. Use `texture:sign` for the sign alone or `district` for both. Load secrets from a private file or secret manager. Keep them out of prompts, screenshots and shell history.
+
+```sh
+node tools/workshop.mjs pull "$PROJECT_URL" ../draft
+# Edit ../draft/layout.json and permitted slots in ../draft/assets.json.
+node tools/check-plot.mjs ../draft/kit.json ../draft/layout.json
+node tools/workshop.mjs propose ../draft "Move the tea shop across from the arcade"
+```
+
+For a first task, try this prompt.
+
+> Read the kit and layout in the draft folder. Move the tea shop to face the arcade. Keep the entrance, exit and reserved cells clear. Run the plot checker. Show the changed tiles and cost. Submit one proposal with the invite in your environment. Leave the live version alone.
+
+The owner can open the private key file `.door-owner.json` from **My projects → Open with an owner key**, or review from the CLI. Replace the uppercase variables below with the ID and revision you actually reviewed.
+
+```sh
+node tools/workshop.mjs review ../my-market
+node tools/workshop.mjs review ../my-market "$CHANGE_ID"
+node tools/workshop.mjs publish ../my-market "$CHANGE_ID" "$BASE"
+node tools/check-workshop.mjs "$PROJECT_URL" ../my-market/kit.json --media
+```
+
+Use `node tools/workshop.mjs restore ../my-market "$OLDER" "$CURRENT"` to publish a copy of an earlier release. Use a new pull directory before the next proposal. Export `/source` or `District.json` and import it on another provider to move one version. A full service backup preserves private history too.
+
+## What the service owns
+
+Workshop stores versions of one district, proposed edits and small textures. It renders a poster and an optional four-second, silent route preview from approved data. It never boots a submitted game or accepts remote scripts. A private directory or S3-compatible bucket caches the rendered files. The [player service](../api/) is separate. No player account, payment, registry entry or blockchain is needed here.
+
+This is an invite-only reference service for trusted creators. Use your own review and rights process for artwork. An open public upload service would also need abuse reporting, moderation, rights disputes, account recovery and operational controls. See [the roadmap](../ROADMAP.md).

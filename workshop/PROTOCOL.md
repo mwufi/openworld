@@ -1,0 +1,57 @@
+# Door Workshop 1
+
+A game reads a release anonymously. A contributor proposes data, the owner approves it, and the server publishes a new numbered release. Separate services can implement just the public read paths. No project lookup service is required.
+
+[Running OpenAPI 3.1 document](http://localhost:8087/openapi.json) · [Schema source](contract.js) · [Public checker](../tools/check-workshop.mjs) · [Layout rules](../examples/market/) · [CLI](../tools/workshop.mjs)
+
+## Discover and read
+
+Fetch `GET /.well-known/door-workshop.json` on the chosen origin. The reference service advertises `protocol` as `door-workshop/1`, its own bare `origin`, `projects` as `/v1/projects`, supported `formats` including `door-plot/draft-1`, creation mode, media, invite scopes and limits.
+
+A project URL is `https://workshop.example/v1/projects/PROJECT_ID`. IDs have 16 URL-safe characters. The reference sample uses the special ID `market`. Use HTTPS, with HTTP allowed on loopback. All reads below are relative to that project URL. Use no credentials, query strings or redirects. Public files support anonymous CORS, GET and HEAD. The reference host sets an ETag and revalidates so removal takes effect.
+
+| Suffix | Content |
+| --- | --- |
+| Empty | Latest approved district with `protocol`, `id`, `name`, `published`, `revision`, `kit`, `layout`, `assets` and optional `preview`. |
+| `/revisions/N` | A particular release. Every suffix below works here as well. |
+| `/layout.json` | A draft-shaped layout with its `base` set to the release number. |
+| `/source` | A portable snapshot including raw approved RGBA textures. No keys or private notes. |
+| `/unreal.json` | Data Table rows in centimeters, +Z up and clockwise yaw in degrees from +X. |
+| `/assets/NAME.png` | An approved texture. Public image descriptors include `width`, `height` and its origin-relative versioned `href`. |
+| `/poster.png` and `/tour.mp4` | Optional previews. Follow only advertised paths. A clip shows the route through the approved layout. |
+
+Read the head once, then fetch files from the numbered release it names. A response for version 8 uses `kit.revision = layout.base = revision = 8`. For example, a sign would have `href` set to `/v1/projects/PROJECT_ID/revisions/8/assets/sign.png`. Older releases stay addressable until project removal. A rollback creates a new numbered release.
+
+For a small independent implementation, serve the discovery document, a district, its pinned copy and the matching layout. Try `node tools/check-workshop.mjs PROJECT_URL kit.json --media` against it. Without a local kit, the checker only tests consistency with the provider's sample. The game always needs its own trusted kit.
+
+## Write and review
+
+Send JSON over the issuing origin. Use `Authorization: Bearer KEY` for private access. Never forward a key to another host or send it through a URL query. Private API operations have no cross-origin browser access. A game's ordinary player account gives no publishing permission.
+
+`POST /v1/projects` accepts an empty object to copy the example or `{ name, kit, layout, assets }` for a new district. The response contains `{ id, revision, ownerKey }`. Only the loopback demo offers creation without a key. Elsewhere use the operator or a one-project creator key. The initial release is public.
+
+| Method and project suffix | Who | Result |
+| --- | --- | --- |
+| `GET /access` | Owner or contributor | Current role and base. A contributor also sees invite ID, scope, expiry and previous submission ID if used. |
+| `POST /invites` | Owner | Send `{ base, scope }`. Returns a one-use `key` plus `id`, `base`, `scope` and `expires`. |
+| `DELETE /invites/ID` | Owner | Revokes the invite and removes a pending proposal from it. |
+| `POST /proposals` | Owner or contributor | Send `{ layout, note, assets? }`. Get `{ id, base, cost }`. An invalid proposal doesn’t spend the invite. An identical retry of a pending proposal returns its ID. |
+| `GET /review` | Owner | Returns `history`, `proposals` and unexpired `invites`. No raw secrets. |
+| `GET /proposals/ID` | Owner | The exact proposed layout, merged texture data, base and note. |
+| `DELETE /proposals/ID` | Owner | Reject a proposal without changing the current release. |
+| `POST /proposals/ID/publish` | Owner | Send `{ base }`. Compare the reviewed and current revisions in a single transaction. Retrying a successful publish returns its original revision. |
+| `POST /restore` | Owner | Send `{ revision, base }`. Copy a past release into the next revision. |
+| `POST /rotate` | Owner | Send `{}`. Replace the owner key, closing all invites and deleting private drafts. |
+| `DELETE` on the project | Owner or operator | Remove all versions, pending proposals and invites. Previously downloaded copies remain with recipients. |
+
+A contributor scope is `district` (default), `layout` or `texture:NAME`. An art invite can change one named texture and must preserve the layout. Omitted texture slots keep their current contents. Set a slot to `null` to remove it. Each image is `{ width, height, rgba }` with canonical base64 bytes in row order from the top left, four 8-bit RGBA channels per pixel. Owners review the merged result.
+
+A private editor invite uses `/p/PROJECT_ID#invite=KEY`. A creator invite uses `/#create=KEY`. The editor removes the fragment before other navigation and keeps an unused link in session storage when available. Treat the entire link as a secret. Use `POST /v1/creator-invites` with `{}` to issue one, `GET` on the same path to list unspent IDs, and `DELETE /v1/creator-invites/ID` to revoke. These are operator actions. A creator can check their own link with `GET /v1/creator-invites/access`.
+
+## Limits and recovery
+
+- Invites expire in 24 hours. Drafts expire after seven days. A successful release closes contributor invites and makes other pending proposals stale. Reapply wanted changes to a fresh pull. Do not change just the base number.
+- The reference provider supports 100 owned projects, 128 releases per project, 24 current invites and 24 pending proposals per project. It allows 100 outstanding creator links. Timestamps use Unix milliseconds.
+- Request bodies are at most 384 KiB, compact layout and kit together 192 KiB, total encoded textures 128 KiB, up to eight slots of at most 128 × 128 each. Posters are independent of clips. Video is optional for grids up to 256 cells.
+- All errors have `{ error: { code, message, path? } }`. Check `401` for missing access, `403` for permission, `404` for a missing file or release, `409` for a stale or consumed request, `413` for size, `422` for invalid data and `429` for capacity or request limits. On `503` for video, the poster and data still work.
+- Pin your release when reproducibility matters. Keep a playable local copy. A successful shape or route check cannot guarantee collision, image rights, content safety or performance in your game.
