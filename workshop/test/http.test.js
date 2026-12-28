@@ -181,7 +181,7 @@ test('the public API description resolves every schema, path parameter and crede
         for (const key of Object.keys(auth)) assert.ok(api.components.securitySchemes[key])
     }
   }
-  assert.equal(ids.size, 33)
+  assert.equal(ids.size, 34)
   assert.match((await call(meta.agents)).body, /https:\/\/workshop.example\/openapi.json/)
   const sdk = await call('/sdk/workshop.js')
   assert.match(sdk.body, /export async function loadDistrict/)
@@ -249,4 +249,38 @@ test('a history moves all releases between providers without moving credentials 
   await a(project, { method: 'DELETE', bearer: ownerKey })
   await b(dest + '/restore', post({ base: moved.revision, revision: revision + 1 }, moved.ownerKey))
   assert.deepEqual((await b(dest + '/source')).body.assets, body.assets)
+})
+
+test('merge previews need the project owner and carry the exact publication check', async (t) => {
+  const request = await serve(t)
+  const {
+    body: { id, ownerKey, revision },
+  } = await request(path, post({}), 201)
+  const project = path + '/' + id
+  const {
+    body: { layout },
+  } = await request(project)
+  const drafts = project + '/proposals'
+  const { body: a } = await request(
+    drafts,
+    post({ layout: { ...layout, items: layout.items.slice(1) }, note: 'Move stand' }, ownerKey),
+  )
+  const { body: b } = await request(
+    drafts,
+    post({ layout, note: 'Sign', assets: { sign: { width: 1, height: 1, rgba: 'AQIDBA==' } } }, ownerKey),
+  )
+  await request(drafts + '/' + a.id + '/publish', post({ base: revision }, ownerKey))
+  const preview = drafts + '/' + b.id + '/merge'
+  await request(preview, {}, 401)
+  await request(preview, { bearer: operator }, 403)
+  const result = await request(preview, { bearer: ownerKey })
+  assert.equal(result.headers['cache-control'], 'no-store')
+  assert.equal(result.body.from, revision)
+  assert.equal(result.body.layout.items.length, layout.items.length - 1)
+  assert.equal(result.body.assets.sign.rgba, 'AQIDBA==')
+  const { base, merge } = result.body
+  const publish = drafts + '/' + b.id + '/publish'
+  await request(publish, post({ base }, ownerKey), 409)
+  await request(publish, post({ base, merge }, ownerKey))
+  assert.equal((await request(project)).body.revision, base + 1)
 })

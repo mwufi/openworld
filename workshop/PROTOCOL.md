@@ -38,6 +38,7 @@ Send JSON over the issuing origin. Use `Authorization: Bearer KEY` for private a
 | `POST /proposals` | Owner or contributor | Send `{ layout, note, assets? }`. Get `{ id, base, cost }`. An invalid proposal doesn’t spend the invite. An identical retry of a pending proposal returns its ID. |
 | `GET /review` | Owner | Returns `history`, `proposals` and unexpired `invites`. No raw secrets. |
 | `GET /proposals/ID` | Owner | The exact proposed layout, merged texture data, base and note. |
+| `GET /proposals/ID/merge` | Owner | Combine a stale proposal with the current version for review. Includes `from`, current `base`, merged layout and assets and a `merge` checksum. No writes. |
 | `DELETE /proposals/ID` | Owner | Reject a proposal without changing the current release. |
 | `POST /proposals/ID/publish` | Owner | Send `{ base }`. Compare the reviewed and current revisions in a single transaction. Retrying a successful publish returns its original revision. |
 | `POST /restore` | Owner | Send `{ revision, base }`. Copy a past release into the next revision. |
@@ -47,6 +48,14 @@ Send JSON over the issuing origin. Use `Authorization: Bearer KEY` for private a
 A contributor scope is `district` (default), `layout` or `texture:NAME`. An art invite can change one named texture and must preserve the layout. Omitted texture slots keep their current contents. Set a slot to `null` to remove it. Each image is `{ width, height, rgba }` with canonical base64 bytes in row order from the top left, four 8-bit RGBA channels per pixel. Owners review the merged result.
 
 A private editor invite uses `/p/PROJECT_ID#invite=KEY`. A creator invite uses `/#create=KEY`. The editor removes the fragment before other navigation and keeps an unused link in session storage when available. Treat the entire link as a secret. Use `POST /v1/creator-invites` with `{}` to issue one, `GET` on the same path to list unspent IDs, and `DELETE /v1/creator-invites/ID` to revoke. These are operator actions. A creator can check their own link with `GET /v1/creator-invites/access`.
+
+## Combine independent edits
+
+Suppose two builders start at version 7. After the owner publishes a stall change as 8, the original sign proposal still names 7. Request its `/merge` preview. Review the full combined layout and pixels against 8. Send `{ base: 8, merge: CHECKSUM }` to that proposal's `/publish`. The host recomputes the combination inside the publishing transaction. A missing or stale review cannot authorize the merge.
+
+For an older offline proposal, an owner can submit the original layout, artwork edits and note to `/proposals` with an additional `mergeOnto` equal to the live version. That stages a new private proposal against the current version. Review it normally before publishing. Invited contributors cannot use this option.
+
+The reference provider checks for a change on both sides of a tile or texture slot relative to the original version. Moving the same object twice can conflict even when the destinations differ. Unchanged slots retain their current contents. The combined district must still satisfy every placement, path, budget and image limit. If the combination fails, review the live district and submit a fresh edit. Simply overwriting a draft’s base can erase someone else's work.
 
 ## Move a published history
 
@@ -64,7 +73,7 @@ Use at most 384 KiB per line, 48 MiB per file and 128 releases on the reference 
 
 ## Limits and recovery
 
-- Invites expire in 24 hours. Drafts expire after seven days. A successful release closes contributor invites and makes other pending proposals stale. Reapply wanted changes to a fresh pull. Do not change just the base number.
+- Invites expire in 24 hours. Drafts expire after seven days. A successful release closes contributor invites and makes other pending proposals stale. Review a compatible combination or reapply the wanted changes to a fresh pull.
 - The reference provider supports 100 owned projects, 128 releases per project, 24 current invites and 24 pending proposals per project. It allows 100 outstanding creator links. Timestamps use Unix milliseconds.
 - Request bodies are at most 384 KiB, compact layout and kit together 192 KiB, total encoded textures 128 KiB, up to eight slots of at most 128 × 128 each. Posters are independent of clips. Video is optional for grids up to 256 cells.
 - All errors have `{ error: { code, message, path? } }`. Check `401` for missing access, `403` for permission, `404` for a missing file or release, `409` for a stale or consumed request, `413` for size, `422` for invalid data and `429` for capacity or request limits. On `503` for video, the poster and data still work.

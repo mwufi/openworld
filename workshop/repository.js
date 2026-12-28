@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { fail, label, only, textures, validBase, validateScene } from './validation.js'
+import { merge } from './merge.js'
 import kit from '../examples/market/kit.json' with { type: 'json' }
 import layout from '../examples/market/layout.json' with { type: 'json' }
 
@@ -260,10 +261,25 @@ export class Repository {
   }
   propose(id, key, body) {
     const who = this.access(id, key)
-    only(body, ['layout', 'note', 'assets'])
-    const { kit, assets, revision, layout: live } = this.read(id)
+    only(body, ['layout', 'note', 'assets', 'mergeOnto'])
+    const current = this.read(id)
+    const { kit, assets, revision, layout: live } = current
     const { layout } = body
     const note = label(body.note, 'note', 100)
+    if (body.mergeOnto !== undefined) {
+      // An owner importing an old offline file can stage a combined proposal.
+      // An expired contributor cannot use this to extend an invitation.
+      if (who.role !== 'owner') denied()
+      validBase(body.mergeOnto, revision)
+      if (!Number.isSafeInteger(layout?.base) || layout.base < 0 || layout.base >= revision)
+        fail(409, 'base', 'Choose a file from an earlier version.')
+      const before = this.read(id, layout.base)
+      validateScene(before.kit, layout)
+      const pending = { layout, assets: textures(kit, before.assets, body.assets ?? {}) }
+      const next = merge(before, current, pending)
+      const edits = Object.fromEntries((kit.textures || []).map((name) => [name, next.assets[name] ?? null]))
+      return this.propose(id, key, { layout: next.layout, assets: edits, note })
+    }
     const { cost } = validateScene(kit, layout)
     const next = textures(kit, assets, body.assets ?? {})
     // Compare the merged snapshot so that sending an unmodified checkout is safe.
@@ -322,17 +338,32 @@ export class Repository {
     this.run('DELETE FROM proposals WHERE project=? AND id=?', id, change)
     return { declined: true }
   }
+  previewMerge(id, key, change) {
+    const draft = this.proposal(id, key, change)
+    const current = this.read(id)
+    const base = current.revision
+    if (draft.base >= base) fail(409, 'base', 'This proposal is already based on the current release.')
+    const next = merge(this.read(id, draft.base), current, draft)
+    const check = digest(JSON.stringify([id, change, base, next.layout, next.assets]))
+    return { ...draft, ...next, from: draft.base, base, merge: check }
+  }
   publish(id, key, change, body) {
     this.owner(id, key)
-    only(body, ['base'])
+    only(body, ['base', 'merge'])
+    const combined = body.merge !== undefined
+    if (combined && (typeof body.merge !== 'string' || !/^[0-9a-f]{64}$/.test(body.merge)))
+      fail(400, 'merge', 'Use the checksum from the reviewed combination.')
+    const receipt = combined ? change + ':' + body.merge : change
     return this.transaction(() => {
       // A lost HTTP response may cause a retry. It must never republish old work.
-      const prior = this.one('SELECT revision FROM revisions WHERE project=? AND change=?', id, change)
+      const prior = this.one('SELECT revision FROM revisions WHERE project=? AND change=?', id, receipt)
       if (prior && body.base === prior.revision - 1) return { revision: prior.revision }
       validBase(body.base, this.project(id).head)
-      const draft = this.proposal(id, key, change)
+      const draft = combined ? this.previewMerge(id, key, change) : this.proposal(id, key, change)
+      if (combined && body.merge !== draft.merge)
+        fail(409, 'merge', 'Review the current combination before publishing.')
       validBase(draft.base, body.base)
-      return this.commit(id, body.base, draft, draft.note, null, change)
+      return this.commit(id, body.base, draft, draft.note, null, change, receipt)
     })
   }
   restore(id, key, body) {
@@ -353,7 +384,7 @@ export class Repository {
       )
     })
   }
-  commit(id, base, snapshot, note, source, change) {
+  commit(id, base, snapshot, note, source, change, receipt = change) {
     const revision = base + 1
     const { kit } = this.read(id)
     if (this.one('SELECT count(*) AS n FROM revisions WHERE project=?', id).n >= this.maxRevisions)
@@ -372,7 +403,7 @@ export class Repository {
       note,
       this.now(),
       source,
-      change,
+      receipt,
     )
     this.run('DELETE FROM invites WHERE project=?', id)
     if (change) this.run('DELETE FROM proposals WHERE project=? AND id=?', id, change)

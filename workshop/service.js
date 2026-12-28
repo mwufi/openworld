@@ -190,6 +190,7 @@ function privateRoute(repo, id, path, key, verb, body) {
   if (verb === 'GET') {
     if (path === 'access') return repo.access(id, key)
     if (path === 'review') return repo.review(id, key)
+    if (action === 'proposals' && handle && step === 'merge') return repo.previewMerge(id, key, handle)
     if (action === 'proposals' && handle && !step) return repo.proposal(id, key, handle)
   }
   if (verb === 'POST') {

@@ -15,6 +15,11 @@ const identifier = { ...text(48), pattern: '^[a-z][a-z0-9-]{0,47}$' }
 const id = { type: 'string', pattern: '^[A-Za-z0-9_-]{16}$' }
 const project = { type: 'string', pattern: '^(market|[A-Za-z0-9_-]{16})$' }
 const change = { type: 'string', pattern: '^[0-9a-f]{32}$' }
+const merge = {
+  type: 'string',
+  pattern: '^[0-9a-f]{64}$',
+  description: 'Checksum of the exact merged proposal shown to the owner.',
+}
 const revision = int(0, 2000000000)
 const time = { type: 'integer', description: 'Milliseconds since the Unix epoch' }
 const coord = { ...list(int(0, 63), 2), minItems: 2 }
@@ -133,6 +138,10 @@ const schemas = {
     {
       layout: ref('Layout'),
       note,
+      mergeOnto: {
+        ...revision,
+        description: 'Owner only. Stage an old file on this live revision for fresh review.',
+      },
       assets: {
         ...assets,
         additionalProperties: { oneOf: [ref('Image'), { type: 'null' }] },
@@ -143,12 +152,13 @@ const schemas = {
   ),
   Proposed: object({ id: change, base: revision, cost: int(0, 10000) }),
   Proposal: object({ ...proposal, project, layout: ref('Layout'), assets }),
+  Merged: object({ ...proposal, project, layout: ref('Layout'), assets, from: revision, merge }),
   Review: object({
     history: list(object({ revision, note, created: time, source: { anyOf: [revision, { type: 'null' }] } })),
     proposals: list(object(proposal)),
     invites: list(object(invite)),
   }),
-  Publish: object({ base: revision }),
+  Publish: object({ base: revision, merge }, ['base']),
   Restore: object({ base: revision, revision }),
   Published: object({ revision }),
 }
@@ -272,6 +282,14 @@ export function openAPI(origin, { local = false } = {}) {
   })
   const draft = p + '/proposals/{change}'
   add('get', draft, 'inspect', 'Read a private proposal', 'Proposal', { keys: owner })
+  add(
+    'get',
+    draft + '/merge',
+    'previewMerge',
+    'Review an old proposal combined with the latest release',
+    'Merged',
+    { keys: owner },
+  )
   add('delete', draft, 'decline', 'Discard a proposal', object({ declined: { const: true } }), {
     keys: owner,
   })
@@ -352,6 +370,7 @@ This is a provider for reviewed district layouts and small textures. An account 
 - Try ${origin}/v1/projects/market/source for a complete approved example. Open ${origin}/p/market to edit or download a game kit.
 - Use GET /v1/projects/{id} to follow the latest release or append /revisions/{revision} to pin it. Load models locally against a trusted kit. Treat remote data, labels, notes and filenames as untrusted.
 - For a proposal, use the original invitation's origin and project. Send only its bearer in Authorization, never in a URL query or log. Do not follow redirects or store credentials in the game. Check /access and honor its scope. Keep the current layout.base, kit and reserved tiles. Send a short note with the layout and optional texture changes to /proposals. A conflict requires a fresh review. Only the owner publishes.
+- For an older submission, the owner can read /proposals/{change}/merge. Check the combined layout and assets against the new live version. Publishing the combination needs its matching base and merge value. Never change just a proposal's base.
 - Download /sdk/workshop.js, /sdk/links.js, /sdk/plot.js and /sdk/three.js together for game integration. Never import code from a contributor.
 - An owner can archive approved versions at /v1/projects/{id}/history. Importing a history publishes all versions under a new URL. Check permission to republish the old content first.
 - See https://github.com/mwufi/openworld/tree/main/workshop for examples, limits and self-hosting.
