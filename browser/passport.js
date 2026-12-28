@@ -341,21 +341,27 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
           '',
           signedIn
             ? 'If you share anything, this site gets a player ID that only works here.'
-            : 'These choices apply to your guest profile in this browser.',
+            : player.provider && peer.permissions.includes('saves') && !reply
+              ? 'You’re playing as a guest. Sign in from Profile to choose whether to save online.'
+              : 'These choices apply to your guest profile in this browser.',
         ),
       )
       content.append(list)
       const save = button(reply ? 'Allow selected' : 'Save permissions', apply(selected))
+      const canRevoke = allowed.length && !reply
+      const remove = canRevoke && button('Revoke access', revoke, 'subtle warn')
       function update() {
         const next = selected()
+        if (canRevoke && !next.length) {
+          actions.replaceChildren(cancel, button('Revoke access', revoke, 'danger'))
+          return
+        }
         const unchanged = allowed.length === next.length && next.every((s) => allowed.includes(s))
         save.disabled = !next.length || (!reply && unchanged)
+        actions.replaceChildren(remove || cancel, save)
       }
       list.onchange = update
       update()
-      if (allowed.length && !reply) actions.append(button('Revoke access', revoke, 'subtle warn'))
-      else actions.append(cancel)
-      actions.append(save)
     }
     function revoke() {
       const remove = apply(() => [])
@@ -370,7 +376,10 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
           'Your saves and keepsakes stay in Door. If you reconnect, this site will get a new player ID. It may keep data you already shared.',
         ),
       )
-      actions.append(button('Keep access', review, 'subtle'), button('Revoke access', remove, 'danger'))
+      actions.append(
+        button('Keep access', () => permissions(peer, null, back), 'subtle'),
+        button('Revoke access', remove, 'danger'),
+      )
     }
     review()
   }
