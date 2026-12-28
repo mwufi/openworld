@@ -14,7 +14,15 @@ async function room() {
   return response.json()
 }
 
-export async function playtest(scene, view, title) {
+export async function playtest(scene, view, mode) {
+  const revision = view.layout.base
+  const title = {
+    live: 'Live v' + revision,
+    version: 'Version ' + revision,
+    draft: 'Draft',
+    proposal: 'Proposal',
+    combined: 'Combined edits',
+  }[mode]
   // Copy only the visible layout and pixels. Keys, private notes and links
   // never reach the game, even when saving a standalone build to share.
   const custom = !isMarket(scene.kit)
@@ -39,7 +47,7 @@ export async function playtest(scene, view, title) {
   const quit = tool('Close playtest', 'close', () => dialog.close())
   const save = button('Save HTML', 'export', () => {
     download(
-      'Door-' + scene.kit.plot + '-' + view.layout.base + '.html',
+      'Door-' + scene.kit.plot + '-' + mode + '-v' + revision + '.html',
       new Blob([html], { type: 'text/html' }),
     )
   })

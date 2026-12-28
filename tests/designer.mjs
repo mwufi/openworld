@@ -85,3 +85,63 @@ test('a creator can plan a blank district locally and publish the same kit after
     await page.request.delete(url, { headers: { Authorization: 'Bearer ' + ownerKey } })
   }
 })
+
+test('a friend can save their submitted district separately from the live game until reload', async (t) => {
+  const browser = await launch(t)
+  const page = await browser.newPage({ viewport: { width: 320, height: 667 }, hasTouch: true, isMobile: true })
+  page.setDefaultTimeout(18000)
+  const tap = (name) => page.getByRole('button', { name, exact: typeof name === 'string' }).tap()
+  const sample = JSON.parse(await readFile('examples/market/neon-heights.json', 'utf8'))
+  sample.layout.items = []
+  sample.assets = {}
+  const created = await page.request.post(workshop + 'v1/projects', { data: sample })
+  assert.equal(created.status(), 201)
+  const { id, ownerKey } = await created.json()
+  const project = workshop + 'v1/projects/' + id
+  const headers = { Authorization: 'Bearer ' + ownerKey }
+  try {
+    const invite = await page.request.post(project + '/invites', {
+      headers,
+      data: { base: 1, scope: 'district' },
+    })
+    const { key } = await invite.json()
+    const note = 'Private note for the district owner'
+    async function save(button, mode) {
+      await tap(button)
+      await page.frameLocator('iframe').locator('#hud').waitFor()
+      const pending = page.waitForEvent('download')
+      await tap('Save HTML')
+      const file = await pending
+      assert.equal(file.suggestedFilename(), 'Door-' + sample.kit.plot + '-' + mode + '-v1.html')
+      const html = await readFile(await file.path(), 'utf8')
+      assert.ok(!html.includes(key) && !html.includes(note))
+      await tap('Close playtest')
+      return page.evaluate((text) => {
+        const doc = new DOMParser().parseFromString(text, 'text/html')
+        return JSON.parse(doc.getElementById('district').textContent)
+      }, html)
+    }
+    await page.goto(workshop + 'p/' + id + '#invite=' + key)
+    await page.locator('[data-piece="relay"]').tap()
+    await page.locator('#scene').tap()
+    await tap(/District sign/)
+    await tap('Use this artwork')
+    const draft = await save('Play in 3D', 'draft')
+    assert.equal(draft.layout.items.length, 1)
+    assert.ok(draft.sign)
+    await tap('Send proposal')
+    await page.getByLabel('What did you change?').fill(note)
+    await tap('Send to owner')
+    await page.locator('#badge.sent').waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+    assert.deepEqual(await save('Play my proposal', 'proposal'), draft)
+    const live = await save('Live in 3D', 'live')
+    assert.deepEqual(live.layout, sample.layout)
+    assert.equal(live.sign, undefined)
+    await page.reload()
+    await page.locator('#badge.visitor').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Play my proposal' }).count(), 0)
+  } finally {
+    await page.request.delete(project, { headers })
+  }
+})

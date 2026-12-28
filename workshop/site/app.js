@@ -231,7 +231,7 @@ async function init() {
     }
   }
 }
-function render() {
+function render(submitted) {
   document.title = scene.name + ' · Door Workshop'
   $('notice').hidden = true
   $('editor').hidden = false
@@ -242,7 +242,7 @@ function render() {
       sample: 'Try an edit, then save your own copy to invite a friend.',
       owner: 'Build here, then review your changes before publishing.',
       invited: scopeName(access?.scope) + '. You can send one proposal for the owner to review.',
-      sent: 'Your proposal is with the owner. Only published changes appear in the game.',
+      sent: 'Your proposal is with the owner. The board shows the live district.',
       visitor: 'You’re looking at the published district.',
       offline:
         scene.id === 'market'
@@ -279,26 +279,25 @@ function render() {
   $('try').replaceChildren()
   $('try').append(
     button(
-      'Play in 3D',
+      role === 'sent' ? 'Live in 3D' : 'Play in 3D',
       'play',
       () => {
         const view = board.displayed
-        let title = board.dirty ? 'Draft' : 'Version ' + scene.revision
-        if (view === scene) title = 'Live v' + scene.revision
+        let mode = inline ? 'version' : 'live'
         if (view === selected?.snapshot)
-          title = selected.draft ? 'Proposal' : 'Version ' + selected.row.revision
-        if (view === selected?.snapshot && selected.draft?.merge) title = 'Combined'
+          mode = selected.draft ? (selected.draft.merge ? 'combined' : 'proposal') : 'version'
+        else if (view !== scene && board.dirty) mode = 'draft'
         board.stop()
-        return playtest(scene, view, title)
+        return playtest(scene, view, mode)
       },
       'test try',
     ),
   )
   tab = 'Build'
   selected = null
-  update()
+  update(submitted)
 }
-function update() {
+function update(submitted) {
   const isDirty = board.dirty && canEdit()
   const badge = $('badge')
   badge.textContent =
@@ -318,6 +317,19 @@ function update() {
   primary.replaceChildren()
   const launch = play()
   if (launch) primary.append(link('Play live', launch, 'play'))
+  // Only this page keeps the submitted layout and artwork. Reloading clears them.
+  if (role === 'sent' && submitted)
+    primary.append(
+      button(
+        'Play my proposal',
+        'play',
+        () => {
+          board.stop()
+          return playtest(scene, submitted, 'proposal')
+        },
+        'primary',
+      ),
+    )
   if (role === 'sample' || (role === 'visitor' && canCreate()))
     primary.append(button('Make a copy', 'copy', () => newProject({ ...scene, ...board.draft }), 'primary'))
   if (owner()) primary.append(button('Share & invite', 'user', share, 'primary'))
@@ -359,8 +371,8 @@ function update() {
     panel.append(
       el('h2', '', role === 'sent' ? 'Proposal sent' : 'District files'),
       p(
-        role === 'sent'
-          ? 'The owner can inspect the changes and publish a new version. This view shows the live district.'
+        role === 'sent' && submitted
+          ? 'To keep a copy, choose Play my proposal and Save HTML before you reload or leave this page.'
           : 'Get the approved layout or take a copy with you.',
       ),
     )
@@ -675,7 +687,9 @@ function submit() {
   const { input, node } = textField('What did you change?', 100)
   input.placeholder = access?.scope?.startsWith('texture:')
     ? 'Painted a new sign'
-    : 'Moved a tree beside the tea shop'
+    : isMarket(scene.kit)
+      ? 'Moved a tree beside the tea shop'
+      : 'Moved a piece near the entrance'
   const data = { layout: draft.layout, assets: editAssets(draft) }
   const share = button(
     inline ? 'Save file' : owner() ? 'Open review' : 'Send to owner',
@@ -700,7 +714,7 @@ function submit() {
       } else {
         role = 'sent'
         forgetInvite()
-        render()
+        render(draft)
         toast('Proposal sent for review.')
       }
     },
