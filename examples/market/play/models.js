@@ -182,6 +182,16 @@ export function models(scene) {
     box(g, 0, 2.89, 0, 1.75, 0.08, 1.66, pink, 1)
     return g
   }
+  function sign(art) {
+    if (!art) return
+    const stand = new T.Group()
+    stand.position.set(3.18, 0, -1.72)
+    stand.rotation.y = 0.25
+    staticWorld.add(stand)
+    box(stand, 0, 2, 0, 0.14, 4, 0.12, ink)
+    box(stand, 0, 4.42, 0, 1.48, 1.48, 0.14, pink, 1)
+    label(stand, 0, 4.42, 0.09, 1.34, 1.34, art, 0)
+  }
   function finish() {
     staticWorld.updateMatrixWorld(true)
     const batches = new Map()
@@ -212,6 +222,7 @@ export function models(scene) {
     glow,
     paper,
     label,
+    sign,
     finish,
     colors,
     factories: { noodles: () => shop(), tea: () => shop(true), arcade, tree, lantern },

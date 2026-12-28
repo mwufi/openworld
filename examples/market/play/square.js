@@ -6,7 +6,7 @@ import { random, signTexture, surround } from './art.js'
 
 export function square({ kit, layout, route }, art) {
   const scene = new T.Scene()
-  const { box, add, paper, glow, label, finish, factories, staticWorld: base, colors } = models(scene)
+  const { box, add, paper, glow, label, sign, finish, factories, staticWorld: base, colors } = models(scene)
   const { ink, plum, wood, cream, pink } = colors
   const moon = new T.DirectionalLight(0xffcecd, 2.3)
   moon.position.set(-5, 12, 6)
@@ -173,15 +173,7 @@ export function square({ kit, layout, route }, art) {
       paper(base, x, y(x) - length - 0.2, z, [0xff7179, 0xffce6f, 0xff839f][i % 3], 0.84 + roll() * 0.34)
     }
   }
-  if (art) {
-    const stand = new T.Group()
-    stand.position.set(3.18, 0, -1.72)
-    stand.rotation.y = 0.25
-    base.add(stand)
-    box(stand, 0, 2, 0, 0.14, 4, 0.12, ink)
-    box(stand, 0, 4.42, 0, 1.48, 1.48, 0.14, pink, 1)
-    label(stand, 0, 4.42, 0.09, 1.34, 1.34, art, 0)
-  }
+  sign(art)
   finish()
   const gems = []
   const geo = new T.OctahedronGeometry(0.205)
