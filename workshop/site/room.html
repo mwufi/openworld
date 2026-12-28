@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- policy -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Night Market · Door</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body,
+      canvas {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        display: block;
+        touch-action: none;
+        user-select: none;
+      }
+      body {
+        background: #17132b;
+        color: #fff;
+        font:
+          650 14px/1.4 system-ui,
+          sans-serif;
+      }
+      canvas {
+        cursor: grab;
+        outline: none;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      #hud {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+        background: linear-gradient(#0e0a2340, transparent 20%, transparent 74%, #09031dbb);
+      }
+      #top,
+      #controls {
+        position: absolute;
+        left: 3%;
+        right: 3%;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      #top {
+        top: max(14px, env(safe-area-inset-top));
+      }
+      #controls {
+        bottom: max(16px, env(safe-area-inset-bottom));
+        justify-content: space-between;
+      }
+      #score,
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        background: #17142ad9;
+        border: 1px solid #ffffff40;
+        border-radius: 14px;
+        padding: 11px 15px;
+        color: inherit;
+        font: inherit;
+      }
+      #score:before {
+        content: '';
+        background: #ffe798;
+        width: 10px;
+        height: 14px;
+        clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+      }
+      #title {
+        text-shadow: 0 1px 8px #14102a;
+        margin-left: auto;
+        max-width: 54%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #again {
+        margin-left: auto;
+        background: #ffe59b;
+        color: #372136;
+      }
+      #turn {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        border-color: #dec9ff94;
+      }
+      #help {
+        text-shadow: 0 2px 8px #0b0723;
+      }
+      button {
+        pointer-events: auto;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      button:hover {
+        border-color: white;
+      }
+      button:focus-visible {
+        outline: 3px solid #baffcf;
+      }
+      button[aria-pressed='true'] {
+        background: #e7ddff;
+        color: #241d46;
+      }
+      #stick {
+        position: absolute;
+        display: none;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        left: max(20px, env(safe-area-inset-left));
+        width: 94px;
+        height: 94px;
+        background: #160e309e;
+        border: 1px solid #ffffff65;
+        border-radius: 50%;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        pointer-events: auto;
+      }
+      #stick i {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: #fffbefdb;
+        box-shadow: 0 2px 9px #1b142077;
+      }
+      #status {
+        position: fixed;
+        top: 46%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(90%, 480px);
+        text-align: center;
+        font-size: 17px;
+        text-wrap: balance;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (pointer: coarse), (max-width: 640px) {
+        #stick {
+          display: flex;
+        }
+        #controls {
+          left: auto;
+          bottom: max(22px, env(safe-area-inset-bottom));
+          right: max(16px, env(safe-area-inset-right));
+          flex-direction: column;
+          align-items: flex-end;
+        }
+        #help {
+          font-size: 12px;
+          max-width: 156px;
+          text-align: right;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      tabindex="0"
+      aria-label="Walk the market with W A S D. Drag to look. Press E for the festival."
+    ></canvas>
+    <div id="status" role="status">Lighting the lanterns…</div>
+    <div id="hud" hidden>
+      <div id="top">
+        <span id="score" aria-live="polite"></span><span id="title"></span
+        ><button id="again" hidden>Play again</button>
+      </div>
+      <button id="turn" hidden>Turn around</button>
+      <div id="stick" aria-hidden="true"><i></i></div>
+      <div id="controls">
+        <span id="help">WASD to walk · Drag to look · T to turn</span
+        ><button id="lights" aria-pressed="false">Festival · E</button>
+      </div>
+    </div>
+    <script type="application/json" id="district"></script>
+    <!-- engine -->
+  </body>
+</html>

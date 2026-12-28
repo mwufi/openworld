@@ -24,6 +24,7 @@ import { checkPlot, unrealRows } from '../../sdk/plot.js'
 import { short } from '../../sdk/links.js'
 import { isMarket } from '../../examples/market/draw.js'
 import { exportGame } from './export.js'
+import { playtest } from './playtest.js'
 
 const inline = $('snapshot')
 let scene, config, role, token, board, access, roleNotice, pass
@@ -250,6 +251,24 @@ function render() {
   if (!inline) $('foot').append(link('Workshop guide', guide, 'out', 'quiet'))
   board?.stop()
   board = builder(scene, edited, role === 'invited' ? access.scope : undefined)
+  $('try').replaceChildren()
+  if (isMarket(scene.kit))
+    $('try').append(
+      button(
+        'Play in 3D',
+        'play',
+        () => {
+          const view = board.displayed
+          let title = board.dirty ? 'Draft' : 'Version ' + scene.revision
+          if (view === scene) title = 'Live v' + scene.revision
+          if (view === selected?.snapshot)
+            title = selected.draft ? 'Proposal' : 'Version ' + selected.row.revision
+          board.stop()
+          return playtest(scene, view, title)
+        },
+        'test try',
+      ),
+    )
   tab = 'Build'
   selected = null
   update()

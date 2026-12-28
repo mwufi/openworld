@@ -23,12 +23,29 @@ await build({
   },
 })
 await copyFile('workshop/site/index.html', out + '/editor/index.html')
+await copyFile('workshop/site/room.html', out + '/editor/room.html')
+await build({
+  configFile: false,
+  publicDir: false,
+  logLevel: 'warn',
+  build: {
+    outDir: out + '/editor',
+    emptyOutDir: false,
+    lib: { entry: 'workshop/site/room.js', name: 'MarketRoom', formats: ['iife'], fileName: () => 'room.js' },
+    minify: true,
+    chunkSizeWarningLimit: 750,
+  },
+})
 const licenses = await Promise.all(
   ['Manrope', 'Plex'].map((id) => readFile('docs/assets/' + id + '-LICENSE.txt', 'utf8')),
 )
 await writeFile(
   out + '/editor/licenses.txt',
-  [...licenses, await readFile('node_modules/fflate/LICENSE', 'utf8')].join('\n\n'),
+  [
+    ...licenses,
+    await readFile('node_modules/fflate/LICENSE', 'utf8'),
+    await readFile('node_modules/three/LICENSE', 'utf8'),
+  ].join('\n\n'),
 )
 
 // Bundle the preview from the same source files we put in the download.

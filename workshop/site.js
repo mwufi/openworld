@@ -4,19 +4,33 @@ import { createHash } from 'node:crypto'
 import { send } from './service.js'
 import { fail } from './validation.js'
 import { starter } from './starter.js'
+import { isMarket } from '../examples/market/draw.js'
 
 const escaped = (raw) => JSON.stringify(raw).replaceAll('<', '\\u003c')
+const scriptTag = (source) => source.replace(/<\/script/gi, '<\\/script')
+const permit = (script) => "'sha256-" + createHash('sha256').update(script).digest('base64') + "'"
+const policy = (rules) => '<meta http-equiv="Content-Security-Policy" content="' + rules + '" />'
+const privatePage = (scripts) =>
+  "default-src 'none'; script-src " +
+  scripts +
+  "; style-src 'unsafe-inline'; img-src blob: data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
 export function portable(files, scene) {
-  const script = files.js.replace(/<\/script/gi, '<\\/script')
-  const checksum = createHash('sha256').update(script).digest('base64')
-  const csp = `default-src 'none'; script-src 'sha256-${checksum}'; style-src 'unsafe-inline'; img-src blob: data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'`
+  const script = scriptTag(files.js)
+  const playable = isMarket(scene.kit)
+  const csp = privatePage(permit(script) + (playable ? ' ' + files.roomHash : '')) + "; frame-src 'self'"
   return (
     files.html
-      .replace('<head>', () => '<head><meta http-equiv="Content-Security-Policy" content="' + csp + '" />')
+      .replace('<head>', () => '<head>' + policy(csp))
       .replace('<link rel="stylesheet" href="/editor.css" />', () => '<style>' + files.css + '</style>')
       .replace(
         '<!-- district -->',
-        () => '<script type="application/json" id="snapshot">' + escaped(scene) + '</script>',
+        () =>
+          '<script type="application/json" id="snapshot">' +
+          escaped(scene) +
+          '</script>' +
+          (playable
+            ? '<script type="application/json" id="room-template">' + escaped(files.room) + '</script>'
+            : ''),
       )
       .replace('<script src="/editor.js"></script>', () => '<script>' + script + '</script>') +
     '\n<!--\n' +
@@ -34,6 +48,15 @@ export function editor(dir, repo, settings) {
     css: read('editor.css'),
     license: read('licenses.txt'),
   }
+  const game = scriptTag(read('room.js'))
+  files.roomHash = permit(game)
+  files.room = read('room.html')
+    .replace('<!-- policy -->', () => policy(privatePage(files.roomHash)))
+    .replace(
+      '<!-- engine -->',
+      () => '<script>' + game + '</script>\n<!--\n' + files.license.replaceAll('--', '- -') + '\n-->',
+    )
+  const playtest = Buffer.from(JSON.stringify(files.room))
   const zipPath = join(dir, 'editor/game-template.zip')
   const template = existsSync(zipPath) && readFileSync(zipPath)
   const mime = {
@@ -46,10 +69,13 @@ export function editor(dir, repo, settings) {
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'",
+      "default-src 'self'; script-src 'self' " +
+        files.roomHash +
+        "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'",
     )
     if (template && path === '/game-template.zip')
       return send(req, res, 200, template, 'application/zip', true)
+    if (path === '/playtest.json') return send(req, res, 200, playtest, 'application/json', true)
     if (path === '/settings.json') return send(req, res, 200, { ...settings, exportGame: !!template })
     if (Object.hasOwn(mime, path)) {
       const [name, type] = mime[path]

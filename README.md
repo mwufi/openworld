@@ -37,7 +37,7 @@ If you only want to play as a guest, download **OpenWorld** from a [successful b
 
 1. Open [Workshop](http://localhost:8087/), choose **Make a copy** and back up your owner key in **Project settings**.
 2. Choose **Share & invite → Offline file** to send a friend an editor that works without Docker. They send back a proposal. On a [shared host](workshop/HOSTING.md), an invite link can limit a friend or coding agent to the layout or just the sign.
-3. Open **Review → Import proposal**, compare the edit and publish when ready. **Play live** opens the approved version. **History** can restore an earlier one.
+3. Open **Review → Import proposal**. Choose **Play in 3D** to walk through the proposal before publishing. **Save HTML** gives a friend a single offline game. **Play live** opens the approved version. **History** can restore an earlier one.
 4. Choose **Use in a game → Download game kit**. Copy the `door` folder into an existing Three.js game with lights and a floor.
 
 ```js

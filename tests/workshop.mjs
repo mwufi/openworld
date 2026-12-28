@@ -357,3 +357,76 @@ test('an owner can carry published history to a fresh browser and recover an old
       await dest.request.delete(backup.url, { headers: { Authorization: 'Bearer ' + backup.ownerKey } })
   }
 })
+
+test(
+  'a proposal and an unsent offline edit can be played and shared without publishing',
+  { timeout: 105000 },
+  async (t) => {
+    const { owner, player, errors, project, token } = await setup(t, true)
+    owner.setDefaultTimeout(18000)
+    const headers = { Authorization: 'Bearer ' + token }
+    const original = await api(owner, project)
+    try {
+      const layout = { ...original.layout, items: original.layout.items.slice(1) }
+      const sign = { width: 1, height: 1, rgba: 'AQIDBA==' }
+      const note = 'Private comment from builder'
+      const sent = await owner.request.post(project + '/proposals', {
+        headers,
+        data: { layout, note, assets: { sign } },
+      })
+      assert.equal(sent.status(), 200)
+      await click(owner, /^Review/)
+      await click(owner, new RegExp(note))
+      await click(owner, 'Play in 3D')
+      const testRoom = owner.frameLocator('iframe')
+      assert.equal(await owner.locator('iframe').getAttribute('sandbox'), 'allow-scripts')
+      await testRoom.locator('#hud').waitFor()
+      assert.deepEqual(JSON.parse(await testRoom.locator('#district').textContent()), {
+        name: original.name,
+        layout,
+        sign,
+      })
+      assert.match(await owner.locator('.playtest strong').textContent(), /Proposal/)
+      const saved = await download(owner, () => click(owner, 'Save HTML'))
+      assert.ok(!saved.includes(token) && !saved.includes(note) && !saved.includes(project))
+      await click(owner, 'Close playtest')
+      await owner.locator('iframe').waitFor({ state: 'detached' })
+      assert.deepEqual(await api(owner, project), original)
+      const editor = await player(344, 760)
+      const requests = []
+      editor.setDefaultTimeout(22000)
+      const portable = await owner.request.get(owner.url() + '/builder.html')
+      await editor.context().setOffline(true)
+      editor.on('request', (r) => requests.push(r.url()))
+      await editor.setContent((await portable.body()).toString())
+      await editor.locator('[data-piece="_erase"]').click()
+      await place(editor, 0, 4, 55)
+      await click(editor, 'Play in 3D')
+      const draft = editor.frameLocator('iframe')
+      await draft.locator('#hud').waitFor()
+      assert.equal(await editor.locator('.playtest strong').textContent(), 'Draft')
+      const data = JSON.parse(await draft.locator('#district').textContent())
+      assert.equal(data.layout.items.length, 7)
+      assert.equal(await draft.locator('#stick').isVisible(), true)
+      await draft.getByRole('button', { name: 'Festival' }).click()
+      await draft.getByRole('button', { name: 'Calm' }).waitFor()
+      await click(editor, 'Close playtest')
+      await editor.setContent(saved.toString())
+      await editor.locator('#hud').waitFor()
+      await editor.keyboard.down('w')
+      try {
+        await editor.getByRole('button', { name: 'Play again' }).waitFor()
+      } finally {
+        await editor.keyboard.up('w')
+      }
+      assert.equal(await editor.locator('#score').textContent(), '3/3 gems')
+      await click(editor, 'Play again')
+      await editor.locator('#score').filter({ hasText: '0/3 gems' }).waitFor()
+      assert.deepEqual(requests, [])
+      assert.deepEqual(errors, [])
+      assert.deepEqual(await api(owner, project), original)
+    } finally {
+      await owner.request.delete(project, { headers })
+    }
+  },
+)

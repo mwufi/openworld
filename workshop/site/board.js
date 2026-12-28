@@ -255,7 +255,7 @@ export function builder(scene, change, scope = 'district') {
     }
   }
   document.onkeydown = (e) => {
-    if (!editing || $('modal').open || e.target?.tagName === 'INPUT') return
+    if (!editing || document.querySelector('dialog[open]') || e.target?.tagName === 'INPUT') return
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       jump(index + (e.shiftKey ? 1 : -1))
@@ -347,6 +347,9 @@ export function builder(scene, change, scope = 'district') {
   }
   show()
   return {
+    get displayed() {
+      return data
+    },
     get draft() {
       return history[index]
     },

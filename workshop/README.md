@@ -15,7 +15,7 @@ docker compose up --build --wait
 1. Open [Workshop](http://localhost:8087/). Move a stall with the eraser and the piece palette. Click **Test walk** to watch the shortest route. The editor explains blocked paths, overlaps and overspending.
 2. Choose **Make a copy** and name your project. Its first version is public. Use **Project settings → Download owner key** and store the file privately. Your browser keeps a copy. Anyone with the key can publish or delete this district.
 3. Choose **Share & invite**. Pick the option that fits where your friend is playing.
-4. In **Review**, compare **Live** with **Proposed**, including any artwork. Choose **Publish** or **Decline**. Publishing closes existing invites. Other proposals against the previous version need a fresh review and submission.
+4. In **Review**, compare **Live** with **Proposed**, including any artwork. Choose **Play in 3D** to walk through the selected version before deciding. Then choose **Publish** or **Decline**. Publishing closes existing invites. Other proposals against the previous version need a fresh review and submission.
 5. Open **Play live**. In Night Market, collect three gems and walk through the far arch into Neon Rally. Press **T** and walk back. Reload an already open game to see a new release. Use **History** to restore an earlier version as a new release.
 
 | Where your friend is | What to share |
@@ -25,6 +25,14 @@ docker compose up --build --wait
 | They only want to play | **Play link** opens the approved market with no edit rights. A localhost link works only on the machine serving it. **Use in a game** also gives you a 3D preview that opens offline. |
 
 An offline file contains the public district and no credentials. A person who receives it can edit any part of the file. The owner imports, validates and reviews it as a new proposal. Use an online invite when you need the server to enforce a narrow edit permission. Only open HTML files from people you trust.
+
+## Playtest before publishing
+
+In Night Market, **Play in 3D** opens the version on the board, including unsent changes, a proposal, or an old release. Walk with **WASD**, drag to look and press **E** to switch the lights. On a phone, move with the stick and tap **Festival**. Collect all three gems to finish.
+
+The playtest uses the same Three.js scene and collision rules as the live game. It runs locally with no exits, remote assets, sign-in, saves or rewards. **Save HTML** makes a single playable file that works offline in a WebGL 2 browser. It includes the visible layout and sign. Keep a private draft private unless you mean to share it.
+
+**Play live** always opens the latest approved market. Choose it to try an actual crossing. Other kits and devices without WebGL 2 can use **Test walk** to check the path on the grid.
 
 ## Use it in your own game
 
