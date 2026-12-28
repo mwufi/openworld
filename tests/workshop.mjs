@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -397,6 +398,118 @@ test('a friend can save an unsent artwork removal after the invite closes', asyn
     assert.deepEqual(errors, [])
   } finally {
     await owner.request.delete(project, { headers })
+  }
+})
+
+async function replaceKey(page) {
+  await click(page, 'Project settings')
+  await click(page, 'Replace owner key')
+  await click(page, 'Replace key')
+}
+const storedOwner = (page, id) =>
+  page.evaluate((id) => JSON.parse(localStorage['door.workshop.owners.1'])[id], id)
+const blockOwnerWrites = () => {
+  const write = Storage.prototype.setItem
+  Storage.prototype.setItem = function (name, value) {
+    if (name === 'door.workshop.owners.1') throw new DOMException('Storage full', 'QuotaExceededError')
+    return write.call(this, name, value)
+  }
+}
+
+test('the owner keeps access if a key replacement request or its reply goes missing', async (t) => {
+  const { owner, id, token, project, errors } = await setup(t)
+  const attempts = []
+  let key = token
+  try {
+    await owner.route(project + '/rotate', async (route) => {
+      attempts.push(route.request().postDataJSON())
+      if (attempts.length === 2) await route.fetch()
+      await route.abort('internetdisconnected')
+    })
+    const warning = owner.locator('#error:not([hidden])').filter({ hasText: /Reconnect/ })
+    await replaceKey(owner)
+    await warning.waitFor()
+    const { ownerKey, pendingOwnerKey } = await storedOwner(owner, id)
+    assert.equal(ownerKey, token)
+    assert.match(pendingOwnerKey, /^dwo_[\w-]{43}$/)
+    const nextOwnerDigest = createHash('sha256').update(pendingOwnerKey).digest('hex')
+    assert.deepEqual(attempts, [{ nextOwnerDigest }])
+    await owner.reload()
+    await owner.locator('#badge.owner').waitFor()
+    assert.equal((await storedOwner(owner, id)).ownerKey, token)
+
+    // This time the write reaches the server. Stay offline for the immediate access check too.
+    await owner.route(project + '/access', (route) => route.abort('internetdisconnected'), { times: 1 })
+    await replaceKey(owner)
+    await warning.waitFor()
+    key = pendingOwnerKey
+    await owner.reload()
+    const file = JSON.parse(await download(owner, () => click(owner, 'Download owner key')))
+    assert.deepEqual(file, { url: project, ownerKey: key })
+    const saved = await storedOwner(owner, id)
+    assert.equal(saved.ownerKey, key)
+    assert.equal(saved.pendingOwnerKey, undefined)
+    assert.deepEqual(attempts, [{ nextOwnerDigest }, { nextOwnerDigest }])
+    const access = async (k) =>
+      (await owner.request.get(project + '/access', { headers: { Authorization: 'Bearer ' + k } })).status()
+    assert.equal(await access(token), 403)
+    assert.equal(await access(key), 200)
+    assert.deepEqual(errors, [])
+  } finally {
+    await owner.request.delete(project, { headers: { Authorization: 'Bearer ' + key } })
+  }
+})
+
+test('key replacement checks storage before sending and accepts a legacy provider response', async (t) => {
+  const { owner, id, token, project, errors } = await setup(t)
+  let key = token
+  let requests = 0
+  try {
+    await owner.route(project + '/rotate', async (route) => {
+      requests++
+      const response = await route.fetch({ postData: '{}' })
+      key = (await response.json()).ownerKey
+      await route.fulfill({ response })
+    })
+    await owner.evaluate(blockOwnerWrites)
+    await replaceKey(owner)
+    await owner.locator('#error:not([hidden])').filter({ hasText: /Allow browser storage/ }).waitFor()
+    assert.equal(requests, 0)
+    await owner.reload()
+    await replaceKey(owner)
+    const file = JSON.parse(await download(owner, () => click(owner, 'Download owner key')))
+    assert.equal(requests, 1)
+    assert.notEqual(key, token)
+    assert.equal(file.ownerKey, key)
+    assert.equal((await storedOwner(owner, id)).ownerKey, key)
+    await owner.reload()
+    await owner.locator('#badge.owner').waitFor()
+    assert.deepEqual(errors, [])
+  } finally {
+    await owner.request.delete(project, { headers: { Authorization: 'Bearer ' + key } })
+  }
+})
+
+test('a lost reply can be confirmed immediately even if storage later fills up', async (t) => {
+  const { owner, id, project, token, errors } = await setup(t)
+  let key = token
+  try {
+    await owner.route(project + '/rotate', async (route) => {
+      key = (await storedOwner(owner, id)).pendingOwnerKey
+      await route.fetch()
+      await owner.evaluate(blockOwnerWrites)
+      await route.abort('connectionclosed')
+    })
+    await replaceKey(owner)
+    await owner.getByText(/Download the new key now/).waitFor()
+    const file = JSON.parse(await download(owner, () => click(owner, 'Download owner key')))
+    assert.equal(file.ownerKey, key)
+    await owner.reload()
+    await owner.locator('#badge.owner').waitFor()
+    assert.equal((await storedOwner(owner, id)).ownerKey, key)
+    assert.deepEqual(errors, [])
+  } finally {
+    await owner.request.delete(project, { headers: { Authorization: 'Bearer ' + key } })
   }
 })
 

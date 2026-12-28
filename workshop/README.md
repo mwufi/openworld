@@ -28,6 +28,8 @@ An offline file contains the public district and no credentials. A person who re
 
 If an invite expires during editing, choose **Download draft** or **Save proposal file** before closing the tab. Send that file privately to the owner. An owner who sees **Save earlier draft** after someone publishes can use the same **Review → Import proposal** flow. Importing a draft never publishes it.
 
+If you need to replace an owner key, open **Project settings → Replace owner key**. This closes all invites and deletes pending proposals. The browser saves the replacement before requesting the change. If the connection drops, reopen the project in the same browser once you’re online. Keep your browser data until you’ve downloaded the working key. Replace any old key files you use on other devices or with the CLI.
+
 ## Review two builders’ work together
 
 Imagine your friend paints a sign while an agent moves a stall. After publishing the stall, open your friend's proposal and select **Combine with v8** if 8 is now live. Compare **Live** with **Combined**, try the result in 3D and decide whether to publish it. **View original proposal** returns to the file your friend submitted. An older offline proposal goes through the same checks when you import it.

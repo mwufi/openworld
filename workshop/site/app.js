@@ -19,7 +19,7 @@ import {
 import { builder, difference } from './board.js'
 import { validateArt, assetRow } from './art.js'
 import { api, id, url, endpoint, invitation, forgetInvite, projects, remember, projectKey } from './client.js'
-import { creatorPass, clearPass } from './client.js'
+import { creatorPass, clearPass, checkReplacement, replaceOwnerKey } from './client.js'
 import { checkPlot, unrealRows } from '../../sdk/plot.js'
 import { short } from '../../sdk/links.js'
 import { isMarket } from '../../examples/market/draw.js'
@@ -162,6 +162,7 @@ function check(data, kit = scene.kit) {
 
 async function init() {
   const needsBackup = location.hash === '#backup'
+  let recovered = false
   if (inline) {
     scene = JSON.parse(inline.textContent)
     role = 'offline'
@@ -185,10 +186,15 @@ async function init() {
       }
     }
     role = id === 'market' && canCreate() ? 'sample' : 'visitor'
-    token = invite || projects()[id]?.ownerKey
+    const saved = projects()[id]
+    token = invite || saved?.ownerKey
     if (token) {
       try {
-        access = await own('/access')
+        access = !invite && (await checkReplacement(saved?.pendingOwnerKey))
+        if (access) {
+          token = saved.pendingOwnerKey
+          recovered = true
+        } else access = await own('/access')
         role = access.role === 'owner' ? 'owner' : access.used ? 'sent' : 'invited'
       } catch (error) {
         if (error.status !== 403 && error.status !== 409) throw error
@@ -203,25 +209,7 @@ async function init() {
   render()
   recoverDraft()
   if (owner()) {
-    if (needsBackup) {
-      modal(
-        'Save your owner key',
-        p(
-          'Your project is live. Save this file somewhere private. You’ll need it to manage the district on another device or after clearing browser data.',
-        ),
-        p('Anyone with the file can publish or delete this project. Use Share & invite for collaborators.'),
-        button(
-          'Download owner key',
-          'export',
-          () => {
-            backup(id, token)
-            close()
-          },
-          'primary',
-        ),
-        button('Later in project settings', null, close, 'quiet'),
-      )
-    }
+    if (needsBackup || recovered) offerBackup(recovered)
     clearInterval(watch)
     watch = setInterval(() => {
       if (!document.hidden && !$('modal').open && !selected) refreshReview(true).catch(() => {})
@@ -461,6 +449,37 @@ async function ownProject(id, key, name, needsBackup = false) {
 }
 function backup(id, ownerKey) {
   download('door-owner-' + id + '.json', { url: location.origin + '/v1/projects/' + id, ownerKey })
+}
+function offerBackup(replaced) {
+  let saved = true
+  if (replaced) {
+    try {
+      remember(id, token, scene.name)
+    } catch {
+      saved = false
+    }
+  }
+  modal(
+    'Save your owner key',
+    p(
+      !saved
+        ? 'Your key changed, but this browser couldn’t update its copy. Download the new key now.'
+        : replaced
+          ? 'Your previous key no longer works. Save the new file somewhere private.'
+          : 'Your project is live. Save this file somewhere private. You’ll need it to manage the district on another device or after clearing browser data.',
+    ),
+    p('Anyone with the file can publish or delete this project. Use Share & invite for collaborators.'),
+    button(
+      'Download owner key',
+      'export',
+      () => {
+        backup(id, token)
+        close()
+      },
+      'primary',
+    ),
+    ...(saved ? [button('Later in project settings', null, close, 'quiet')] : []),
+  )
 }
 async function importHistory(file) {
   let name, count, head
@@ -1117,9 +1136,10 @@ function settings() {
         'Replace key',
         null,
         async () => {
-          const result = await send('/rotate', {})
-          token = result.ownerKey
-          await ownProject(id, token, scene.name, true)
+          token = await replaceOwnerKey(token)
+          offerBackup(true)
+          review = { ...review, invites: [], proposals: [] }
+          setTab('Build')
         },
         'danger',
       ),
