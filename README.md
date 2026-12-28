@@ -4,6 +4,8 @@ Walk from a Godot garden through a Three.js village and into a Canvas 2D race. O
 
 [Build with Door](docs/) · [Workshop](workshop/) · [For agents](docs/llms.txt) · [Community roadmap](ROADMAP.md) · [Protocol guide](PROTOCOL.md) · [Player services](api/README.md)
 
+If you’re picking up the project, [start with Door’s goals, research and first integration test](HANDOFF.md).
+
 Read [what Door can learn from Roblox](docs/platform.md), browse the [local requirements explorer](http://localhost:8080/docs/platform/) or try the [night market example](examples/market/) for a player-built part of a game.
 
 Door's SDK and game starter code use the [MIT license](sdk/LICENSE). See [which files that covers](LICENSING.md).

@@ -16,6 +16,7 @@
 
 ## Reference files
 
+- [Project goals, research and a first independent game test](https://raw.githubusercontent.com/mwufi/openworld/main/HANDOFF.md)
 - [Setup and controls](https://raw.githubusercontent.com/mwufi/openworld/main/README.md)
 - [SDK and TypeScript examples](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/README.md)
 - [MIT scope](https://raw.githubusercontent.com/mwufi/openworld/main/LICENSING.md)
@@ -33,6 +34,8 @@
 - [Player services, ticket verification and OAuth](https://raw.githubusercontent.com/mwufi/openworld/main/api/README.md)
 - [Website login helper](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/login.js)
 - [Community roadmap and licensing status](https://raw.githubusercontent.com/mwufi/openworld/main/ROADMAP.md)
+- [WeChat and Roblox ideas for AI-built games](https://raw.githubusercontent.com/mwufi/openworld/main/docs/ai-games.md)
+- [Roblox study and design decisions](https://raw.githubusercontent.com/mwufi/openworld/main/docs/platform.md)
 - [Roblox study and proposed platform requirements](https://raw.githubusercontent.com/mwufi/openworld/main/docs/platform/requirements.json)
 - [Local district example](https://raw.githubusercontent.com/mwufi/openworld/main/examples/market/README.md)
 - [Workshop developer guide](https://raw.githubusercontent.com/mwufi/openworld/main/workshop/README.md)
