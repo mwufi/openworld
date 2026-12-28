@@ -24,6 +24,8 @@ These choices give Door a useful place in a one-day project. Start with the smal
 
 ## What a developer would add
 
+**What shipped after this study.** [Workshop](../workshop/) now lets a creator try this loop with one real game. A friend can edit a layout or a named sign. The owner compares a proposal, publishes a numbered version and can roll back. A Three.js kit includes an offline copy. Unreal gets Data Table rows. The requirements explorer preserves the original baseline so readers can see why these choices came first.
+
 **Today**, an ordinary trigger can open a public game URL. A compatible web game can [expose a live entrance](../PROTOCOL.md#connect-an-engine) by implementing Door’s camera and input handoff. [Optional player services](../api/README.md) already include scoped game identities, cloud saves, keepsakes, casual scores and party presence. A party marker doesn’t put two avatars in one simulation.
 
 **For the first district trial**, give the game one small, versioned file describing where players can build, a catalog of pieces and a validation budget. Give the builder a local draft. The only game-specific work should be mapping piece IDs to objects and choosing where and when to place them.

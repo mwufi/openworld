@@ -12,7 +12,9 @@ Door is a web protocol and a first implementation of that idea. This roadmap is 
 - **Bring a keepsake.** Find a star in the garden. Give Rally permission to see your collection and it appears on the car. The garden's flight controls stay behind.
 - **Play as a guest.** Local travel and saves work with the identity service offline. The optional provider supports passkeys, Ethereum wallets, per-game player IDs, cloud saves, keepsakes and scores.
 - **Meet friends.** Join a private party by link or code. See position markers and visit a friend's game. Each game still runs its own simulation.
-- **Add a fourth game.** The [test track](examples/hello/) runs on a separate server. Link to an ordinary site with confirmation or walk into Rally and back without editing Rally.
+- **Add another game.** The [test track](examples/hello/) runs on a separate server. Link to an ordinary site with confirmation or walk into Rally and back without editing Rally.
+- **Build a district.** In [Workshop](workshop/), invite a friend to edit a market or a single sign. Review the changes, publish and play them in Three.js. Share an offline editor or use a self-hosted provider. Take a version with you in a game kit.
+- **Check the device first.** Games can declare rendering requirements. An unsupported device can show a poster, play a short preview and offer another game without loading the engine.
 
 The reference games and test track are maintained in this repo. Independent adoption is the next test.
 
@@ -27,9 +29,11 @@ A creator should be able to publish a compatible game on their own domain by fol
 | Make failures safe | Try a slow, offline or unfriendly destination. The current game must remain playable. No permission is granted by opening a preview. |
 | Measure the cost | Publish test scenes, device details and frame times for a phone and a laptop. Compare a single game with an approaching doorway. |
 
-## Let a player build part of a game
+## Take a district to another game
 
-Give a player or their agent one plot in a single-player game. They can use pieces chosen by the game, draw a sign and send the result to the creator. The creator reviews it in context and can restore the previous version. Try the same placement in a second engine.
+Try the [published layout](workshop/PROTOCOL.md) in a game outside this repo. Verify that collision, scale and entrances agree in a second engine. Try our Unreal export in a real project and publish a tiny importer with fixtures. Build a second provider that passes the [public checker](tools/check-workshop.mjs).
+
+Before open uploads, design a way to credit authors, record usage rights, report unsafe artwork and remove a specific asset across pinned releases. Today a trusted owner reviews edits and an operator can remove an entire project. A successful layout check says nothing about content rights.
 
 The [design notes](docs/platform.md) explain what we can learn from Roblox and which decisions stay with the game.
 

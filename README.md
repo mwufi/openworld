@@ -1,8 +1,8 @@
 # Open World
 
-Walk from a Godot garden through a Three.js village and into a Canvas 2D race. **Door** is the web client that lets the three games meet. Each game has its own URL, renderer, controls and rules. Your device runs the games locally. The door carries camera and input messages, with no video stream.
+Walk from a Godot garden through a Three.js village and into a Canvas 2D race. Or give a friend one block of a city to build, approve their edit and play the finished district. **Door** connects independently hosted games. Each game owns its code, controls and rules. Your device runs the games locally. A live doorway carries camera and input messages.
 
-[Build with Door](docs/) · [For agents](docs/llms.txt) · [Community roadmap](ROADMAP.md) · [Protocol guide](PROTOCOL.md) · [Player services](api/README.md)
+[Build with Door](docs/) · [Workshop](workshop/) · [For agents](docs/llms.txt) · [Community roadmap](ROADMAP.md) · [Protocol guide](PROTOCOL.md) · [Player services](api/README.md)
 
 Read [what Door can learn from Roblox](docs/platform.md), browse the [local requirements explorer](http://localhost:8080/docs/platform/) or try the [night market example](examples/market/) for a player-built part of a game.
 
@@ -23,14 +23,29 @@ Open [Door](http://localhost:8080/) in a browser with WebGL 2. The [developer si
 | [Sky Garden](http://localhost:8081/) · Godot | Crystal rain | Pinball table | Fly with Space and descend with Shift. Pick up the star on the way out. |
 | [Azure Coast](http://localhost:8082/) · Three.js | Blueprint or lift | Travel pass | Find two prisms and ride up to the lighthouse gallery. |
 | [Neon Rally](http://localhost:8083/) · Canvas 2D | Boost | Top runs | Collect gold gems and dodge barriers. Finish the race for a cup. |
+| [Night Market](http://localhost:8088/p/market/) · Three.js | Festival | — | Collect three gems and walk through the far door to Rally. Edit the city block in [Workshop](http://localhost:8087/). |
 
 To explore Azure Coast, start on its site or turn left halfway between the arches as you arrive from the garden. Follow the blue tiles to the harbor. Walk up to the prisms on the pier and at the market clock. Follow the compass past the café, cross the bridge and press **E** on the lift to light the beacon at sunset. Step back onto the lift and press **E** to ride down. Your prism and beacon progress saves in this game. The lighthouse keepsake appears in your bag.
 
 **L** opens the address bar. **H** shows controls. **R** restarts the current game. **I** shows the frame rate. On a phone, use the stick to move and drag the view to look around.
 
-You can start on any of the three game sites as a guest. Each includes a copy of the viewer. Crossing a door changes the fragment of the current URL, so you stay on the same site and Back works. Copy link shares the game and entrance. A localhost link only works on a machine running the demo.
+You can start on any of the game sites as a guest. Each includes a copy of the viewer. Crossing a door changes the fragment of the current URL, so you stay on the same site and Back works. Copy link shares the game and entrance. A localhost link only works on the computer running the demo.
 
 If you only want to play as a guest, download **OpenWorld** from a [successful build](https://github.com/mwufi/openworld/actions/workflows/round-trip.yml). Extract the included `Door-sites.zip` and run `python3 serve-sites.py --open` in that folder. This version has all three games and local progress. Use Compose for sign-in and parties.
+
+## Add a player-built district
+
+1. Open [Workshop](http://localhost:8087/), choose **Make a copy** and back up your owner key in **Project settings**.
+2. Choose **Share & invite → Offline file** to send a friend an editor that works without Docker. They send back a proposal. On a [shared host](workshop/HOSTING.md), an invite link can limit a friend or coding agent to the layout or just the sign.
+3. Open **Review → Import proposal**, compare the edit and publish when ready. **Play live** opens the approved version. **History** can restore an earlier one.
+4. Choose **Use in a game → Download game kit**. Copy the `door` folder into an existing Three.js game with lights and a floor.
+
+```js
+import { createDistrict } from './door/three.js'
+scene.add(await createDistrict())
+```
+
+The game checks for approved changes at startup and falls back to its bundled release. The kit also includes an offline 3D preview and [Unreal Data Table rows](examples/market/#prepare-rows-for-unreal). For custom pieces, publishing from an agent, storage, backups and versioning, see [Workshop](workshop/) and its [open HTTP contract](workshop/PROTOCOL.md). Only need the editor and the market? Start `docker compose up --build --wait workshop`. Add `rally` to race through the exit.
 
 ## Take something with you
 
@@ -64,7 +79,8 @@ Draw an arch at the exit and walk through it. Door discovers the destination and
 
 - [Build a game](docs/#make-your-own-game) in the [local guide](http://localhost:8080/docs/start/#manifest) or run `npm run create:world -- ../pier` with Node 24 and then `node ../pier/serve.mjs`. Visit [localhost:8086](http://localhost:8086/) and choose **Open in Door**.
 - [Doorway v2](PROTOCOL.md) covers hosting, engine integration, transparent openings and the message protocol.
-- [Test track](examples/hello/play/index.html) is a fourth, independent game. Run `npm run example` with Node 24 and paste `http://localhost:8085/` in Door. Run `npm run check:world -- http://localhost:8085/` to check its manifest and response headers.
+- [Device requirements and fallback previews](PROTOCOL.md) let a game request WebGL 2, WebGPU, WebAssembly or hardware acceleration. A player missing a requirement gets a way out before the engine loads. Videos play on request.
+- [Test track](examples/hello/play/index.html) is an independent game. Run `npm run example` with Node 24 and paste `http://localhost:8085/` in Door. Run `npm run check:world -- http://localhost:8085/` to check its manifest and response headers.
 - [Player API](api/README.md) covers passkeys, optional wallet login, OAuth with PKCE, game tickets and saves. [Backend verification](api/examples/verify.js) maps a verified identity to your own player record.
 - The [original two-game demo](docs/legacy.md) and its [v1 protocol](docs/doorway-1.md) remain available, including the single-file offline build.
 
@@ -72,7 +88,7 @@ Draw an arch at the exit and walk through it. Door discovers the destination and
 
 The first Docker build downloads about 1.36 GB for Godot and its web templates. Later builds reuse that layer. Run `docker compose up --build --wait rally` for just the race. If a destination is offline, its door stays closed. Start the missing service and select the door’s retry prompt.
 
-Set `BROWSER_PORT`, `GARDEN_PORT`, `COAST_PORT`, `RALLY_PORT` or `API_PORT` before building to change the links and ports. For example, `BROWSER_PORT=9080 docker compose up --build --wait` puts Door at [localhost:9080](http://localhost:9080/). Run `docker compose down` to stop everything. The SQLite player database stays in the `players` volume.
+Set `BROWSER_PORT`, `GARDEN_PORT`, `COAST_PORT`, `RALLY_PORT`, `API_PORT`, `WORKSHOP_PORT` or `MARKET_PORT` before building to change links and ports. For example, `BROWSER_PORT=9080 docker compose up --build --wait` puts Door at [localhost:9080](http://localhost:9080/). Run `docker compose down` to stop everything. Player data stays in `players` and project history in `districts`.
 
 For a source build without Docker use Node 24, Godot 4.7.2 with matching web templates and Python 3.
 
@@ -86,9 +102,14 @@ For independent hosting, publish each folder under `dist/sites/` on its own orig
 
 ## Verify a build
 
-`npm test` runs the client and SDK tests. Run `npm ci --prefix api && npm test --prefix api` for the service tests. With Compose running, use Chromium or set `CHROMIUM_PATH`. Install both sets of npm dependencies first.
+Use Node 24 and `npm ci` for the client and SDK. Run `npm ci --prefix api && npm test --prefix api` for player services. For Workshop tests use `npm ci --prefix workshop && npm test --prefix workshop` and FFmpeg with libx264. With Compose running, use Chromium or set `CHROMIUM_PATH`.
 
 ```sh
+npm test
+npm run check:workshop -- http://localhost:8087/v1/projects/market examples/market/kit.json --media
+npm run test:workshop
+npm run test:market
+npm run test:device
 npm run test:network
 npm run test:occlusion
 npm run test:links

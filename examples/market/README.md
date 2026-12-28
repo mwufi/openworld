@@ -1,6 +1,8 @@
 # A night market in a single-player game
 
-This is a local experiment from the [Roblox study](../../docs/platform.md). One game owns a kit of pieces. A player or agent proposes a layout using only the IDs in that kit. The files work without a server, game account or shared renderer.
+One game owns a kit of pieces. A player or agent proposes a layout using only IDs in that kit. The files work without a server, game account or shared renderer. The [Roblox study](../../docs/platform.md) explains why this boundary is useful.
+
+With [Docker Compose](../../README.md#run-door-with-orbstack) running, open [Workshop](http://localhost:8087/) to edit or [Night Market](http://localhost:8088/p/market/) to play. Use **Use in a game → Download game kit** for a ready-made integration. See the [Workshop guide](../../workshop/) for versioning and invites. The steps below show how to use just the parts you need.
 
 ## Try a change
 

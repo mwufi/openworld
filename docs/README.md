@@ -10,6 +10,8 @@ Door lets a player walk from one web game into another. Keep your engine, hostin
 
 | Goal | Start here |
 | --- | --- |
+| Let a friend or agent build a district | Open [Workshop](http://localhost:8087/). Download a Three.js kit or Unreal rows. [Invite a builder](../workshop/) and review one proposed change. |
+| Show a preview on unsupported devices | Declare [requirements and preview media](../PROTOCOL.md). Try the [Night Market](http://localhost:8088/p/market/) sample. |
 | Link from a Door game | Add `{ "id": "race", "href": "http://localhost:8083/#start" }` to its doors. Draw an arch at that position. |
 | Link an ordinary page | Add `"mode": "link"` to the exit. The player confirms before the page opens in a new tab. |
 | Receive travelers | Start with the [manifest](../examples/hello/.well-known/door.json), [runtime](../examples/hello/play/index.html) and [hosting guide](../PROTOCOL.md#host-a-world). |
