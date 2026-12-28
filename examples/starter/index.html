@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>My Door game</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #132545;
+      color: white;
+      font: 16px system-ui;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    header,
+    footer {
+      position: fixed;
+      inset: 5% 4% auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 {
+      font-size: clamp(18px, 5vw, 34px);
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    footer {
+      top: auto;
+      bottom: 6%;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    button,
+    a {
+      font: inherit;
+      font-weight: 650;
+      color: #162243;
+      background: #cbffaf;
+      text-decoration: none;
+      white-space: nowrap;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 18px;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+    }
+    button {
+      background: #f4f4ff;
+    }
+    button:active {
+      background: #ffbdcb;
+    }
+  </style>
+  <canvas></canvas>
+  <header>
+    <h1></h1>
+    <a id="visit">Open in Door</a>
+  </header>
+  <footer><button id="forward">W · Walk</button><button id="turn">T · Turn</button></footer>
+  <script type="module" src="./play/main.js"></script>
+</html>

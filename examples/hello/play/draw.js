@@ -2,7 +2,7 @@
 // This little test range is just a series of lines in world coordinates.
 const canvas = document.querySelector('canvas')
 const ctx = canvas.getContext('2d')
-export function draw(p) {
+export function draw(p, clubhouse = true) {
   if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
     canvas.width = innerWidth
     canvas.height = innerHeight
@@ -53,7 +53,7 @@ export function draw(p) {
       screen(Math.cos(i * 0.05 * Math.PI) * 1.82, 3.1 + Math.sin(i * 0.05 * Math.PI) * 1.82, z)
     for (let i = 0; i < 20; i++) line(ink, 6, arch(i), arch(i + 1))
     const center = screen(0, 1.7, z)
-    if (z === 0 && center) {
+    if (clubhouse && z === 0 && center) {
       ctx.font = 'bold 19px monospace'
       ctx.textAlign = 'center'
       ctx.fillStyle = ink

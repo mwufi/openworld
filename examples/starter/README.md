@@ -1,0 +1,14 @@
+# Your first Door game
+
+In this generated folder, run `node serve.mjs` with Node 24 and visit [localhost:8086](http://localhost:8086/). Hold **W** to walk. Press **T** to turn around. No npm install is needed.
+
+To cross a door, start the [reference browser and games](https://github.com/mwufi/openworld#run-door-with-orbstack) and click **Open in Door**. Hold **W** to walk into the pink arch. In the other game release **W**, press **T** and walk back.
+
+- `.well-known/door.json` names the game and connects its exit. The green arch receives travelers at Z = 0. The pink arch leads out at Z = 8.
+- `play/main.js` connects the same game to local controls or the Door browser.
+- `play/draw.js` draws the room. Replace this and `movePlayer` with your engine’s camera and movement.
+- `sdk/door.js` and `sdk/geometry.js` handle the protocol. Keep them together.
+
+For your own domain, replace the local browser URL in `play/main.js` and any local game URL in `.well-known/door.json`. Publish `index.html`, `play/`, `sdk/` and the hidden `.well-known/` folder. Serve the manifest with anonymous CORS and allow the intended viewer to frame the runtime. In an Open World checkout, run `npm run check:world -- https://your-domain.example/#pier`, then open the printed URL to test an actual crossing.
+
+[Protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [Licensing status](https://github.com/mwufi/openworld/blob/main/ROADMAP.md#help-shape-it)

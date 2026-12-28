@@ -23,6 +23,7 @@
     "test:login": "node --test tests/login.mjs",
     "test:party": "node --test tests/party.mjs",
     "example": "node tools/example.mjs",
+    "create:world": "node tools/create-world.mjs",
     "check:world": "node tools/check-world.mjs",
     "test:coast": "node --test tests/coast.mjs",
     "test:guide": "node --test tests/guide.mjs",
