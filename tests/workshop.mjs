@@ -362,7 +362,7 @@ test(
   'a proposal and an unsent offline edit can be played and shared without publishing',
   { timeout: 105000 },
   async (t) => {
-    const { owner, player, errors, project, token } = await setup(t, true)
+    const { owner, errors, project, token } = await setup(t, true)
     owner.setDefaultTimeout(18000)
     const headers = { Authorization: 'Bearer ' + token }
     // Keep the original browser failure visible even if the page has gone away.
@@ -396,12 +396,19 @@ test(
     await click(owner, 'Close playtest')
     await owner.locator('iframe').waitFor({ state: 'detached' })
     assert.deepEqual(await api(owner, project), original)
-    const editor = await player(344, 760)
     const requests = []
-    editor.setDefaultTimeout(22000)
+    // A recipient opens the file in a different browser with no shared WebGL
+    // process, storage, network or session from the project owner.
+    async function recipient(width, height) {
+      const browser = await launch(t)
+      const page = await browser.newPage({ viewport: { width, height }, offline: true })
+      page.setDefaultTimeout(22000)
+      page.on('pageerror', (e) => errors.push(e.message))
+      page.on('request', (r) => requests.push(r.url()))
+      return page
+    }
     const portable = await owner.request.get(owner.url() + '/builder.html')
-    await editor.context().setOffline(true)
-    editor.on('request', (r) => requests.push(r.url()))
+    const editor = await recipient(344, 760)
     await editor.setContent((await portable.body()).toString())
     await editor.locator('[data-piece="_erase"]').click()
     await place(editor, 0, 4, 55)
@@ -416,11 +423,8 @@ test(
     await draft.getByRole('button', { name: 'Calm' }).waitFor()
     await click(editor, 'Close playtest')
     await editor.locator('iframe').waitFor({ state: 'detached' })
-    await editor.close()
-    const friend = await player(420, 720)
-    friend.setDefaultTimeout(22000)
-    await friend.context().setOffline(true)
-    friend.on('request', (r) => requests.push(r.url()))
+    await editor.context().browser().close()
+    const friend = await recipient(420, 720)
     await friend.setContent(saved.toString())
     await friend.locator('#hud').waitFor()
     await friend.keyboard.down('w')

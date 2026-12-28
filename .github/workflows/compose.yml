@@ -94,7 +94,11 @@ jobs:
       - name: Edit a district online and offline, publish and walk into Rally
         if: runner.arch == 'X64'
         run: |
-          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:workshop
+          DEBUG=pw:browser CHROMIUM_PATH=/usr/bin/google-chrome npm run test:workshop > "$RUNNER_TEMP/workshop.log" 2>&1 || {
+            tail -n 120 "$RUNNER_TEMP/workshop.log"
+            exit 1
+          }
+          tail -n 8 "$RUNNER_TEMP/workshop.log"
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:market
       - name: Walk through three games and back without the provider
         if: runner.arch == 'X64'
