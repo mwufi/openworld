@@ -24,6 +24,7 @@
     "test:party": "node --test tests/party.mjs",
     "example": "node tools/example.mjs",
     "check:world": "node tools/check-world.mjs",
+    "test:coast": "node --test tests/coast.mjs",
     "test:guide": "node --test tests/guide.mjs",
     "test:links": "node --test tests/links.mjs",
     "bench": "node --test tests/performance.mjs"
