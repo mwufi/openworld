@@ -17,6 +17,8 @@ Start the [Compose demo](README.md#run-door-with-orbstack). Run `npm run example
 
 See the [example manifest](examples/hello/.well-known/door.json), [game loop](examples/hello/play/index.html) and [simple projection](examples/hello/play/draw.js). To check a deployment, run `npm run check:world -- https://play.example/game/#pier`. The checker validates discovery, the entrance and common embedding headers. Open the URL it prints to test the live handshake.
 
+To start from a project you can edit, follow [Make your own game](docs/#make-your-own-game). The [starter](examples/starter/play/main.js) runs on its own and connects to Door when embedded. Its two entrances match the local guide’s manifest builder.
+
 ## Host a world
 
 At `https://play.example/game/`, serve `/game/.well-known/door.json` with anonymous CORS, for example `Access-Control-Allow-Origin: *`. The browser fetches it without credentials, redirects or a referrer. Keep it under 64 KiB.

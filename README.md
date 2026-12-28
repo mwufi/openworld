@@ -48,6 +48,7 @@ door.addDoor({ id: 'race', href: 'http://localhost:8083/#start' })
 
 That’s the link from a game already running the adapter. Draw an arch at the exit and walk through it. Door discovers the destination and offers a route back. To make a new game walkable, publish a small manifest and connect the camera and input loop. You can also link to ordinary web games with a confirmed new-tab handoff.
 
+- [Build a game](docs/#make-your-own-game) in the [local guide](http://localhost:8080/docs/start/#manifest) or run `npm run create:world -- ../pier` with Node 24 and then `node ../pier/serve.mjs`. Visit [localhost:8086](http://localhost:8086/) and choose **Open in Door**.
 - [Doorway v2](PROTOCOL.md) covers hosting, engine integration, transparent openings and the message protocol.
 - [Test track](examples/hello/play/index.html) is a fourth, independent game. Run `npm run example` with Node 24 and paste `http://localhost:8085/` in Door. Run `npm run check:world -- http://localhost:8085/` to check its manifest and response headers.
 - [Player API](api/README.md) covers passkeys, optional wallet login, OAuth with PKCE, game tickets and saves. [Backend verification](api/examples/verify.js) maps a verified identity to your own player record.

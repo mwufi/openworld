@@ -19,10 +19,18 @@
 - [Example manifest](https://raw.githubusercontent.com/mwufi/openworld/main/examples/hello/.well-known/door.json)
 - [Runnable game loop](https://raw.githubusercontent.com/mwufi/openworld/main/examples/hello/play/index.html)
 - [Example projection](https://raw.githubusercontent.com/mwufi/openworld/main/examples/hello/play/draw.js)
+- [Game generator](https://raw.githubusercontent.com/mwufi/openworld/main/tools/create-world.mjs)
+- [Starter with standalone play](https://raw.githubusercontent.com/mwufi/openworld/main/examples/starter/play/main.js)
 - [Hosting checks](https://raw.githubusercontent.com/mwufi/openworld/main/tools/check-world.mjs)
 - [Player services, ticket verification and OAuth](https://raw.githubusercontent.com/mwufi/openworld/main/api/README.md)
 - [Website login helper](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/login.js)
 - [Community roadmap and licensing status](https://raw.githubusercontent.com/mwufi/openworld/main/ROADMAP.md)
+
+## Generate a runnable game
+
+With a checkout of https://github.com/mwufi/openworld and Node 24, run npm run create:world -- ../pier to create a new, self-contained folder. An optional second argument is the path to a manifest from the guide. The command refuses to overwrite an existing folder. Run node ../pier/serve.mjs. No npm install is needed.
+
+Try http://localhost:8086/ on its own. With the reference client and Rally running via Docker Compose, choose Open in Door. Hold W to cross into Rally, release W, press T, then walk back. Check the receiving entrance with npm run check:world -- http://localhost:8086/#pier in the checkout.
 
 ## Make a game walkable
 

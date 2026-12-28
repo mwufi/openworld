@@ -26,10 +26,23 @@ npm run example
 
 Open the [test track in Door](http://localhost:8080/#visit=http%3A%2F%2Flocalhost%3A8085%2F). Turn with **T**, hold **W** to enter Neon Rally, release **W**, then repeat to return. Rally has no reference to the test track. Door remembers the way back.
 
-Open the [developer site](http://localhost:8080/docs/) for the walkthrough and manifest builder. To preview the site alone, run `python3 -m http.server 8090 --directory docs --bind 127.0.0.1` from the repository root and open [localhost:8090](http://localhost:8090/).
+## Make your own game
+
+In the [local guide](http://localhost:8080/docs/start/#manifest), enter a name and exit URL, then choose **Download this game**. Extract the ZIP and run `node serve.mjs` in its folder. The files include the renderer, adapter, manifest and a local server. Everything runs on your machine.
+
+From a checkout you can also create a new folder without installing packages.
+
+```sh
+npm run create:world -- ../pier
+node ../pier/serve.mjs
+```
+
+Visit [localhost:8086](http://localhost:8086/) and choose **Open in Door**. Hold **W** to cross, then turn with **T** and walk back. Edit `play/main.js` to change movement or `play/draw.js` to change the renderer. To use a manifest downloaded from the guide, pass its path after the new folder name.
+
+To preview the docs alone, open `docs/index.html`. For ZIP generation too, run `npm ci && npm run build:guide` and open `dist/guide/index.html`.
 
 ## Check your game
 
-In another terminal at the repository root, run `npm run check:world -- http://localhost:8085/`. Substitute your game’s URL. The checker tests discovery, entrance names and embedding headers. Follow the printed link to test the handshake, crossing and return in a browser.
+In another terminal at the repository root, run `npm run check:world -- http://localhost:8086/#pier`. Substitute your game’s URL. The checker tests discovery, entrance names and embedding headers. Follow the printed link to test the handshake, crossing and return in a browser.
 
 [Share a test case](https://github.com/mwufi/openworld/issues/new) with the engine and browser versions, expected result and actual result. Remove access tokens, invites and personal data. Please read the [licensing note](../ROADMAP.md#help-shape-it) before reusing code.
