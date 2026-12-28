@@ -4,6 +4,31 @@ import { once } from 'node:events'
 import { example } from '../tools/example.mjs'
 import { launch, visit, games, capture } from './web.mjs'
 
+test('copy link shares the entrance without the launch query, even with clipboard access blocked', async (t) => {
+  const browser = await launch(t)
+  const page = await browser.newPage()
+  page.setDefaultTimeout(12000)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        async writeText(value) {
+          if (window.blockCopy) throw Error('Denied')
+          window.copied = value
+        },
+      },
+    })
+  })
+  await page.goto(visit(games[2] + '?launch=PRIVATE#start'))
+  await page.locator('#title').filter({ hasText: 'Neon Rally' }).waitFor()
+  await page.locator('#share').click()
+  assert.equal(await page.evaluate(() => window.copied), games[2] + '#start')
+  await page.evaluate(() => {
+    window.blockCopy = true
+  })
+  await page.locator('#share').click()
+  assert.equal(await page.locator('#address').inputValue(), games[2] + '#start')
+})
+
 test(
   'a fourth developer can link to plain HTML and walk into an existing game without a return link',
   { timeout: 85000 },

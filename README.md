@@ -44,11 +44,23 @@ The [player service](api/README.md) runs locally on port 8084. It’s optional f
 
 ## Connect another game
 
+In an existing game, a regular link is enough to send a player somewhere. Put [`sdk/links.js`](sdk/links.js) beside your game and call this from a button or a doorway interaction.
+
+```js
+import { doorURL } from './links.js'
+const rally = doorURL('http://localhost:8083/#start')
+play.onclick = () => window.open(rally, '_blank', 'noopener,noreferrer')
+```
+
+Pass a viewer origin as a second argument to open a compatible game inside your preferred Door client. Unreal's **Launch URL** node can open the same link. Use public URLs only. The viewer link, bookmarks and Copy link keep the entrance and drop any query string. Each game can still have its own private sign-in flow.
+
+If your game already uses the Door adapter, add a walkable exit.
+
 ```js
 door.addDoor({ id: 'race', href: 'http://localhost:8083/#start' })
 ```
 
-That’s the link from a game already running the adapter. Draw an arch at the exit and walk through it. Door discovers the destination and offers a route back. To make a new game walkable, publish a small manifest and connect the camera and input loop. You can also link to ordinary web games with a confirmed new-tab handoff.
+Draw an arch at the exit and walk through it. Door discovers the destination and offers a route back. To make a new game walkable, publish a small manifest and connect the camera and input loop. You can also link to ordinary web games with a confirmed new-tab handoff.
 
 - [Build a game](docs/#make-your-own-game) in the [local guide](http://localhost:8080/docs/start/#manifest) or run `npm run create:world -- ../pier` with Node 24 and then `node ../pier/serve.mjs`. Visit [localhost:8086](http://localhost:8086/) and choose **Open in Door**.
 - [Doorway v2](PROTOCOL.md) covers hosting, engine integration, transparent openings and the message protocol.

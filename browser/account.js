@@ -1,6 +1,7 @@
 import { Player, item, slot, readStorage } from './player.js'
 import { Provider, issuerOrigin, accessUpdates, announceAccess } from './provider.js'
-import { short, address } from './manifest.js'
+import { short } from './manifest.js'
+import { publicEntrance } from '../sdk/links.js'
 
 const providerKey = 'door.provider.1'
 function cleanItem(raw) {
@@ -247,7 +248,7 @@ export class Traveler extends Player {
     if (session !== this.provider.session) throw Error('Session changed.')
     const all = new Map()
     for (const b of [...this.data.stars, ...(data?.bookmarks || [])]) {
-      const url = address(b.href)
+      const url = new URL(publicEntrance(b.href))
       all.set(url.href, { href: url.href, name: short(b.name), origin: url.origin })
     }
     const bookmarks = Array.from(all.values()).slice(0, 80)

@@ -1,40 +1,9 @@
+import { address, isID, short, webAddress } from '../sdk/links.js'
 import { validPose } from '../sdk/geometry.js'
+export { address, isID, short, webAddress }
 
 export const protocol = 'doorway/2'
 export const maxDoors = 32
-const loopback = (host) => ['localhost', '127.0.0.1', '[::1]'].includes(host)
-export const isID = (id) => typeof id === 'string' && /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(id)
-export function short(s, max = 40) {
-  if (
-    typeof s !== 'string' ||
-    !s.trim() ||
-    s.length > max ||
-    /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(s)
-  )
-    throw Error('Invalid Door label.')
-  return s.trim()
-}
-export function webAddress(value, base) {
-  const url = new URL(short(value, 2048), base)
-  if (
-    url.username ||
-    url.password ||
-    (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback(url.hostname)))
-  ) {
-    throw Error('Use HTTPS or a localhost URL without credentials.')
-  }
-  if (base && !loopback(new URL(base).hostname) && loopback(url.hostname))
-    throw Error('A public world cannot open local addresses.')
-  return url
-}
-export function address(value, base) {
-  const url = webAddress(value, base)
-  // The conventional manifest URL and its game directory name one world.
-  const description = '.well-known/door.json'
-  if (url.pathname.endsWith('/' + description)) url.pathname = url.pathname.slice(0, -description.length)
-  if (url.hash && !isID(url.hash.slice(1))) throw Error('Invalid entrance name.')
-  return url
-}
 export function root(value) {
   const url = address(value)
   url.hash = ''

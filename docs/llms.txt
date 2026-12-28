@@ -4,6 +4,7 @@
 
 ## Choose an integration
 
+- A standalone game can use an ordinary URL on a button or trigger. sdk/links.js exports doorURL(gameURL, viewerOrigin?) for a direct link or a link through a chosen Door viewer. Pass a public entrance. Viewer links, bookmarks and Copy link drop query parameters. Use a player click and target="_blank" rel="noopener noreferrer" for a new tab.
 - To link an existing Door game to a compatible destination, add a manifest exit or call door.addDoor({ id: 'race', href: 'http://localhost:8083/#start' }). Draw its entrance and let the player reach it.
 - To link ordinary HTML, set mode to "link". Door asks the player before opening a new tab. This is not a walk-through preview.
 - To receive travelers, publish a manifest and implement the camera and input loop below. A transparent live opening is optional.
@@ -14,6 +15,7 @@
 - [Setup and controls](https://raw.githubusercontent.com/mwufi/openworld/main/README.md)
 - [Protocol, camera conventions and messages](https://raw.githubusercontent.com/mwufi/openworld/main/PROTOCOL.md)
 - [Manifest parser](https://raw.githubusercontent.com/mwufi/openworld/main/browser/manifest.js)
+- [Plain links and manifest URL checks](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/links.js)
 - [Adapter](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/door.js)
 - [Adapter dependency](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/geometry.js)
 - [Example manifest](https://raw.githubusercontent.com/mwufi/openworld/main/examples/hello/.well-known/door.json)

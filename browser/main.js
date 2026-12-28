@@ -1,6 +1,7 @@
 import './style.css'
 import { Navigation } from './navigation.js'
 import { address, webAddress } from './manifest.js'
+import { publicEntrance } from '../sdk/links.js'
 import { Traveler } from './account.js'
 import { keepsakes } from './keepsakes.js'
 import { partyUI } from './party.js'
@@ -87,7 +88,7 @@ const ui = {
     document.title = peer.name + ' · Door'
     $('title').textContent = peer.name
     $('origin').textContent = new URL(peer.origin).host
-    $('location').title = nav.href
+    $('location').title = publicEntrance(nav.href)
     $('engine').textContent = peer.engine
     $('movement').textContent = peer.movement
     $('back').disabled = nav.index <= 0
@@ -179,7 +180,8 @@ function refreshPlayer() {
   $('passport').title = player.profile.name + ' · Profile and permissions (P)'
   $('passport').classList.toggle('connected', !!player.identity)
   $('count').textContent = String(player.bag.length)
-  $('favorite').setAttribute('aria-pressed', String(player.data.stars.some((b) => b.href === nav.href)))
+  const link = nav.href && publicEntrance(nav.href)
+  $('favorite').setAttribute('aria-pressed', String(player.data.stars.some((b) => b.href === link)))
   if (nav.current) nav.current.send({ type: 'player', ...player.view(nav.current) })
 }
 player.listeners.add(refreshPlayer)
@@ -205,7 +207,7 @@ function locationPanel() {
   field.required = true
   field.setAttribute('aria-label', 'Game URL')
   field.placeholder = 'Paste a game URL'
-  field.value = nav.href || ''
+  field.value = nav.href ? publicEntrance(nav.href) : ''
   const submit = el('button', 'primary', 'Go')
   form.append(field, submit)
   form.onsubmit = (e) => {
@@ -249,7 +251,7 @@ function locationPanel() {
 async function share() {
   if (!nav.href) return
   try {
-    await navigator.clipboard.writeText(nav.href)
+    await navigator.clipboard.writeText(publicEntrance(nav.href))
     if (panel.open) message('Game link copied.')
     else notify('Game link copied', 'link')
   } catch {

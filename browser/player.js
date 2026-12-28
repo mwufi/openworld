@@ -1,4 +1,5 @@
-import { address, short } from './manifest.js'
+import { short } from './manifest.js'
+import { publicEntrance } from '../sdk/links.js'
 
 export function readStorage(key, fallback) {
   try {
@@ -96,6 +97,7 @@ export class Player {
     }
   }
   visit(peer, href) {
+    href = publicEntrance(href)
     const { name, origin, color } = peer
     this.data.history = [
       { href, name, origin, color, time: Date.now() },
@@ -104,7 +106,7 @@ export class Player {
     this.changes()
   }
   bookmark(peer, href) {
-    address(href)
+    href = publicEntrance(href)
     const { name, color, origin } = peer
     const list = this.data.stars.filter((v) => v.href !== href)
     if (list.length === this.data.stars.length) list.unshift({ href, name, origin, color })
