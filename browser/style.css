@@ -433,6 +433,17 @@ dialog::backdrop {
 .paneltop {
   margin-bottom: 16px;
 }
+.media-preview {
+  display: grid;
+  gap: 10px;
+}
+.media-preview img, .media-preview video {
+  width: 100%;
+  max-height: 40vh;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #121427;
+}
 #panelTitle {
   flex: 1;
   min-width: 0;

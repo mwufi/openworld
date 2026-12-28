@@ -61,6 +61,7 @@ for (const id of targets) {
     api,
     site: id !== 'browser',
     home: sites[id] || sites.garden,
+    lightweight: { href: sites.rally, name: 'Neon Rally' },
     worlds: games.map((g, i) => ({
       href: sites[g],
       name: ['Sky Garden', 'Azure Coast', 'Neon Rally'][i],
@@ -96,6 +97,10 @@ for (const id of targets) {
   }
   parseManifest(manifest, sites[id])
   save(dir + '/.well-known/door.json', manifest)
+  if (manifest.preview) {
+    mkdirSync(dir + '/preview')
+    copyFileSync('docs/assets/' + (id === 'garden' ? 'sky' : 'azure') + '.webp', dir + '/preview/cover.webp')
+  }
   if (api && id === 'rally') {
     cpSync('examples/club', dir + '/club', { recursive: true })
     copyFileSync('browser/art/rally.svg', dir + '/club/rally.svg')

@@ -22,6 +22,7 @@ on:
       - tests/login.mjs
       - tests/party.mjs
       - tests/links.mjs
+      - tests/device.mjs
       - tests/guide.mjs
       - tests/coast.mjs
       - docs/**
@@ -83,6 +84,7 @@ jobs:
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:network
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:occlusion
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:links
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:device
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:coast
           CHROMIUM_PATH=/usr/bin/google-chrome npm run bench
       - name: Check independent game sites with the browser stopped

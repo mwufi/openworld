@@ -15,7 +15,7 @@ class World(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript"}
 
     def end_headers(self):
-        if self.path.startswith(("/.well-known/", "/sdk/")):
+        if self.path.startswith(("/.well-known/", "/sdk/", "/preview/")):
             self.send_header("Access-Control-Allow-Origin", "*")
         if urlsplit(self.path).path in ("/", "/index.html", "/authorize.html"):
             self.send_header("Content-Security-Policy", "frame-ancestors 'none'")

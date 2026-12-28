@@ -20,6 +20,7 @@ COPY examples/hello/play/draw.js examples/hello/play/
 RUN node tools/build-sites.mjs browser
 
 FROM viewer AS coast-build
+COPY docs/assets/azure.webp docs/assets/
 COPY src/ src/
 COPY worlds/coast/ worlds/coast/
 RUN node tools/build-sites.mjs coast
@@ -43,6 +44,7 @@ COPY garden/ garden/
 RUN sh tools/export.sh
 
 FROM viewer AS garden-build
+COPY docs/assets/sky.webp docs/assets/
 COPY --from=godot-export /app/dist/garden/ dist/garden/
 COPY worlds/garden/ worlds/garden/
 RUN node tools/build-sites.mjs garden

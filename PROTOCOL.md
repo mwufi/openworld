@@ -43,6 +43,24 @@ At `https://play.example/game/`, serve `/game/.well-known/door.json` with anonym
 - Serve games and the browser on separate HTTPS origins. Loopback HTTP works locally. Allow the intended browsers in the runtime’s `frame-ancestors` policy. Serve WASM as `application/wasm`. The manifest needs CORS, the framed runtime needs permission to be embedded. The [reference configuration](tools/site.conf) keeps the top-level viewer and sign-in page out of frames.
 - A game may ship a guest viewer on its own site. Keep account login on a trusted, separate browser origin. Treat games on the same origin as a single security principal, even under different paths.
 
+## Tell a visitor what the game needs
+
+These optional manifest fields let the viewer check a device before it loads a game. Only declare requirements that would actually prevent play.
+
+```json
+{
+  "requires": ["webgl2", "gpu"],
+  "preview": { "poster": "./preview/cover.webp", "video": "./preview/tour.mp4" }
+}
+```
+
+- `webgl2` allows both software and accelerated WebGL 2. `wasm` checks for WebAssembly. `webgpu` needs an available adapter.
+- Add `gpu` when software rendering is impractical. The reference client asks WebGL 2 to reject a major performance caveat. With `webgpu` it requires an adapter explicitly reported as non-fallback. This is a browser hint. It can't guarantee frame rate or verify a physical graphics card. Keep device checks and recovery inside your engine too.
+- All listed features are required. An empty or absent list works as before. This viewer treats unknown names as unavailable. Older clients may ignore the extension. The viewer sends no hardware details to a game.
+- Host a poster, a video or both on the **game origin** with anonymous CORS, the correct content type, and no redirects. The viewer accepts PNG, JPEG, WebP and AVIF up to 2 MiB and MP4 or WebM up to 8 MiB. Use short silent clips. The client asks before fetching a video. `npm run check:world -- URL` checks advertised URLs and headers.
+
+When a requirement is missing, the game frame stays unloaded. Clicking the destination or walking up to that door offers the preview and a way back. Live views in supported games still use the destination's own renderer.
+
 ## Connect an engine
 
 Copy [door.js](sdk/door.js) and [geometry.js](sdk/geometry.js) together. There are no package dependencies. Create the adapter while loading the runtime, before the iframe load event. Call `ready` once your renderer can answer. Use your own movement and rendering functions in this loop.

@@ -8,6 +8,7 @@
 - To link an existing Door game to a compatible destination, add a manifest exit or call door.addDoor({ id: 'race', href: 'http://localhost:8083/#start' }). Draw its entrance and let the player reach it.
 - To link ordinary HTML, set mode to "link". Door asks the player before opening a new tab. This is not a walk-through preview.
 - To receive travelers, publish a manifest and implement the camera and input loop below. A transparent live opening is optional.
+- Declare hard requirements only, e.g. "requires":["webgl2","wasm"]. The reference viewer can also check "webgpu" and the "gpu" acceleration hint. Add "preview":{"poster":"./preview/cover.webp","video":"./preview/tour.mp4"} for visitors who can't launch the game. Use game-origin media with anonymous CORS. See the protocol for limits.
 - For sign-in on an ordinary website, skip the game protocol. Use the separate login helper and verify the ticket on your backend. Request identity only on player intent.
 
 ## Reference files

@@ -24,6 +24,19 @@ export function portal(raw, base) {
   }
   return door
 }
+function preview(raw, base) {
+  if (raw === undefined) return
+  if (!raw || typeof raw !== 'object' || (!raw.poster && !raw.video))
+    throw Error('Provide a poster or preview video.')
+  const media = {}
+  for (const key of ['poster', 'video']) {
+    if (raw[key] === undefined) continue
+    const url = webAddress(raw[key], base)
+    if (url.origin !== new URL(base).origin || url.hash) throw Error('Keep preview media on the game origin.')
+    media[key] = url.href
+  }
+  return media
+}
 export function parseManifest(raw, base) {
   if (raw?.protocol !== protocol) throw Error('This page does not speak Doorway v2.')
   const canonical = root(base)
@@ -36,6 +49,14 @@ export function parseManifest(raw, base) {
   const start = { x, y, z, yaw, pitch, fov: 62 }
   if (!validPose(start)) throw Error('Invalid starting position.')
   const home = raw.entrance ?? doors[0]?.id
+  const requires = raw.requires === undefined ? [] : raw.requires
+  if (
+    !Array.isArray(requires) ||
+    requires.length > 8 ||
+    new Set(requires).size !== requires.length ||
+    !requires.every((id) => typeof id === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(id))
+  )
+    throw Error('Invalid device requirements.')
   if (home !== undefined && !doors.some((d) => d.id === home)) throw Error('Missing default entrance.')
   return {
     canonical,
@@ -45,6 +66,8 @@ export function parseManifest(raw, base) {
     doors,
     start,
     entrance: home,
+    requires,
+    media: preview(raw.preview, canonical),
     color: /^#[\da-f]{6}$/i.test(raw.color) ? raw.color : '#8ee7c1',
     permissions: Array.isArray(raw.permissions) ? raw.permissions.filter(isID).slice(0, 8) : [],
   }

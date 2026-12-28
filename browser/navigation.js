@@ -2,6 +2,7 @@ import { address, discover, root } from './manifest.js'
 import { arrive, atExit, clamp, entrance, local, through, validPose, world, wrap } from '../sdk/geometry.js'
 import { aperture, portalViews } from './projection.js'
 import { Peer } from './peer.js'
+import { deviceCheck, Unsupported } from './device.js'
 
 const maxResidents = 4
 export function verticalFov(aspect) {
@@ -38,6 +39,7 @@ export class Navigation {
   constructor({ stage, settings, player, controls, ui }) {
     Object.assign(this, { stage, settings, player, controls, ui })
     this.views = portalViews()
+    this.missing = deviceCheck()
     this.peers = new Map()
     this.loading = new Map()
     this.gates = []
@@ -99,8 +101,10 @@ export class Navigation {
     const loading = this.loading
     if (!loading.has(key)) {
       const promise = discover(key, AbortSignal.timeout(14000))
-        .then((info) => {
+        .then(async (info) => {
+          const missing = await this.missing(info.requires)
           if (loading !== this.loading) throw Error('Visit ended.')
+          if (missing.length) throw new Unsupported(info, missing)
           const peer = new Peer(info, this)
           this.peers.set(key, peer)
           return peer.ready
@@ -130,7 +134,8 @@ export class Navigation {
     } catch (error) {
       if (sequence === this.sequence) {
         this.busy = false
-        this.ui.failure(href, error.message)
+        if (error instanceof Unsupported) this.ui.unsupported(href, error)
+        else this.ui.failure(href, error.message)
         if (this.current) this.snapshot()
       }
     }
@@ -223,6 +228,7 @@ export class Navigation {
       if (valid) Object.assign(this.pose, world({ ...local(pose, gate), z: 0.45 }, gate))
       peer.send({ type: 'stay', pose: this.pose })
       if (valid && gate.mode === 'link') this.ui.external(gate)
+      if (valid && gate.unsupported) this.ui.unsupported(gate.href, gate.unsupported)
       return
     }
     const next = gate.peer
@@ -243,7 +249,8 @@ export class Navigation {
       gate.target = door
       gate.peer = peer
     } catch (error) {
-      gate.error = error.message
+      if (error instanceof Unsupported) gate.unsupported = error
+      else gate.error = error.message
     } finally {
       gate.pending = false
     }
@@ -281,7 +288,7 @@ export class Navigation {
       })
       .slice(0, 2)
     for (const { d, clip, bounds } of nearby) {
-      if (d.mode === 'link') {
+      if (d.mode === 'link' || d.unsupported) {
         open.push(d.id)
         continue
       }

@@ -2,6 +2,7 @@ import './style.css'
 import { Navigation } from './navigation.js'
 import { address, webAddress } from './manifest.js'
 import { publicEntrance } from '../sdk/links.js'
+import { previewBox } from './media.js'
 import { Traveler } from './account.js'
 import { keepsakes } from './keepsakes.js'
 import { partyUI } from './party.js'
@@ -17,6 +18,7 @@ const panel = $('panel'),
   content = $('content')
 const input = controls($('look'), $('stick'), trigger)
 let arrivalTimer, noticeTimer, loadTimer
+let preview
 const meter = $('perf')
 let frames = 0,
   frameStart = 0
@@ -46,6 +48,21 @@ function externalLink(href) {
   return link
 }
 const ui = {
+  unsupported(href, error) {
+    $('loading').hidden = true
+    const { info } = error
+    show(info.name)
+    content.append(el('code', '', new URL(href).host))
+    if (info.media) {
+      preview = new AbortController()
+      content.append(previewBox(info, preview.signal))
+    }
+    content.append(el('p', '', error.message + ' This browser can’t provide it right now.'))
+    if (nav.current) content.append(button('Stay in ' + nav.current.name, close))
+    else if (settings.lightweight && info.canonical !== settings.lightweight.href)
+      content.append(button('Play ' + settings.lightweight.name, () => nav.go(settings.lightweight.href)))
+    content.append(button('Explore other worlds', locationPanel, 'subtle'))
+  },
   external(gate) {
     if (panel.open) close()
     show('Open ' + new URL(gate.href).host + '?')
@@ -113,11 +130,13 @@ const ui = {
     const text = gate
       ? gate.mode === 'link'
         ? gate.name + ' ↗'
-        : gate.error
-          ? 'Door offline · Retry'
-          : open
-            ? gate.peer.name
-            : 'Opening ' + gate.name + '…'
+        : gate.unsupported
+          ? gate.unsupported.info.name + (gate.unsupported.info.media ? ' · Preview' : ' · Requirements')
+          : gate.error
+            ? 'Door offline · Retry'
+            : open
+              ? gate.peer.name
+              : 'Opening ' + gate.name + '…'
       : ''
     if ($('destination').textContent !== text) {
       $('destination').hidden = !text
@@ -138,10 +157,12 @@ const ui = {
 }
 const nav = new Navigation({ settings, player, stage: $('worlds'), controls: input, ui })
 function close() {
+  preview?.abort()
   if (panel.open) panel.close()
   input.release()
 }
 function show(title, back) {
+  preview?.abort()
   player.externalAccess = null
   input.release()
   delete panel.dataset.view
@@ -370,10 +391,16 @@ $('destination').onclick = () => {
   const gate = nav.near
   if (!gate) return
   if (gate.mode === 'link') ui.external(gate)
+  else if (gate.unsupported) ui.unsupported(gate.href, gate.unsupported)
   else if (gate.error) delete gate.error
   else help()
 }
 $('escapeLoad').onclick = locationPanel
+panel.addEventListener('close', () => {
+  if (panel.open) return
+  preview?.abort()
+  if (!nav.current && !nav.busy && $('loading').hidden) locationPanel()
+})
 panel.onclick = (e) => {
   if (e.target === panel) {
     const r = panel.getBoundingClientRect()
