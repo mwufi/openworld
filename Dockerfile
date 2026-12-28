@@ -83,7 +83,7 @@ RUN node tools/build-workshop.mjs
 
 FROM scratch AS workshop-runtime
 COPY sdk/ sdk/
-COPY examples/market/*.json examples/market/draw.js examples/market/manifest.js examples/market/
+COPY examples/market/*.json examples/market/draw.js examples/market/manifest.js examples/market/plan.js examples/market/
 COPY workshop/*.js workshop/
 COPY --from=workshop-build /app/dist/workshop/ dist/workshop/
 

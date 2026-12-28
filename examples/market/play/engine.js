@@ -2,14 +2,17 @@
 import * as T from 'three'
 import { walk, colliders } from './walk.js'
 import { square } from './square.js'
+import { isMarket } from '../draw.js'
 
 export function startMarket(door, canvas, district, art, bundled) {
   const blocks = colliders(district.kit, district.layout)
+  const market = isMarket(district.kit)
+  const { front, rear } = blocks
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setClearColor(0x191237, 1)
   const clip = new T.Plane()
   renderer.clippingPlanes = [clip]
-  const camera = new T.PerspectiveCamera(62, 1, 0.013, 140)
+  const camera = new T.PerspectiveCamera(62, 1, 0.013, market ? 140 : 300)
   const { scene, gems, openings, animate } = square(district, art)
   let last = 0,
     clock = 0,
@@ -51,7 +54,7 @@ export function startMarket(door, canvas, district, art, bundled) {
           found++
           if (found === gems.length) {
             festival = true
-            if (!awarded) {
+            if (market && !awarded) {
               awarded = true
               door.collect({ id: 'paper-lantern', name: 'Market lantern', icon: 'moon' }).catch(() => {})
             }
@@ -86,9 +89,9 @@ export function startMarket(door, canvas, district, art, bundled) {
       camera.aspect = innerWidth / innerHeight
       camera.updateProjectionMatrix()
       // Never show the back of the receiving gate through an active portal.
-      const near = door.active ? -1 : z < 5 ? 0 : 1
-      if (near === 0) clip.setComponents(0, 0, 1, 1.999)
-      else if (near === 1) clip.setComponents(0, 0, -1, 11.999)
+      const near = door.active ? -1 : z < (front.z + rear.z) / 2 ? 0 : 1
+      if (near === 0) clip.setComponents(0, 0, 1, -front.z - 0.001)
+      else if (near === 1) clip.setComponents(0, 0, -1, rear.z - 0.001)
       else clip.setComponents(0, 0, 1, 10000)
       openings.forEach(({ cut, veil }, i) => {
         cut.visible = visible[i]
@@ -118,8 +121,10 @@ export function startMarket(door, canvas, district, art, bundled) {
     engine: 'Three.js',
     composite: 'cutout',
     action: 'Festival',
-    hint: bundled
-      ? 'Follow the lights. Collect three gems to start the festival.'
-      : 'Follow the lights to Neon Rally. Collect all three gems for a lantern.',
+    hint: !market
+      ? 'Follow the lit path. Collect three gems to light up the district.'
+      : bundled
+        ? 'Follow the lights. Collect three gems to start the festival.'
+        : 'Follow the lights to Neon Rally. Collect all three gems for a lantern.',
   })
 }

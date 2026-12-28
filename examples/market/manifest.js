@@ -1,5 +1,8 @@
+import { plan } from './plan.js'
+
 export function marketManifest(scene, rally, video) {
   const preview = './preview/' + scene.revision + '/'
+  const { front, rear, start } = plan(scene.kit)
   return {
     protocol: 'doorway/2',
     name: [...scene.name].reduce((s, char) => ((s + char).length <= 40 ? s + char : s), '').trim(),
@@ -7,15 +10,14 @@ export function marketManifest(scene, rally, video) {
     color: '#c7ff9c',
     requires: ['webgl2'],
     preview: { poster: preview + 'poster.png', ...(video ? { video: preview + 'tour.mp4' } : {}) },
-    start: { x: 6, z: 10.6 },
+    start,
     entrance: 'station',
     doors: [
-      { id: 'station', name: 'Station', x: 6, z: 12, yaw: Math.PI },
+      { id: 'station', name: 'Station', ...rear, yaw: Math.PI },
       {
         id: 'rally',
         name: rally ? 'Neon Rally' : 'Exit',
-        x: 6,
-        z: -2,
+        ...front,
         ...(rally ? { href: rally + '/#start' } : {}),
       },
     ],
