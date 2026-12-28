@@ -1,8 +1,7 @@
-import * as T from 'three'
 import { archCutout } from '../sdk/arch.js'
 
 export function openings(scene, plan) {
-  const template = archCutout(T)
+  const template = archCutout()
   const gates = [scene, plan].map((world) =>
     [0, 12].map((z) => {
       const mesh = template.clone()

@@ -1,8 +1,9 @@
+import * as T from 'three'
 import { spring, width } from './geometry.js'
 
 // Write transparency and depth together. Nearer leaves, stones and
 // particles pass the depth test. The sky and distant scenery fail it.
-export function archCutout(T) {
+export function archCutout() {
   const radius = width / 2
   const arch = new T.Shape()
   arch.moveTo(-radius, 0)
