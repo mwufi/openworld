@@ -1,3 +1,4 @@
+import { playableFile } from './game-file.js'
 import { $, button, el, tool, download } from './ui.js'
 import { isMarket } from '../../examples/market/draw.js'
 
@@ -23,20 +24,9 @@ export async function playtest(scene, view, mode) {
     proposal: 'Proposal',
     combined: 'Combined edits',
   }[mode]
-  // Copy only the visible layout and pixels. Keys, private notes and links
-  // never reach the game, even when saving a standalone build to share.
   const custom = !isMarket(scene.kit)
-  const data = JSON.stringify({
-    name: scene.name,
-    kit: custom ? scene.kit : undefined,
-    layout: view.layout,
-    sign: view.assets.sign,
-  }).replaceAll('<', '\\u003c')
   template ??= await room()
-  const html = template.replace(
-    '<script type="application/json" id="district"></script>',
-    () => '<script type="application/json" id="district">' + data + '</script>',
-  )
+  const html = playableFile(template, scene, view)
   const dialog = el('dialog', 'playtest')
   dialog.setAttribute('aria-label', 'Playtest')
   const frame = el('iframe')

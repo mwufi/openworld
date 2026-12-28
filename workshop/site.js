@@ -37,8 +37,7 @@ export function portable(files, scene) {
   )
 }
 
-export function editor(dir, repo, settings) {
-  const kit = starter(dir, settings.origin)
+export function editorFiles(dir) {
   const read = (name) => readFileSync(join(dir, 'editor', name), 'utf8')
   const files = {
     html: read('index.html'),
@@ -54,6 +53,12 @@ export function editor(dir, repo, settings) {
       '<!-- engine -->',
       () => '<script>' + game + '</script>\n<!--\n' + files.license.replaceAll('--', '- -') + '\n-->',
     )
+  return files
+}
+
+export function editor(dir, repo, settings) {
+  const kit = starter(dir, settings.origin)
+  const files = editorFiles(dir)
   const playtest = Buffer.from(JSON.stringify(files.room))
   const zipPath = join(dir, 'editor/game-template.zip')
   const template = existsSync(zipPath) && readFileSync(zipPath)

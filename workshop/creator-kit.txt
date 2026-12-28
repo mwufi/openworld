@@ -1,0 +1,46 @@
+Door creator kit
+
+Extract this folder first. You can start with just a browser.
+
+Play
+  Open Play-Neon-Heights.html. Collect all three gems. Walk with WASD
+  and drag to look. Press E to change the lights. On touchscreens use
+  the stick and tap Festival. The 3D game needs WebGL 2.
+
+Make a game with a friend
+  Open Door-Workshop.html. Choose Layouts, then Neon Heights or New
+  district. Choose a piece and tap an empty tile. Try Play in 3D.
+  Save HTML gives your friend a game they can open offline.
+  Save layout gives you an editable file. Open it in Layouts next time.
+  Closing the editor without saving loses the changes.
+
+Use your own engine
+  Copy door.tgz beside package.json. Run npm install ./door.tgz
+  and see SDK.md for the smallest integration.
+  For Three.js, start with Market/Preview.html and Market/README.md.
+  For Unreal, Market/Unreal.json contains Data Table rows in centimeters.
+  Open the Pier folder in a terminal and run node serve.mjs with Node 24
+  for a small, independent game. Visit http://localhost:8086/.
+  Pier's exit points to the local demo of Neon Rally.
+
+Connect live games
+  Start Docker or OrbStack. In a terminal, run
+
+    git clone https://github.com/mwufi/openworld.git
+    cd openworld
+    docker compose up --build --wait
+
+  Open http://localhost:8087/ and choose My projects, then Import a
+  district. Use a saved layout or neon-heights.json. The first version
+  is visible to people with access to your server. Save your owner key
+  privately. Use Play live to cross into Rally. Press T and walk back.
+
+  Share & invite lets you review a friend's edits before publication.
+  Use in a game can export a static site with an exit to their URL.
+  A localhost URL only works on the machine hosting it. For another
+  computer, send a saved HTML game or use an HTTPS host.
+
+  Read the developer guide at http://localhost:8080/docs/.
+  Door's MIT grant covers the SDK and game starter code. See LICENSING.md
+  for the exact file list. Keep the included notices with your copies.
+  https://github.com/mwufi/openworld/blob/main/LICENSING.md
