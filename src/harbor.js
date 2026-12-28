@@ -1,4 +1,5 @@
 import { buildBoats } from './harbor-boats.js'
+import { buildLane } from './harbor-lane.js'
 import { harborKit } from './harbor-kit.js'
 import { deck, jetty, pierHeight, quay } from './harbor-floor.js'
 
@@ -160,4 +161,5 @@ export function buildHarbor(group) {
   waterfront(kit)
   pier(kit)
   buildBoats(kit)
+  buildLane(kit)
 }

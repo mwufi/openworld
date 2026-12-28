@@ -6,6 +6,7 @@ export function harborKit(group) {
   const shapes = {
     box: new T.BoxGeometry(),
     pole: new T.CylinderGeometry(1, 1, 1, 8),
+    disk: new T.CylinderGeometry(1, 1, 1, 20),
     pot: new T.CylinderGeometry(1, 0.72, 1, 8),
     cone: new T.ConeGeometry(1, 1, 8),
     gem: new T.OctahedronGeometry(1),
