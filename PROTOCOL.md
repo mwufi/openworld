@@ -81,7 +81,7 @@ The camera pans from `start`. Include an entrance like `#pier` to look into the 
 
 ## Connect an engine
 
-Copy [door.js](sdk/door.js) and [geometry.js](sdk/geometry.js) together. There are no package dependencies. Create the adapter while loading the runtime, before the iframe load event. Call `ready` once your renderer can answer. Use your own movement and rendering functions in this loop.
+Copy [door.js](sdk/door.js), [geometry.js](sdk/geometry.js) and the [MIT notice](sdk/LICENSE) together. There are no package dependencies. If you use the [JavaScript and TypeScript package](sdk/), change the import below to `'@mwufi/door'`. Create the adapter while loading the runtime, before the iframe load event. Call `ready` once your renderer can answer. Use your own movement and rendering functions in this loop.
 
 ```js
 import { createDoor } from './sdk/door.js'

@@ -254,9 +254,16 @@ node ../pier/serve.mjs</code></pre>
             <span class="eyebrow">Step 03</span>
             <h2>Connect the game loop.</h2>
             <p>
-              Place <a href="https://github.com/mwufi/openworld/blob/main/sdk/door.js">door.js</a> and
+              Already using npm? <a data-sdk href="https://github.com/mwufi/openworld/tree/main/sdk">Get the SDK</a>,
+              put <code>door.tgz</code> next to <code>package.json</code> and run
+              <code>npm install ./door.tgz</code>. In the loop below, import from <code>'@mwufi/door'</code>.
+              TypeScript definitions are included.
+            </p>
+            <p>
+              For plain JavaScript, place <a href="https://github.com/mwufi/openworld/blob/main/sdk/door.js">door.js</a> and
               <a href="https://github.com/mwufi/openworld/blob/main/sdk/geometry.js">geometry.js</a> together
-              in your runtime’s <code>sdk/</code> folder. Create the adapter in a module before the frame
+              in your runtime’s <code>sdk/</code> folder. Keep the <a href="https://github.com/mwufi/openworld/blob/main/sdk/LICENSE">MIT notice</a>.
+              Create the adapter in a module before the frame
               loads. Call <code>ready</code> once you can draw.
             </p>
             <section class="snippet" aria-label="play/main.js · integration sketch">

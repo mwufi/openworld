@@ -530,6 +530,9 @@ function connect() {
   const kit = el('a', 'primary', icon('export'), 'Download game kit')
   kit.href = editURL(id) + '/starter/' + scene.revision + '.zip'
   kit.download = ''
+  const sdk = el('a', '', icon('export'), 'Download SDK')
+  sdk.href = '/sdk/door.tgz'
+  sdk.download = 'door.tgz'
   const tabs = el('div', 'chooser')
   const panel = el('div', 'stack')
   const agency = isMarket(scene.kit)
@@ -565,6 +568,11 @@ function connect() {
       )
     if (i === 2)
       panel.replaceChildren(
+        p(
+          'Already have a game? The JavaScript SDK includes TypeScript definitions. Save it beside package.json.',
+        ),
+        actions(sdk, link('SDK guide', 'https://github.com/mwufi/openworld/tree/main/sdk')),
+        el('pre', '', 'npm install ./door.tgz'),
         p(
           'Use the public project URL to load the latest release. The pinned URL always returns this version.',
         ),

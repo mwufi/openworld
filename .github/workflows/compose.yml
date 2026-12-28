@@ -14,6 +14,7 @@ on:
       - tools/export.sh
       - tools/site.conf
       - tools/build-sites.mjs
+      - tools/pack-sdk.mjs
       - tools/build-guide.mjs
       - tools/create-world.mjs
       - tools/pack-starter.js

@@ -42,6 +42,8 @@ The playtest uses the same Three.js scene and collision rules as the live game. 
 
 ## Use it in your own game
 
+Already have a JavaScript or TypeScript game? **Use in a game → Web & API → Download SDK** gives you the [MIT-licensed SDK](../sdk/). Save `door.tgz` next to `package.json` and run `npm install ./door.tgz`. Import `loadDistrict` from `'@mwufi/door'` and supply your game's trusted kit rules. Use `plotGroup` from `'@mwufi/door/three'` to place your own models.
+
 Select **Use in a game → Download game kit**. Open `Preview.html` to orbit the approved layout offline. In a Three.js game, copy the `door` folder into your source tree and add two lines to scene setup.
 
 ```js

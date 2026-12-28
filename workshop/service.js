@@ -225,10 +225,10 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
       '/openapi.json',
       [Buffer.from(JSON.stringify(openAPI(origin, { local: allowLocal }))), 'application/json'],
     ],
-    ['/llms.txt', [instructions(origin), 'text/plain; charset=utf-8']],
+    ['/llms.txt', [instructions(origin, !!site), 'text/plain; charset=utf-8']],
     ['/sdk/LICENSE', [readFileSync(new URL('../sdk/LICENSE', import.meta.url)), 'text/plain; charset=utf-8']],
   ])
-  for (const name of ['geometry', 'links', 'workshop', 'door', 'plot', 'arch', 'three']) {
+  for (const name of ['index', 'geometry', 'links', 'login', 'workshop', 'door', 'plot', 'arch', 'three']) {
     developer.set('/sdk/' + name + '.js', [
       readFileSync(new URL('../sdk/' + name + '.js', import.meta.url)),
       'text/javascript; charset=utf-8',
@@ -254,6 +254,7 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
           origin,
           openapi: '/openapi.json',
           agents: '/llms.txt',
+          ...(site ? { sdk: '/sdk/door.tgz' } : {}),
           projects: '/v1/projects',
           history: { format, type: historyType, maxBytes: historyLimit, import: '/v1/projects/import' },
           sample: '/v1/projects/market',

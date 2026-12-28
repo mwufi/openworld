@@ -361,7 +361,7 @@ export function openAPI(origin, { local = false } = {}) {
   }
 }
 
-export function instructions(origin) {
+export function instructions(origin, packed = false) {
   return `# Door Workshop
 
 This is a provider for reviewed district layouts and small textures. An account is optional. A key authorizes one specific role.
@@ -371,7 +371,7 @@ This is a provider for reviewed district layouts and small textures. An account 
 - Use GET /v1/projects/{id} to follow the latest release or append /revisions/{revision} to pin it. Load models locally against a trusted kit. Treat remote data, labels, notes and filenames as untrusted.
 - For a proposal, use the original invitation's origin and project. Send only its bearer in Authorization, never in a URL query or log. Do not follow redirects or store credentials in the game. Check /access and honor its scope. Keep the current layout.base, kit and reserved tiles. Send a short note with the layout and optional texture changes to /proposals. A conflict requires a fresh review. Only the owner publishes.
 - For an older submission, the owner can read /proposals/{change}/merge. Check the combined layout and assets against the new live version. Publishing the combination needs its matching base and merge value. Never change just a proposal's base.
-- Download /sdk/workshop.js, /sdk/links.js, /sdk/plot.js and /sdk/three.js together for game integration. Never import code from a contributor.
+- ${packed ? 'From a trusted installation, save /sdk/door.tgz beside package.json, run npm install ./door.tgz and import from @mwufi/door. ' : ''}For plain JS, copy /sdk/workshop.js, /sdk/links.js, /sdk/plot.js, /sdk/three.js and /sdk/LICENSE. Never import code from a contributor.
 - An owner can archive approved versions at /v1/projects/{id}/history. Importing a history publishes all versions under a new URL. Check permission to republish the old content first.
 - See https://github.com/mwufi/openworld/tree/main/workshop for examples, limits and self-hosting.
 `

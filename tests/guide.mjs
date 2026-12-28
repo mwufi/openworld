@@ -153,6 +153,11 @@ test(
     const errors = []
     page.on('pageerror', (err) => errors.push(err.message))
     await page.goto(client + 'docs/start/')
+    const packed = page.waitForEvent('download')
+    await page.getByRole('link', { name: 'Download the SDK' }).click()
+    const sdk = await packed
+    assert.equal(sdk.suggestedFilename(), 'door.tgz')
+    assert.equal((await readFile(await sdk.path())).readUInt16BE(0), 0x1f8b)
     await page.locator('#game-name').fill('My pier')
     assert.equal(await page.locator('#target').inputValue(), games[2] + '#start')
     await page.locator('#target').fill('https://wrong.example/#123')

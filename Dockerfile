@@ -3,7 +3,7 @@
 FROM scratch AS shared-source
 COPY browser/ browser/
 COPY sdk/ sdk/
-COPY tools/build-sites.mjs tools/
+COPY tools/build-sites.mjs tools/pack-sdk.mjs tools/
 
 FROM shared-source AS browser-source
 COPY docs/ docs/

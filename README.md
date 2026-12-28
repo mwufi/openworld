@@ -65,15 +65,15 @@ The [player service](api/README.md) runs locally on port 8084. It’s optional f
 
 ## Connect another game
 
-In an existing game, a regular link is enough to send a player somewhere. Put [`sdk/links.js`](sdk/links.js) beside your game and call this from a button or a doorway interaction.
+A regular link is enough to send a player somewhere. For a JavaScript or TypeScript project, [download the SDK](http://localhost:8087/sdk/door.tgz) from the running stack, put it next to `package.json` and run `npm install ./door.tgz`. You can also build the same file with `npm run pack:sdk` in a Node 24 checkout. Keep the archive, lockfile and MIT notice with your project. The [SDK guide](sdk/) covers Three.js, sign-in and shared districts.
 
 ```js
-import { doorURL } from './links.js'
+import { doorURL } from '@mwufi/door'
 const rally = doorURL('http://localhost:8083/#start')
 play.onclick = () => window.open(rally, '_blank', 'noopener,noreferrer')
 ```
 
-Pass a viewer origin as a second argument to open a compatible game inside your preferred Door client. Unreal's **Launch URL** node can open the same link. Use public URLs only. The viewer link, bookmarks and Copy link keep the entrance and drop any query string. Each game can still have its own private sign-in flow.
+For plain JavaScript, copy [links.js](sdk/links.js) and its [notice](sdk/LICENSE) and import from `'./links.js'`. Pass a viewer origin as a second argument to open a compatible game inside your preferred Door client. Unreal's **Launch URL** node can open the same link. Use public URLs only. The viewer link, bookmarks and Copy link keep the entrance and drop any query string. Each game can still have its own private sign-in flow.
 
 If your game already uses the Door adapter, add a walkable exit.
 
@@ -112,6 +112,7 @@ Use Node 24 and `npm ci` for the client and SDK. Run `npm ci --prefix api && npm
 
 ```sh
 npm test
+npm ci --prefix tests/sdk && npm run test:sdk
 npm run test:record
 npm run check:workshop -- http://localhost:8087/v1/projects/market examples/market/kit.json --media
 npm run test:workshop

@@ -2,6 +2,7 @@ import { mkdir, copyFile, readFile, writeFile, cp, rm, readdir } from 'node:fs/p
 import { zipSync, strToU8 } from 'fflate'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
+import { packSDK } from './pack-sdk.mjs'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const out = 'dist/workshop'
@@ -23,6 +24,7 @@ await build({
   },
 })
 await copyFile('workshop/site/index.html', out + '/editor/index.html')
+await packSDK(out + '/editor')
 await copyFile('workshop/site/room.html', out + '/editor/room.html')
 await build({
   configFile: false,

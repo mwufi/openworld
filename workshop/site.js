@@ -59,6 +59,7 @@ export function editor(dir, repo, settings) {
   const playtest = Buffer.from(JSON.stringify(files.room))
   const zipPath = join(dir, 'editor/game-template.zip')
   const template = existsSync(zipPath) && readFileSync(zipPath)
+  const sdk = readFileSync(join(dir, 'editor/door.tgz'))
   const mime = {
     '/editor.js': ['js', 'text/javascript'],
     '/editor.css': ['css', 'text/css'],
@@ -75,6 +76,10 @@ export function editor(dir, repo, settings) {
     )
     if (template && path === '/game-template.zip')
       return send(req, res, 200, template, 'application/zip', true)
+    if (path === '/sdk/door.tgz') {
+      res.setHeader('Content-Disposition', 'attachment; filename="door.tgz"')
+      return send(req, res, 200, sdk, 'application/gzip', true)
+    }
     if (path === '/playtest.json') return send(req, res, 200, playtest, 'application/json', true)
     if (path === '/settings.json') return send(req, res, 200, { ...settings, exportGame: !!template })
     if (Object.hasOwn(mime, path)) {
