@@ -106,6 +106,7 @@ for (const id of targets) {
   if (manifest.preview) {
     mkdirSync(dir + '/preview')
     copyFileSync('docs/assets/' + (id === 'garden' ? 'sky' : 'azure') + '.webp', dir + '/preview/cover.webp')
+    if (manifest.preview.video) copyFileSync('worlds/' + id + '/tour.mp4', dir + '/preview/tour.mp4')
   }
   if (api && id === 'rally') {
     cpSync('examples/club', dir + '/club', { recursive: true })

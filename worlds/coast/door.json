@@ -3,7 +3,7 @@
   "name": "Azure Coast",
   "runtime": "./play/",
   "requires": ["webgl2"],
-  "preview": { "poster": "./preview/cover.webp" },
+  "preview": { "poster": "./preview/cover.webp", "video": "./preview/tour.mp4" },
   "color": "#70e6f3",
   "permissions": ["profile", "saves", "souvenirs", "inventory"],
   "start": { "x": -1.5, "z": 6, "yaw": -1.570796327, "pitch": 0.025 },

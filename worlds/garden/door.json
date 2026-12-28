@@ -3,7 +3,7 @@
   "name": "Sky Garden",
   "runtime": "./play/",
   "requires": ["webgl2", "wasm"],
-  "preview": { "poster": "./preview/cover.webp" },
+  "preview": { "poster": "./preview/cover.webp", "video": "./preview/tour.mp4" },
   "color": "#e8bfff",
   "permissions": ["profile", "saves", "souvenirs"],
   "start": { "z": -10, "yaw": 3.141592654, "pitch": 0.055 },
