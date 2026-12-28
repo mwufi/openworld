@@ -42,6 +42,10 @@ async function serve(t, options = {}) {
 }
 const post = (body, bearer = operator, headers) => ({ method: 'POST', body, bearer, headers })
 const path = '/v1/projects'
+const lookup = '/v1/owned-project'
+const savedKey = () => 'dwo_' + randomBytes(32).toString('base64url')
+const digest = (key) => createHash('sha256').update(key).digest('hex')
+const ownerHeader = (key) => ({ 'Door-Owner-Digest': digest(key) })
 test('only public approved snapshots, media and discovery metadata allow anonymous cross-origin reads', async (t) => {
   const call = await serve(t)
   const discover = await call('/.well-known/door-workshop.json')
@@ -104,8 +108,7 @@ test('a saved replacement takes effect once and the old rotation request still w
   const { body: live } = await call(url)
   const { body: invite } = await call(url + '/invites', post({ base: live.revision }, owner.ownerKey))
   await call(url + '/proposals', post({ layout: live.layout, note: 'Private draft' }, invite.key))
-  const digest = (key) => createHash('sha256').update(key).digest('hex')
-  const next = 'dwo_' + randomBytes(32).toString('base64url')
+  const next = savedKey()
   const body = { nextOwnerDigest: digest(next) }
   const rotate = (data, key = owner.ownerKey, status = 200) => call(url + '/rotate', post(data, key), status)
   for (const bad of [null, [], [body.nextOwnerDigest], 'bad', digest(owner.ownerKey)])
@@ -134,6 +137,71 @@ test('a saved replacement takes effect once and the old rotation request still w
   assert.match(legacy.body.ownerKey, /^dwo_[\w-]{43}$/)
   await call(url + '/access', { bearer: next }, 403)
   await call(url + '/review', { bearer: legacy.body.ownerKey })
+})
+
+test('a one-use creator can recover a project with only a locally saved owner key', async (t) => {
+  const call = await serve(t)
+  const { body: pass } = await call('/v1/creator-invites', post({}), 201)
+  const key = savedKey()
+  const headers = ownerHeader(key)
+  await call(path, post({}, null, headers), 403)
+  await call(path, post({ id: 'my-chosen-id' }, pass.key, headers), 400)
+  for (const invalid of ['', 'short', 'A'.repeat(64), [digest(key), digest(key)]])
+    await call(path, post({}, pass.key, { 'Door-Owner-Digest': invalid }), 400)
+  await call(lookup, { bearer: key }, 403)
+  const { body: created } = await call(path, post({ name: 'A private key' }, pass.key, headers), 201)
+  assert.match(created.id, /^[\w-]{16}$/)
+  assert.deepEqual(created, { id: created.id, revision: 7 })
+  await call(path, post({}, pass.key, headers), 403)
+  const result = await call(lookup, { bearer: key, headers: { Origin: 'https://workshop.example' } })
+  assert.deepEqual(result.body, created)
+  assert.equal(result.headers['cache-control'], 'no-store')
+  assert.equal(result.headers['access-control-allow-origin'], undefined)
+  const url = path + '/' + result.body.id
+  const { body: invite } = await call(url + '/invites', post({ base: created.revision }, key))
+  await call(lookup, {}, 401)
+  await call(lookup, post({}, key), 405)
+  await call(lookup + '?query=1', { bearer: key }, 400)
+  await call(lookup, { bearer: key, headers: { Origin: 'https://game.example' } }, 403)
+  for (const bearer of [operator, pass.key, invite.key, digest(key), savedKey()])
+    await call(lookup, { bearer }, 403)
+  const other = savedKey()
+  await call(url + '/rotate', post({ nextOwnerDigest: digest(other) }, key))
+  await call(lookup, { bearer: key }, 403)
+  assert.deepEqual((await call(lookup, { bearer: other })).body, created)
+  await call(url, { method: 'DELETE', bearer: other })
+  await call(lookup, { bearer: other }, 403)
+})
+
+test('an active owner key cannot be shared by creation, rotation or history import', async (t) => {
+  const call = await serve(t)
+  const { body: original } = await call(path, post({}), 201)
+  const originalUrl = path + '/' + original.id
+  const { ownerKey, revision } = original
+  const { body: pass } = await call('/v1/creator-invites', post({}), 201)
+  await call(path, post({}, pass.key, ownerHeader(ownerKey)), 409)
+  const { body: data } = await call(originalUrl + '/history', { bearer: ownerKey })
+  const upload = (key) => post(data, pass.key, { 'Content-Type': 'application/x-ndjson', ...ownerHeader(key) })
+  await call(path + '/import', upload(ownerKey), 409)
+  await call('/v1/creator-invites/access', { bearer: pass.key })
+  const key = savedKey()
+  // Find the copy without using the ID returned by the import.
+  const response = await call(path + '/import', upload(key), 201)
+  assert.deepEqual(Object.keys(response.body).sort(), ['id', 'revision'])
+  await call('/v1/creator-invites/access', { bearer: pass.key }, 403)
+  const { body: copy } = await call(lookup, { bearer: key })
+  assert.notEqual(copy.id, original.id)
+  assert.deepEqual(copy, response.body)
+  assert.equal(copy.revision, revision)
+  const url = path + '/' + copy.id
+  await call(url + '/invites', post({ base: revision }, key))
+  await call(url + '/rotate', post({ nextOwnerDigest: digest(ownerKey) }, key), 409)
+  assert.equal((await call(url + '/review', { bearer: key })).body.invites.length, 1)
+  assert.deepEqual((await call(lookup, { bearer: ownerKey })).body, { id: original.id, revision })
+  const { body: scene } = await call(url)
+  const { body: draft } = await call(url + '/proposals', post({ layout: scene.layout, note: 'Update' }, key))
+  await call(url + '/proposals/' + draft.id + '/publish', post({ base: revision }, key))
+  assert.deepEqual((await call(lookup, { bearer: key })).body, { id: copy.id, revision: revision + 1 })
 })
 
 test('creation is restricted to the local demo or an operator with an explicit key', async (t) => {
@@ -191,6 +259,15 @@ test('the public API description resolves every schema, path parameter and crede
   const call = await serve(t)
   const { body: meta } = await call('/.well-known/door-workshop.json')
   const { body: api } = await call(meta.openapi)
+  assert.equal(meta.ownerRecovery, true)
+  assert.deepEqual(api.paths[lookup].get.security, [{ owner: [] }])
+  for (const url of [path, path + '/import']) {
+    const [digest] = api.paths[url].post.parameters
+    assert.equal(digest.in, 'header')
+    assert.equal(digest.name, 'Door-Owner-Digest')
+    assert.equal(digest.required, false)
+    assert.equal(digest.schema.pattern, '^[0-9a-f]{64}$')
+  }
   assert.equal(api.openapi, '3.1.0')
   assert.equal(api.servers[0].url, meta.origin)
   assert.ok(!JSON.stringify(api).includes(operator))
@@ -213,7 +290,7 @@ test('the public API description resolves every schema, path parameter and crede
       ids.add(op.operationId)
       if (method === 'post') assert.ok(op.requestBody)
       assert.deepEqual(
-        op.parameters.map((p) => p.name),
+        op.parameters.filter((p) => p.in === 'path').map((p) => p.name),
         [...path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]),
       )
       for (const param of op.parameters) assert.ok(param.schema)
@@ -221,7 +298,7 @@ test('the public API description resolves every schema, path parameter and crede
         for (const key of Object.keys(auth)) assert.ok(api.components.securitySchemes[key])
     }
   }
-  assert.equal(ids.size, 34)
+  assert.equal(ids.size, 35)
   assert.match((await call(meta.agents)).body, /https:\/\/workshop.example\/openapi.json/)
   const sdk = await call('/sdk/workshop.js')
   assert.match(sdk.body, /export async function loadDistrict/)

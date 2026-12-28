@@ -11,6 +11,7 @@ const market = { name: 'Night Market', kit, layout }
 const random = (n = 12) => randomBytes(n).toString('base64url')
 const digest = (value) => createHash('sha256').update(value).digest('hex')
 const secret = (prefix) => prefix + '_' + random(32)
+const ownerKeyFormat = (key) => typeof key === 'string' && /^dwo_[\w-]{43}$/.test(key)
 const day = 24 * 60 * 60 * 1000
 const missing = () => fail(404, 'missing', 'This district or version isn’t available.')
 const denied = () =>
@@ -37,6 +38,7 @@ export class Repository {
       CREATE TABLE IF NOT EXISTS projects (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT, kit TEXT NOT NULL, head INTEGER NOT NULL
       ) STRICT;
+      CREATE UNIQUE INDEX IF NOT EXISTS project_owner ON projects(owner);
       CREATE TABLE IF NOT EXISTS creators (
         id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL
       ) STRICT;
@@ -100,12 +102,23 @@ export class Repository {
   }
   owner(id, key) {
     const project = this.project(id)
-    if (!matches(key, project.owner)) denied()
+    if (!ownerKeyFormat(key) || !matches(key, project.owner)) denied()
     return project
+  }
+  ownedProject(key) {
+    if (!ownerKeyFormat(key)) denied()
+    return this.one('SELECT id,head AS revision FROM projects WHERE owner=?', digest(key)) || denied()
+  }
+  checkOwnerDigest(value, field = 'Door-Owner-Digest') {
+    if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value))
+      fail(400, 'ownerDigest', 'Use the lowercase SHA-256 digest of a new owner key.', field)
+    if (this.one('SELECT 1 FROM projects WHERE owner=?', value))
+      fail(409, 'ownerDigest', 'An active project already uses this owner key. Choose a new key.', field)
+    return value
   }
   access(id, key) {
     const p = this.project(id)
-    if (matches(key, p.owner)) return { role: 'owner', base: p.head }
+    if (ownerKeyFormat(key) && matches(key, p.owner)) return { role: 'owner', base: p.head }
     const invite = this.one(
       'SELECT id,base,expires,used,scope FROM invites WHERE project=? AND token=?',
       id,
@@ -141,7 +154,7 @@ export class Repository {
     this.run('DELETE FROM creators WHERE id=?', id)
     return { revoked: true }
   }
-  create(body, sample = false, pass) {
+  create(body, sample = false, pass, ownerDigest) {
     only(body, ['name', 'kit', 'layout', 'assets'])
     const { kit, layout } = body.kit === undefined && body.layout === undefined ? market : body
     validateScene(kit, layout)
@@ -157,31 +170,26 @@ export class Repository {
         source: null,
       },
     ]
-    return this.insert({ name, kit, rows }, pass, sample)
+    return this.insert({ name, kit, rows }, pass, sample, ownerDigest)
   }
-  insert({ name, kit, rows }, pass, sample = false) {
+  insert({ name, kit, rows }, pass, sample = false, ownerDigest) {
     const head = rows.at(-1).revision
     const id = sample ? 'market' : random()
-    const key = sample ? null : secret('dwo')
+    const key = sample || ownerDigest !== undefined ? null : secret('dwo')
     return this.transaction(() => {
       // Consume the pass only if all validation and every insert succeed.
       if (pass) this.cancel(this.creator(pass).id)
+      // Another request may have claimed the same key during a history upload.
+      const owner = sample ? null : this.checkOwnerDigest(key ? digest(key) : ownerDigest)
       if (
         !sample &&
         this.one('SELECT count(*) AS n FROM projects WHERE owner IS NOT NULL').n >= this.maxProjects
       )
         limit('This Workshop has reached its project limit. Ask its operator for space.')
-      this.run(
-        'INSERT INTO projects VALUES (?,?,?,?,?)',
-        id,
-        name,
-        key && digest(key),
-        JSON.stringify(kit),
-        head,
-      )
+      this.run('INSERT INTO projects VALUES (?,?,?,?,?)', id, name, owner, JSON.stringify(kit), head)
       const write = this.db.prepare('INSERT INTO revisions VALUES (?,?,?,?,?,?,?,NULL)')
       for (const r of rows) write.run(id, r.revision, r.layout, r.assets, r.note, r.created, r.source)
-      return { id, ownerKey: key, revision: head }
+      return key ? { id, ownerKey: key, revision: head } : { id, revision: head }
     })
   }
   // Only published snapshots have public addresses. Never resolve an ID from a draft here.
@@ -254,16 +262,12 @@ export class Repository {
     const { nextOwnerDigest } = body
     return this.transaction(() => {
       const current = this.owner(id, key)
-      if (
-        nextOwnerDigest !== undefined &&
-        (typeof nextOwnerDigest !== 'string' ||
-          !/^[0-9a-f]{64}$/.test(nextOwnerDigest) ||
-          nextOwnerDigest === current.owner)
-      )
+      if (nextOwnerDigest === current.owner)
         fail(400, 'rotation', 'Use the SHA-256 digest of a new owner key.', 'nextOwnerDigest')
       // Older clients ask the provider to generate and return the new key.
       const ownerKey = nextOwnerDigest === undefined ? secret('dwo') : null
-      this.run('UPDATE projects SET owner=? WHERE id=?', nextOwnerDigest ?? digest(ownerKey), id)
+      const owner = this.checkOwnerDigest(ownerKey ? digest(ownerKey) : nextOwnerDigest, 'nextOwnerDigest')
+      this.run('UPDATE projects SET owner=? WHERE id=?', owner, id)
       this.run('DELETE FROM invites WHERE project=?', id)
       this.run('DELETE FROM proposals WHERE project=?', id)
       return ownerKey ? { ownerKey } : { rotated: true }

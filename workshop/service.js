@@ -253,6 +253,7 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
           agents: '/llms.txt',
           ...(site ? { sdk: '/sdk/door.tgz' } : {}),
           projects: '/v1/projects',
+          ownerRecovery: true,
           history: { format, type: historyType, maxBytes: historyLimit, import: '/v1/projects/import' },
           sample: '/v1/projects/market',
           creation: allowLocal ? 'local' : admin ? 'operator' : 'closed',
@@ -278,6 +279,11 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
     if (route && verb !== 'DELETE') return servePublic(req, res, repo, id, route, media)
     if (req.headers.origin && req.headers.origin !== origin)
       fail(403, 'origin', 'Open this Workshop directly.')
+    if (pathname === '/v1/owned-project') {
+      if (verb !== 'GET') method()
+      if (!key) fail(401, 'key', 'Supply a Workshop owner key.')
+      return send(req, res, 200, repo.ownedProject(key))
+    }
     if (pathname === '/v1/creator-invites/access' && verb === 'GET' && admin) {
       return send(req, res, 200, repo.creator(key))
     }
@@ -299,6 +305,8 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
       if (pass) repo.creator(pass)
       else if (!allowLocal && !operator)
         fail(403, 'operator', 'Ask the Workshop operator to create a district.')
+      const ownerDigest = req.headers['door-owner-digest']
+      if (ownerDigest !== undefined) repo.checkOwnerDigest(ownerDigest)
       if (pathname === '/v1/projects/import') {
         if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== historyType)
           fail(415, 'type', 'Send an NDJSON history file.')
@@ -308,13 +316,13 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
         importing = true
         try {
           const data = await parseHistory(req.iterator({ destroyOnReturn: false }), repo.maxRevisions)
-          return send(req, res, 201, repo.insert(data, pass))
+          return send(req, res, 201, repo.insert(data, pass, false, ownerDigest))
         } finally {
           importing = false
           req.resume()
         }
       }
-      return send(req, res, 201, repo.create(await json(req), false, pass))
+      return send(req, res, 201, repo.create(await json(req), false, pass, ownerDigest))
     }
     if (!id) missing()
     if (!key) fail(401, 'key', 'Supply a Workshop key.')

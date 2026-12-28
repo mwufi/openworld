@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { Repository } from '../repository.js'
 import { exportHistory, parseHistory } from '../history.js'
 
@@ -37,6 +37,20 @@ test('one-byte reads, concurrent publishing and an insert failure keep history a
   const moved = r.insert(data, pass.key)
   assert.equal(r.read(moved.id).revision, base + 2)
   assert.equal(r.read(id).revision, base + 3)
+})
+
+test('claiming a key during an upload rolls back the import and leaves its creator link usable', async (t) => {
+  const { r, id, key, records } = archive(t)
+  const next = 'dwo_' + randomBytes(32).toString('base64url')
+  const hash = createHash('sha256').update(next).digest('hex')
+  const pass = r.grant()
+  r.checkOwnerDigest(hash)
+  const data = await parseHistory([Buffer.from([...records].join(''))])
+  r.rotate(id, key, { nextOwnerDigest: hash })
+  assert.throws(() => r.insert(data, pass.key, false, hash), (error) => error.status === 409)
+  assert.equal(r.ownedProject(next).id, id)
+  assert.equal(r.creator(pass.key).id, pass.id)
+  assert.equal(r.one('SELECT count(*) AS n FROM projects').n, 2)
 })
 
 test('even a checksummed archive must pass game rules, art checks, rollback checks and capacity limits', async (t) => {
