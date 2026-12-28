@@ -61,29 +61,29 @@ If you allow [history imports](PROTOCOL.md#move-a-published-history), configure 
 
 ## Back up and restore
 
-Take a consistent snapshot while the service is running. Give the backup a unique filename and protect it as private data. Allow room for another copy of the database on the volume during backup.
+Take a consistent snapshot while the service is running. Allow room for another copy of the database on the volume. This example saves each backup in a new private directory under your home directory, outside the checkout.
 
 ```sh
 umask 077
-backup="districts-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
-docker compose -f compose.workshop.yaml exec -T workshop node backup.js > "$backup"
+backup_dir="$(mktemp -d "$HOME/door-backup-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")" &&
+  backup="$backup_dir/districts.sqlite" &&
+  docker compose -f compose.workshop.yaml exec -T workshop node backup.js > "$backup.partial" &&
+  mv "$backup.partial" "$backup" &&
+  printf 'Saved %s\n' "$backup"
 ```
 
-Keep the file only when the command succeeds. The exporter runs a SQLite quick check before streaming. Move backups off the host, encrypt them and test restoration. For the local demo omit `-f compose.workshop.yaml` throughout.
+The exporter runs a SQLite quick check before streaming. Use only the finished `.sqlite` file. Never copy just the main file from a live WAL database. Encrypt backups, move them off the host and test restoration. Creators still need their own owner key files. A database backup contains only key digests. For the local demo omit `-f compose.workshop.yaml` throughout.
 
-Restore into a **new, empty** test volume on a separate Compose project. Use an isolated cache prefix or disable the S3 variables while testing. This command refuses to overwrite an existing database.
+Restore a trusted backup into a **new, empty** volume on a separate Compose project. Keep the recovery service stopped until the restore succeeds. Set `backup` to the saved path if you opened a new shell.
 
 ```sh
-docker compose -p door-recovery -f compose.workshop.yaml run --rm -T --no-deps \
-  --entrypoint node workshop -e '
-    const fs = require("node:fs")
-    const { pipeline } = require("node:stream/promises")
-    pipeline(process.stdin, fs.createWriteStream("/data/workshop.sqlite", { flag: "wx", mode: 0o600 }))
-      .catch(e => { console.error(e.message); process.exitCode = 1 })
-  ' < "$backup"
+docker compose -p door-recovery -f compose.workshop.yaml run --build --rm -T --no-deps \
+  workshop node restore.js < "$backup"
 ```
 
-Check the recovered data before routing traffic to it. An older backup can bring back removed content or credentials. Reconcile removals and revocations, choose unused ports and verify a known release with the checker. Never copy just the main SQLite file from a live WAL database.
+The restore command checks the staged file's size, SQLite integrity, Workshop tables and project references. It refuses an existing database or leftover SQLite journal, WAL or shared memory files. It installs the verified file with a hard link on the same volume. A failed check leaves the destination free for another try.
+
+Before starting the recovery service, choose unused ports and disable the S3 settings or use a separate cache prefix. Verify a known project and revision with the checker. An older backup can bring back removed content or credentials. Reconcile removals and revocations before routing traffic to it.
 
 ## Run from source
 

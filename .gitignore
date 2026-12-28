@@ -10,7 +10,7 @@ previews/
 workshop/data/
 *.sqlite
 *.sqlite-*
-*.sqlite.tmp
+*.sqlite.*
 door-owner-*.json
 .door-*
 .env

@@ -12,7 +12,7 @@ api/data
 workshop/data
 **/*.sqlite
 **/*.sqlite-*
-**/*.sqlite.tmp
+**/*.sqlite.*
 **/door-owner-*.json
 **/.env*
 **/.door-*
