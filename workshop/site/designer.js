@@ -173,7 +173,13 @@ export function designDistrict(newProject) {
     return action(snapshot)
   }
 
-  const next = button('Continue', null, () => finish(newProject), 'primary')
+  function setup(value) {
+    if (value?.trim()) name.input.value = value
+    update()
+    modal('New district', form)
+    name.input.select()
+  }
+  const next = button('Continue', null, () => finish((snapshot) => newProject(snapshot, setup)), 'primary')
   next.append(icon('next'))
   const save = button('Save JSON', 'export', () =>
     finish((snapshot) => download(snapshot.kit.plot + '.json', snapshot)),
@@ -207,7 +213,5 @@ export function designDistrict(newProject) {
     el('div', 'actions', save, next),
   )
   form.oninput = update
-  update()
-  modal('New district', form)
-  name.input.select()
+  setup()
 }

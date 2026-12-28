@@ -928,11 +928,10 @@ pre {
     gap: 6px;
   }
   #nav .quiet {
-    gap: 0;
-    padding: 0;
-    font-size: 0;
-    width: 36px;
-    min-height: 36px;
+    gap: 5px;
+    padding: 0 5px;
+    font-size: 13px;
+    min-height: 42px;
   }
   .brand {
     font-size: 20px;
@@ -1082,11 +1081,20 @@ pre {
     padding: 18px;
   }
 }
+@media (max-width: 500px) {
+  #nav .quiet svg {
+    display: none;
+  }
+}
+@media (max-width: 425px) {
+  nav:has(#nav button) .brand span {
+    display: none;
+  }
+}
 @media (max-width: 359px) {
-  .brand span {
-    font-size: 13px;
-    margin-left: 3px;
-    padding-left: 6px;
+  #nav .quiet {
+    font-size: 12px;
+    padding: 0 4px;
   }
   #nav {
     gap: 0;

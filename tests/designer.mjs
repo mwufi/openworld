@@ -66,6 +66,9 @@ test('a creator can plan a blank district locally and publish the same kit after
   assert.equal(checkPlot(plan.kit, plan.layout).ok, true)
   await click('Continue')
   assert.equal(await field('Project name').inputValue(), 'Tram Station')
+  await click('Back to setup')
+  assert.deepEqual(await download(), plan)
+  await click('Continue')
   assert.deepEqual(writes, [])
 
   await click('Create project')

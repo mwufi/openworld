@@ -414,7 +414,7 @@ function leave(path) {
   leaving = true
   location.assign(path)
 }
-function newProject(snapshot) {
+function newProject(snapshot, back) {
   const { input, node } = textField('Project name', 56, snapshot?.name || 'Night Market')
   const create = button(
     'Create project',
@@ -442,6 +442,7 @@ function newProject(snapshot) {
     ),
     node,
     create,
+    ...(back ? [button('Back to setup', null, () => back(input.value), 'quiet')] : []),
   )
   input.select()
 }
