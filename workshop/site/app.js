@@ -23,6 +23,7 @@ import { creatorPass, clearPass } from './client.js'
 import { checkPlot, unrealRows } from '../../sdk/plot.js'
 import { short } from '../../sdk/links.js'
 import { isMarket } from '../../examples/market/draw.js'
+import { designDistrict } from './designer.js'
 import { exportGame } from './export.js'
 import { playtest } from './playtest.js'
 
@@ -169,7 +170,7 @@ async function init() {
           roleNotice =
             'You can make one project before ' +
             when(expires) +
-            '. Edit this example or import a district from My projects.'
+            '. Edit this example or start a new district in My projects.'
       } catch (err) {
         if (err.status !== 403) throw err
         clearPass()
@@ -505,7 +506,8 @@ function openProjects() {
     list,
     ...(canCreate()
       ? [
-          button('Create a market', 'plus', () => newProject(), 'primary'),
+          button('New district', 'plus', () => designDistrict(newProject), 'primary'),
+          button('Create a market', 'blocks', () => newProject()),
           fileButton('Import a district', async (file) => {
             const data = JSON.parse(await file.text())
             check(data, data.kit)
