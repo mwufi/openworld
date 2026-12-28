@@ -1,0 +1,27 @@
+# Invite-only Workshop for an operator with an existing HTTPS reverse proxy.
+# Use a separate project name and volume so the local demo never shares data.
+name: door-workshop
+services:
+  workshop:
+    extends:
+      file: compose.yaml
+      service: workshop
+    restart: unless-stopped
+    environment:
+      WORKSHOP_DEMO: "0"
+      WORKSHOP_ORIGIN: "${WORKSHOP_ORIGIN:?Set the Workshop origin}"
+      WORKSHOP_ADMIN_KEY: "${WORKSHOP_ADMIN_KEY:?Set a random Workshop operator key}"
+      WORKSHOP_VIDEO: "${WORKSHOP_VIDEO:-1}"
+      # The editor and exports work without hosting our sample game.
+      MARKET_ORIGIN: "${MARKET_ORIGIN:-}"
+      BROWSER_ORIGIN: "${BROWSER_ORIGIN:-}"
+      RALLY_ORIGIN: "${RALLY_ORIGIN:-}"
+      WORKSHOP_S3_ENDPOINT: "${WORKSHOP_S3_ENDPOINT:-}"
+      WORKSHOP_S3_BUCKET: "${WORKSHOP_S3_BUCKET:-}"
+      WORKSHOP_S3_PREFIX: "${WORKSHOP_S3_PREFIX:-}"
+      AWS_REGION: "${WORKSHOP_AWS_REGION:-}"
+      AWS_ACCESS_KEY_ID: "${WORKSHOP_AWS_ACCESS_KEY_ID:-}"
+      AWS_SECRET_ACCESS_KEY: "${WORKSHOP_AWS_SECRET_ACCESS_KEY:-}"
+      AWS_SESSION_TOKEN: "${WORKSHOP_AWS_SESSION_TOKEN:-}"
+volumes:
+  districts:

@@ -43,7 +43,7 @@ function bundle(dir) {
 // consumes the same public HTTP project URL that any outside game can use.
 export function gameServer({ origin, provider, viewer, rally, dir, repo, media }) {
   for (const value of [origin, provider, viewer, rally]) {
-    if (webAddress(value).origin !== value) throw Error('Configure game sites as bare origins.')
+    if (webAddress(value, provider).origin !== value) throw Error('Configure game sites as bare origins.')
   }
   if (new Set([origin, provider, viewer, rally]).size !== 4)
     throw Error('Use a separate origin for the game, Workshop, viewer and Rally.')

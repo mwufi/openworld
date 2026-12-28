@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/compose.yml
       - compose.yaml
+      - compose.workshop.yaml
       - Dockerfile
       - .dockerignore
       - tools/install-godot.sh
@@ -57,6 +58,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check the standalone operator configuration
+        run: |
+          WORKSHOP_ADMIN_KEY="$(openssl rand -hex 32)" WORKSHOP_ORIGIN=https://workshop.example docker compose -f compose.workshop.yaml config --quiet
       - run: docker compose up --build --wait
       - name: Check that only the garden serves Godot
         run: |
