@@ -228,15 +228,24 @@ header > .cluster {
   gap: 2px;
 }
 #passport {
-  color: #1e2035;
-  background: var(--avatar, var(--acid));
   min-width: 36px;
   height: 36px;
   padding: 0;
-  border-radius: 14px;
+  border-radius: 20px;
 }
-#passport svg {
-  stroke-width: 2.2;
+#passport .avatar {
+  width: 36px;
+  height: 36px;
+}
+#passport .profile-label {
+  display: none;
+}
+@media (min-width: 861px) and (pointer: fine) {
+  #passport .profile-label {
+    display: block;
+    padding-left: 10px;
+    font-size: 13px;
+  }
 }
 #count {
   font:
@@ -772,7 +781,9 @@ label {
   #count {
     font-size: 11px;
   }
-  #passport {
+  #passport,
+  #passport .avatar {
+    width: 32px;
     min-width: 32px;
     height: 32px;
   }
@@ -786,7 +797,7 @@ label {
     transition: none !important;
   }
 }
-#passport.connected {
+#passport.connected .avatar {
   box-shadow:
     0 0 0 2px #1c2035,
     0 0 0 3px var(--acid);

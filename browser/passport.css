@@ -441,13 +441,6 @@ dialog[data-view='player'][open] {
   color: var(--acid);
 }
 
-#passport.connected {
-  background-image: url('./art/traveler.svg');
-  background-size: cover;
-}
-#passport.connected svg {
-  display: none;
-}
 .settings-list > .row {
   padding-inline: 5px;
   border-radius: 0;
