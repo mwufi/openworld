@@ -260,18 +260,18 @@ node ../pier/serve.mjs</code></pre>
               TypeScript definitions are included.
             </p>
             <p>
-              For plain JavaScript, place <a href="https://github.com/mwufi/openworld/blob/main/sdk/door.js">door.js</a> and
+              The starter includes an <code>sdk/</code> folder next to <code>play/</code>. For your own
+              plain JavaScript game, copy <a href="https://github.com/mwufi/openworld/blob/main/sdk/door.js">door.js</a> and
               <a href="https://github.com/mwufi/openworld/blob/main/sdk/geometry.js">geometry.js</a> together
-              in your runtime’s <code>sdk/</code> folder. Keep the <a href="https://github.com/mwufi/openworld/blob/main/sdk/LICENSE">MIT notice</a>.
-              Create the adapter in a module before the frame
-              loads. Call <code>ready</code> once you can draw.
+              into the same location. Keep the <a href="https://github.com/mwufi/openworld/blob/main/sdk/LICENSE">MIT notice</a>.
+              Create the adapter in a module before the frame loads. Call <code>ready</code> once you can draw.
             </p>
             <section class="snippet" aria-label="play/main.js · integration sketch">
               <div class="bar">
                 <span>play/main.js · integration sketch</span
                 ><button type="button" data-copy="loop">Copy</button>
               </div>
-              <pre tabindex="0"><code id="loop">import { createDoor } from './sdk/door.js'
+              <pre tabindex="0"><code id="loop">import { createDoor } from '../sdk/door.js'
 
 const door = createDoor()
 door.ready({ engine: 'My engine' })

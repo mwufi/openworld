@@ -26,6 +26,11 @@ test('the generated site runs outside the checkout with no npm packages', async 
   assert.equal(info.name, sample.name)
   assert.equal(info.entrance, 'pier')
   assert.equal(info.doors[1].href, 'http://localhost:8183/#start')
+  for (const guide of ['docs/start/index.html', 'PROTOCOL.md', 'docs/llms.txt']) {
+    const source = readFileSync(guide, 'utf8')
+    const adapter = source.match(/import \{ createDoor \} from ['"]([^'"]+)['"]/)?.[1]
+    assert.equal(new URL(adapter, info.runtime).href, base + 'sdk/door.js', guide)
+  }
   for (const path of ['', 'play/', 'play/main.js', 'play/draw.js', 'sdk/door.js', 'sdk/geometry.js']) {
     const response = await fetch(base + path)
     assert.equal(response.status, 200)

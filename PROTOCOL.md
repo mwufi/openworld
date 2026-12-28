@@ -100,10 +100,12 @@ The camera pans from `start`. Include an entrance like `#pier` to look into the 
 
 ## Connect an engine
 
-Copy [door.js](sdk/door.js), [geometry.js](sdk/geometry.js) and the [MIT notice](sdk/LICENSE) together. There are no package dependencies. If you use the [JavaScript and TypeScript package](sdk/), change the import below to `'@mwufi/door'`. Create the adapter while loading the runtime, before the iframe load event. Call `ready` once your renderer can answer. Use your own movement and rendering functions in this loop.
+The example runs in `play/main.js`. Put [door.js](sdk/door.js) and [geometry.js](sdk/geometry.js) in an `sdk/` folder next to `play/` and keep the [MIT notice](sdk/LICENSE). The starter already includes these files. If you use the [JavaScript and TypeScript package](sdk/), change the import below to `'@mwufi/door'`.
+
+Create the adapter before the iframe load event. Call `ready` once your renderer can draw. Use your own movement and rendering functions in this loop.
 
 ```js
-import { createDoor } from './sdk/door.js'
+import { createDoor } from '../sdk/door.js'
 
 const door = createDoor()
 door.ready({ engine: 'My engine', action: 'Jump' })
