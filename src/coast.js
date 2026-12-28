@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { beaconArt } from './beacon-art.js'
 import { buildLighthouse, makeLift } from './lighthouse.js'
 import { landing } from './lighthouse-route.js'
 import { buildHarbor } from './harbor.js'
@@ -101,7 +102,8 @@ export function coast(canvas, secondArch = false) {
     obj.rotation.y = rand() * tau
     return obj
   }
-  scene.add(new T.HemisphereLight(0xfff9ed, 0xf3ac8d, 1.7))
+  const ambient = new T.HemisphereLight(0xfff9ed, 0xf3ac8d, 1.7)
+  scene.add(ambient)
   const sun = new T.DirectionalLight(0xfff1d2, 2.0)
   sun.position.set(8, 13, 5)
   sun.target.position.set(0, 0, 2)
@@ -127,6 +129,7 @@ export function coast(canvas, secondArch = false) {
     new T.SphereGeometry(230, 36, 24),
     new T.ShaderMaterial({
       side: T.BackSide,
+      uniforms: { dusk: { value: 0 } },
       depthWrite: false,
       vertexShader: `
       varying vec3 dir;
@@ -134,11 +137,21 @@ export function coast(canvas, secondArch = false) {
     `,
       fragmentShader: `
       varying vec3 dir;
+      uniform float dusk;
       void main(){
         vec3 v = normalize(dir);
         vec3 c = mix(vec3(1.,.923,.757), vec3(.47,.851,.97), smoothstep(-.11,.23,v.y));
         c = mix(c, vec3(.085,.512,.92), smoothstep(.12,.75,v.y));
         c += vec3(.26,.118,.01)*pow(max(0.,dot(v,normalize(vec3(.92,.46,-.48)))),6.);
+        if (dusk > 0.) {
+          vec3 horizon = mix(vec3(1.,.54,.28), vec3(.91,.29,.47), smoothstep(.01,.24,v.y));
+          vec3 evening = mix(horizon,vec3(.26,.14,.53),smoothstep(.12,.54,v.y));
+          evening = mix(evening,vec3(.06,.055,.19),smoothstep(.44,.92,v.y));
+          float sun = distance(v,normalize(vec3(.375,.165,-.86)));
+          evening += vec3(.55,.41,.03)*exp(-sun*5.5);
+          evening = mix(evening,vec3(1.,.97,.64),1.-smoothstep(.083,.087,sun));
+          c=mix(c,evening,dusk);
+        }
         gl_FragColor = vec4(c,1.);
       }`,
     }),
@@ -578,6 +591,7 @@ export function coast(canvas, secondArch = false) {
   const showOpenings = secondArch && openings(scene, plan)
   const elevator = secondArch && makeLift(bake)
   if (elevator) scene.add(elevator)
+  const lights = secondArch && beaconArt(scene, sky, sea, sun, ambient)
   let blueprint = false
   const dust = new Float32Array(72 * 3)
   const motes = new T.BufferGeometry()
@@ -614,8 +628,20 @@ export function coast(canvas, secondArch = false) {
     resize(w, h) {
       renderer.setSize(w, h, false)
     },
-    render(t, { bounds = null, preview = false, garden = false, sunset = false, liftY = landing } = {}) {
+    render(
+      t,
+      {
+        bounds = null,
+        preview = false,
+        garden = false,
+        sunset = false,
+        liftY = landing,
+        found = 0,
+        dusk = 0,
+      } = {},
+    ) {
       if (elevator) elevator.position.y = liftY
+      if (lights) lights(t, camera.position, found, dusk, preview)
       const portal = sunset && camera.getWorldDirection(forward).z > 0 ? 12 : garden ? 0 : null
       if (showOpenings) showOpenings(blueprint, garden, sunset)
       const near = preview ? (camera.position.z < 6 ? 0 : 12) : null

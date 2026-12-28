@@ -10,5 +10,18 @@
   svg{fill:none;stroke:currentColor}
 </style>
 <main id="stage"><canvas></canvas></main>
+<aside id="voyage" hidden>
+  <svg viewBox="-32 -32 64 64" aria-hidden="true">
+    <circle r="28" fill="#113d59" stroke="#eeb858" stroke-width="2.5"/>
+    <circle r="23" stroke="#a2e5ed" opacity=".72" stroke-dasharray="1.4 4.62"/>
+    <g id="needle" stroke="none">
+      <path d="M0-23 9 7 0 2-9 7Z" fill="#ffd062"/>
+      <path d="M0-23V2L-9 7Z" fill="#fff2bc"/>
+      <path d="M0 23 5 9 0 6-5 9Z" fill="#8de2ee"/>
+      <circle r="3" fill="#123851" stroke="#fff2bc" stroke-width="1.6"/>
+    </g>
+  </svg>
+  <div><span id="progress"></span><strong id="waypoint"></strong></div>
+</aside>
 <script type="module" src="./world-peer.js"></script>
 </html>

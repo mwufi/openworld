@@ -19,8 +19,10 @@ Open [Door](http://localhost:8080/) in a browser with WebGL 2. The [developer si
 | Start anywhere | E | V | Try this |
 | --- | --- | --- | --- |
 | [Sky Garden](http://localhost:8081/) · Godot | Crystal rain | Pinball table | Fly with Space and descend with Shift. Pick up the star on the way out. |
-| [Azure Coast](http://localhost:8082/) · Three.js | Blueprint | Travel pass | Look through the arch while holding the pass. The other game stays in color. |
+| [Azure Coast](http://localhost:8082/) · Three.js | Blueprint or lift | Travel pass | Find two prisms and ride up to the lighthouse gallery. |
 | [Neon Rally](http://localhost:8083/) · Canvas 2D | Boost | Top runs | Collect gold gems and dodge barriers. Finish the race for a cup. |
+
+To explore Azure Coast, start on its site or turn left halfway between the arches as you arrive from the garden. Follow the blue tiles to the harbor. Walk up to the prisms on the pier and at the market clock. Follow the compass past the café, cross the bridge and press **E** on the lift to light the beacon at sunset. Step back onto the lift and press **E** to ride down. Your prism and beacon progress saves in this game. The lighthouse keepsake appears in your bag.
 
 **L** opens the address bar. **H** shows controls. **R** restarts the current game. **I** shows the frame rate. On a phone, use the stick to move and drag the view to look around.
 
@@ -76,6 +78,7 @@ npm run test:network
 npm run test:occlusion
 npm run test:links
 npm run test:guide
+npm run test:coast
 npm run test:identity
 npm run test:login
 npm run test:party

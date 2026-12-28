@@ -1,0 +1,65 @@
+#voyage {
+  position: fixed;
+  right: clamp(14px, 2vw, 30px);
+  top: 83px;
+  padding: 8px 18px 8px 9px;
+  pointer-events: none;
+  color: #fcf2db;
+  background: linear-gradient(112deg, #102e4af0, #123853ee);
+  box-shadow:
+    0 5px 22px #2b243b38,
+    inset 0 0 0 1px #ffda8666;
+  border-radius: 36px 16px 16px 36px;
+  font:
+    800 16px/1.35 'Manrope Variable',
+    sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#voyage[hidden] {
+  display: none;
+}
+#voyage svg {
+  width: 53px;
+  height: 53px;
+}
+#needle {
+  transform-origin: 0 0;
+}
+#progress {
+  display: block;
+  margin-bottom: 2px;
+  font:
+    500 12px/1.3 'IBM Plex Mono',
+    monospace;
+  color: #ffda86;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+#waypoint {
+  display: block;
+  letter-spacing: -0.025em;
+}
+@media (max-width: 640px), (max-height: 480px) {
+  #voyage {
+    top: 103px;
+    right: 10px;
+    padding: 6px 13px 6px 6px;
+    gap: 6px;
+    font-size: 13px;
+    border-radius: 28px 13px 13px 28px;
+  }
+  #progress {
+    font-size: 10px;
+  }
+  #voyage svg {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (max-height: 480px) {
+  #voyage {
+    top: 64px;
+  }
+}

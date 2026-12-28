@@ -1,7 +1,7 @@
 import { createDoor } from '../../sdk/door.js'
 import { clamp } from '../../sdk/geometry.js'
 import { coast } from '../../src/coast.js'
-import { walkCoast } from '../../src/coast-route.js'
+import { voyage } from './voyage.js'
 import { previewNear } from '../../src/visibility.js'
 import { createExhibit } from '../../src/css-exhibit.js'
 import '../../sdk/fonts.css'
@@ -10,6 +10,8 @@ const door = createDoor()
 const canvas = document.querySelector('canvas')
 const scene = coast(canvas, true)
 const pass = createExhibit(true)
+const journey = voyage(door, scene)
+let dusk = 0
 let previous = '',
   scale = 1,
   motionScale = 1,
@@ -59,21 +61,16 @@ door.on('reset', () => {
   if (scene.blueprint) scene.toggleBlueprint()
 })
 let last = performance.now()
-function move(p, dt) {
-  if (door.action) {
-    door.action = false
-    if (scene.toggleBlueprint())
-      door.collect({ id: 'blueprint', icon: 'wave', name: 'Coastal blueprint' }).catch(() => {})
-  }
-  return walkCoast(p, door.axes, dt, door.open)
-}
 function render(now) {
   requestAnimationFrame(render)
   const dt = clamp((now - last) / 1000, 0, 0.1)
   last = now
   if (!door.visible) return
-  const pose = door.active && !door.paused ? move(door.pose, dt) : door.pose
+  const pose = door.active && !door.paused ? journey.move(door.pose, dt) : door.pose
   const { x, y, z, yaw, pitch, fov } = pose
+  journey.display(pose, now)
+  if (!journey.lit) dusk = 0
+  else if (!door.paused) dusk = journey.reducedMotion ? 1 : Math.min(1, dusk + dt / 2.5)
   const camera = scene.camera
   camera.position.set(x, y, z)
   camera.rotation.set(pitch, yaw, 0, 'YXZ')
@@ -82,25 +79,57 @@ function render(now) {
   camera.updateProjectionMatrix()
   const garden = door.hasView('garden'),
     sunset = door.hasView('sunset')
-  const key = [x, y, z, yaw, pitch, fov, camera.aspect, scene.blueprint, garden, sunset, door.active].join()
+  const key = [
+    x,
+    y,
+    z,
+    yaw,
+    pitch,
+    fov,
+    camera.aspect,
+    scene.blueprint,
+    garden,
+    sunset,
+    door.active,
+    journey.found,
+    journey.height,
+    dusk,
+  ].join()
   // When the opening fills the screen, keep the CSS3D pass in front.
   // Only the village canvas can be skipped.
   const covered = door.occluded && (garden || sunset)
   if (canvas.hidden !== covered) canvas.hidden = covered
   // Birds and drifting specks live at the garden end. The sunset end
   // and the blueprint are static when the player isn't moving.
-  const animated = !scene.blueprint && Math.cos(yaw) > -0.4 && !door.paused
+  const harbor = door.active && (x > 5 || z > 16)
+  const animated =
+    !scene.blueprint &&
+    !journey.reducedMotion &&
+    !door.paused &&
+    (Math.cos(yaw) > -0.4 || (harbor && (journey.found !== 3 || journey.lit)))
   const redraw = !covered && budget(previous !== key, now, dt)
   if (
     !covered &&
     (redraw || previous !== key || (animated && now - lastPreview > (door.active ? 60 : 220)))
   ) {
-    scene.render(now / 1000, { bounds: door.bounds, preview: !door.active, garden, sunset })
+    scene.render(journey.reducedMotion ? 2 : now / 1000, {
+      bounds: door.bounds,
+      preview: !door.active,
+      garden,
+      sunset,
+      found: journey.found,
+      liftY: journey.height,
+      dusk,
+    })
     previous = key
     lastPreview = now
   }
   pass.draw(camera, door.active && door.inspect)
-  door.present(pose, scene.blueprint ? scene.stats.lines.toLocaleString('en-US') + ' ink lines' : '')
+  door.present(
+    pose,
+    scene.blueprint ? scene.stats.lines.toLocaleString('en-US') + ' ink lines' : '',
+    journey.action(pose),
+  )
 }
 let lastPreview = 0
 door.ready({
@@ -108,6 +137,6 @@ door.ready({
   composite: 'cutout',
   action: 'Blueprint',
   inspect: 'Travel pass',
-  hint: 'Follow the blue tiles to the harbor or walk through the arches.',
+  hint: 'Follow the blue tiles and find two prisms to light the lighthouse.',
 })
 requestAnimationFrame(render)
