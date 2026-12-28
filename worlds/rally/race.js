@@ -80,7 +80,7 @@ function hud() {
   label(
     $('hint'),
     back
-      ? 'RETURN TO COAST'
+      ? 'PIT EXIT'
       : game.turbo
         ? 'BOOST!'
         : game.crash
