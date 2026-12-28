@@ -26,6 +26,7 @@ on:
       - tests/device.mjs
       - tests/workshop.mjs
       - tests/market.mjs
+      - tests/export.mjs
       - tools/build-workshop.mjs
       - tools/check-workshop.mjs
       - workshop/**

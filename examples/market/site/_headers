@@ -1,0 +1,9 @@
+/.well-known/door.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/preview/*
+  Access-Control-Allow-Origin: *
+
+/index.html
+  Content-Security-Policy: frame-ancestors 'none'

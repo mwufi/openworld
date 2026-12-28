@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { send } from './service.js'
@@ -34,6 +34,8 @@ export function editor(dir, repo, settings) {
     css: read('editor.css'),
     license: read('licenses.txt'),
   }
+  const zipPath = join(dir, 'editor/game-template.zip')
+  const template = existsSync(zipPath) && readFileSync(zipPath)
   const mime = {
     '/editor.js': ['js', 'text/javascript'],
     '/editor.css': ['css', 'text/css'],
@@ -46,7 +48,9 @@ export function editor(dir, repo, settings) {
       'Content-Security-Policy',
       "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'",
     )
-    if (path === '/settings.json') return send(req, res, 200, settings)
+    if (template && path === '/game-template.zip')
+      return send(req, res, 200, template, 'application/zip', true)
+    if (path === '/settings.json') return send(req, res, 200, { ...settings, exportGame: !!template })
     if (Object.hasOwn(mime, path)) {
       const [name, type] = mime[path]
       return send(req, res, 200, files[name], type + '; charset=utf-8', true)

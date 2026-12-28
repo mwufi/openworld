@@ -43,6 +43,14 @@ The market includes local models and an optional sign. Your scene supplies light
 - **A new kit** starts from [kit.json](../examples/market/kit.json) and [layout.json](../examples/market/layout.json). Use `{ "name": "Harbor", "kit": …, "layout": …, "assets": {} }` in **My projects → Import a district**. The editor and preview show generic pieces with their true footprints. Pass a local `factories` map to `createDistrict`. Only Night Market comes with a hosted, walkable sample.
 - **A separate game** needs only a public link. Attach [`linkZone`](../sdk/three.js) to a mesh or use [Doorway v2](../PROTOCOL.md) for a live view and a walkable return.
 
+## Give your market its own URL
+
+Choose **Use in a game → Export playable site** on a Night Market release. The zip contains a complete game, a guest viewer, your approved layout and sign, and preview media. It keeps running after Workshop goes away. No project keys, proposal notes or account details go into the export.
+
+Leave the exit blank to accept incoming travelers. Or paste a friend's public game URL, including an optional entrance like `#pier`. Choose **Walk through** for Doorway v2 or **Ask before opening a web page** for an ordinary site. A quick local test is `http://localhost:8083/#start` with Rally running. Replace local destinations before publishing.
+
+Unzip it and run `node serve.mjs` with Node 24. Open [localhost:8090](http://localhost:8090/) directly or paste its URL into [Door](http://localhost:8080/). The [included guide](../examples/market/site/README.md) explains static hosting. Keep the hidden `.well-known` directory. Each export is a snapshot. Export again after publishing changes, or use the game kit if you want updates on startup.
+
 ## Work with a coding agent
 
 Use Node 24 in the checkout. The command needs no package install. Keep the owner directory outside the game and outside the agent's checkout. An operator of a [hosted Workshop](HOSTING.md) can issue a link that lets a friend start their own project.

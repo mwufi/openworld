@@ -47,6 +47,8 @@ scene.add(await createDistrict())
 
 The game checks for approved changes at startup and falls back to its bundled release. The kit also includes an offline 3D preview and [Unreal Data Table rows](examples/market/#prepare-rows-for-unreal). For custom pieces, publishing from an agent, storage, backups and versioning, see [Workshop](workshop/) and its [open HTTP contract](workshop/PROTOCOL.md). Only need the editor and the market? Start `docker compose up --build --wait workshop`. Add `rally` to race through the exit.
 
+Want to send friends a game of their own? Choose **Export playable site** for a complete static Night Market with an optional exit to a URL you choose. [Run it locally or host it independently](workshop/#give-your-market-its-own-url).
+
 ## Take something with you
 
 After picking up the garden star, open **B** to check your keepsakes. In Rally, press **B** and choose **Review sharing**. Check **See all my keepsakes** and save. The star appears on the car. Revoke access and it disappears. Rally decides what the star does. The player’s ability to fly stays in the garden.

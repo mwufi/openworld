@@ -22,6 +22,7 @@ import { api, id, url, endpoint, invitation, forgetInvite, projects, remember, p
 import { creatorPass, clearPass } from './client.js'
 import { checkPlot, unrealRows } from '../../sdk/plot.js'
 import { isMarket } from '../../examples/market/draw.js'
+import { exportGame } from './export.js'
 
 const inline = $('snapshot')
 let scene, config, role, token, board, access, roleNotice, pass
@@ -442,6 +443,11 @@ function openProjects() {
 function movie() {
   return link('See poster', url + '/poster.png', 'picture')
 }
+function siteExport() {
+  return config.exportGame && isMarket(scene.kit)
+    ? [button('Export playable site', 'globe', () => exportGame(scene, endpoint, config.video))]
+    : []
+}
 function connect() {
   const version = url + '/revisions/' + scene.revision
   const kit = el('a', 'primary', icon('export'), 'Download game kit')
@@ -518,6 +524,7 @@ function connect() {
       ? [el('p', 'callout', 'Your edits are still a draft. Publish or save a copy to include them.')]
       : []),
     kit,
+    ...siteExport(),
     tabs,
     panel,
     link('Integration guide', 'https://github.com/mwufi/openworld/tree/main/examples/market', 'out', 'quiet'),
@@ -897,6 +904,7 @@ async function share(initial) {
       p('Anyone with this link can open the published district. It includes no editing permissions.'),
       ...(loopback ? [el('p', 'callout', 'Local links work on this computer only.')] : []),
       box('Public game link', play() || location.origin + editURL(id)),
+      ...siteExport(),
     ),
   ]
   const tabs = el('div', 'chooser')

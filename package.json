@@ -35,7 +35,7 @@
     "test:device": "node --test tests/device.mjs",
     "test:workshop": "node --test tests/workshop.mjs",
     "test:creator": "node --test tests/creator.mjs",
-    "test:market": "node --test tests/market.mjs",
+    "test:market": "node --test --test-concurrency=1 tests/market.mjs tests/export.mjs",
     "bench": "node --test tests/performance.mjs"
   },
   "dependencies": {

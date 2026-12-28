@@ -46,7 +46,10 @@ test('hosted onboarding gives a new creator an independent project and portable 
   ])
   assert.match(started, /Door Workshop listening/)
   const settings = await fetch(origin + '/settings.json').then((r) => r.json())
-  assert.deepEqual(settings, { origin, game: null, local: false, video: false })
+  assert.equal(settings.game, null)
+  assert.equal(settings.local, false)
+  assert.equal(settings.video, false)
+  assert.equal(settings.origin, origin)
   const { stdout, stderr } = await promisify(execFile)(
     process.execPath,
     ['tools/workshop.mjs', 'invite-creator', join(dir, 'private')],

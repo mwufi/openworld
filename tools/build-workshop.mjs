@@ -1,4 +1,5 @@
-import { mkdir, copyFile, readFile, writeFile, cp, rm } from 'node:fs/promises'
+import { mkdir, copyFile, readFile, writeFile, cp, rm, readdir } from 'node:fs/promises'
+import { zipSync, strToU8 } from 'fflate'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 
@@ -25,7 +26,10 @@ await copyFile('workshop/site/index.html', out + '/editor/index.html')
 const licenses = await Promise.all(
   ['Manrope', 'Plex'].map((id) => readFile('docs/assets/' + id + '-LICENSE.txt', 'utf8')),
 )
-await writeFile(out + '/editor/licenses.txt', licenses.join('\n\n'))
+await writeFile(
+  out + '/editor/licenses.txt',
+  [...licenses, await readFile('node_modules/fflate/LICENSE', 'utf8')].join('\n\n'),
+)
 
 // Bundle the preview from the same source files we put in the download.
 // No game code from a project or submitted file runs during the build.
@@ -82,4 +86,16 @@ if (!process.argv.includes('--editor')) {
     ),
   )
   await writeFile(out + '/game-licenses.txt', [...licenses, ...code].join('\n\n'))
+  const files = { 'licenses.txt': strToU8([...licenses, ...code].join('\n\n')) }
+  for (const folder of ['viewer', 'play']) {
+    for (const file of await readdir(out + '/' + folder, { recursive: true, withFileTypes: true })) {
+      if (!file.isFile()) continue
+      const path = file.parentPath + '/' + file.name
+      const name = path.slice((out + '/' + folder + '/').length).replaceAll('\\', '/')
+      files[(folder === 'viewer' ? '' : 'play/') + name] = await readFile(path)
+    }
+  }
+  for (const name of ['serve.mjs', 'README.md', '_headers'])
+    files[name] = await readFile('examples/market/site/' + name)
+  await writeFile(out + '/editor/game-template.zip', zipSync(files))
 }
