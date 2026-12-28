@@ -3,8 +3,14 @@ import station from './kit.json' with { type: 'json' }
 // Both the browser and the server draw only game-owned, known pieces.
 // Unfamiliar kits get a scale model using the kit's actual footprints.
 export function isMarket(kit) {
-  return ['columns', 'rows', 'kit', 'plot', 'entry', 'exit', 'pieces'].every(
-    (k) => JSON.stringify(kit[k]) === JSON.stringify(station[k]),
+  return (
+    ['columns', 'rows', 'kit', 'plot', 'meters', 'budget', 'entry', 'exit', 'reserved'].every(
+      (k) => JSON.stringify(kit[k]) === JSON.stringify(station[k]),
+    ) &&
+    kit.pieces.length === station.pieces.length &&
+    station.pieces.every((piece) =>
+      kit.pieces.some((other) => Object.keys(piece).every((k) => other[k] === piece[k])),
+    )
   )
 }
 
