@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
 import { webAddress } from '../sdk/links.js'
 import { checkPlot, unrealRows } from '../sdk/plot.js'
 import { protocol, matches } from './repository.js'
 import { Problem, fail, only } from './validation.js'
+import { openAPI, instructions } from './contract.js'
 
 const maxBody = 384 * 1024
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -213,16 +215,30 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
   if (adminKey && !/^[a-zA-Z0-9_-]{32,192}$/.test(adminKey))
     throw Error('Use a long random Workshop operator key.')
   const admin = adminKey && hash(adminKey)
+  const developer = new Map([
+    [
+      '/openapi.json',
+      [Buffer.from(JSON.stringify(openAPI(origin, { local: allowLocal }))), 'application/json'],
+    ],
+    ['/llms.txt', [instructions(origin), 'text/plain; charset=utf-8']],
+  ])
+  for (const name of ['geometry', 'links', 'workshop', 'door', 'plot', 'arch', 'three']) {
+    developer.set('/sdk/' + name + '.js', [
+      readFileSync(new URL('../sdk/' + name + '.js', import.meta.url)),
+      'text/javascript; charset=utf-8',
+    ])
+  }
   return httpServer(async (req, res) => {
     if (req.headers.host !== base.host) fail(421, 'host', 'Open the configured Workshop origin.')
     const verb = req.method
     const key = /^Bearer ([\w-]{32,192})$/.exec(req.headers.authorization ?? '')?.[1]
     const { pathname, search } = new URL(req.url, base)
     if (!req.url.startsWith('/') || req.url.startsWith('//')) missing()
-    if (pathname === '/.well-known/door-workshop.json') {
+    if (developer.has(pathname) || pathname === '/.well-known/door-workshop.json') {
       cors(res)
       if (verb === 'OPTIONS') return res.writeHead(204).end()
       if (!['GET', 'HEAD'].includes(verb)) method()
+      if (developer.has(pathname)) return send(req, res, 200, ...developer.get(pathname), true)
       return send(
         req,
         res,
@@ -230,6 +246,8 @@ export function service({ repo, origin, allowLocal = false, adminKey = '', media
         {
           protocol,
           origin,
+          openapi: '/openapi.json',
+          agents: '/llms.txt',
           projects: '/v1/projects',
           sample: '/v1/projects/market',
           creation: allowLocal ? 'local' : admin ? 'operator' : 'closed',

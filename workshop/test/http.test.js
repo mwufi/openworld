@@ -33,7 +33,10 @@ async function serve(t, options = {}) {
     let text = ''
     for await (const chunk of res) text += chunk
     assert.equal(res.statusCode, status, method + ' ' + path + ' ' + text.slice(0, 160))
-    return { headers: res.headers, body: text ? JSON.parse(text) : null }
+    return {
+      headers: res.headers,
+      body: text && res.headers['content-type'] === 'application/json' ? JSON.parse(text) : text || null,
+    }
   }
 }
 const post = (body, bearer = operator, headers) => ({ method: 'POST', body, bearer, headers })
@@ -142,4 +145,46 @@ test('creator links start one project and never grant operator, publishing or re
   await call(start + '/' + third.id, { method: 'DELETE', bearer: b.ownerKey }, 403)
   await call(start + '/' + third.id, { method: 'DELETE', bearer: operator })
   await call(path, post({}, third.key), 403)
+})
+
+test('the public API description resolves every schema, path parameter and credential without serving keys', async (t) => {
+  const call = await serve(t)
+  const { body: meta } = await call('/.well-known/door-workshop.json')
+  const { body: api } = await call(meta.openapi)
+  assert.equal(api.openapi, '3.1.0')
+  assert.equal(api.servers[0].url, meta.origin)
+  assert.ok(!JSON.stringify(api).includes(operator))
+  const ids = new Set()
+  function visit(value) {
+    if (!value || typeof value !== 'object') return
+    if (value.$ref)
+      assert.ok(
+        value.$ref
+          .slice(2)
+          .split('/')
+          .reduce((part, key) => part[key], api),
+      )
+    for (const field of Object.values(value)) visit(field)
+  }
+  visit(api)
+  for (const [path, item] of Object.entries(api.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      assert.ok(!ids.has(op.operationId))
+      ids.add(op.operationId)
+      if (method === 'post') assert.ok(op.requestBody)
+      assert.deepEqual(
+        op.parameters.map((p) => p.name),
+        [...path.matchAll(/\{(\w+)\}/g)].map((m) => m[1]),
+      )
+      for (const param of op.parameters) assert.ok(param.schema)
+      for (const auth of op.security)
+        for (const key of Object.keys(auth)) assert.ok(api.components.securitySchemes[key])
+    }
+  }
+  assert.equal(ids.size, 31)
+  assert.match((await call(meta.agents)).body, /https:\/\/workshop.example\/openapi.json/)
+  const sdk = await call('/sdk/workshop.js')
+  assert.match(sdk.body, /export async function loadDistrict/)
+  assert.equal(sdk.headers['access-control-allow-origin'], '*')
+  await call('/sdk/repository.js', {}, 404)
 })
