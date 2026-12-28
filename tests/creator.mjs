@@ -5,34 +5,48 @@ import { createServer } from 'node:http'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { once } from 'node:events'
 import { launch } from './web.mjs'
-import { editor } from '../workshop/site.js'
-import { Repository } from '../workshop/repository.js'
-import { service } from '../workshop/service.js'
 
 test('hosted onboarding gives a new creator an independent project and portable owner key', async (t) => {
-  const repo = new Repository(':memory:')
   const adminKey = randomBytes(32).toString('base64url')
   const dir = await mkdtemp(join(tmpdir(), 'door-invite-'))
   const paths = []
-  let app
-  const server = createServer((req, res) => {
-    paths.push(req.url)
-    app.emit('request', req, res)
+  const socket = createServer()
+  socket.listen(0, '127.0.0.1')
+  await once(socket, 'listening')
+  const port = socket.address().port
+  const origin = 'http://127.0.0.1:' + port
+  await new Promise((resolve) => socket.close(resolve))
+  const server = spawn(process.execPath, ['workshop/server.js'], {
+    env: {
+      PATH: process.env.PATH,
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      WORKSHOP_ORIGIN: origin,
+      WORKSHOP_ADMIN_KEY: adminKey,
+      MARKET_ORIGIN: '',
+      WORKSHOP_DEMO: '0',
+      WORKSHOP_VIDEO: '0',
+      DOOR_DATA: dir,
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
+  const stopped = once(server, 'exit')
   t.after(async () => {
-    server.close()
-    repo.close()
+    server.kill('SIGTERM')
+    await stopped
     await rm(dir, { recursive: true, force: true })
   })
-  const origin = 'http://127.0.0.1:' + server.address().port
-  const site = editor('dist/workshop', repo, { origin, local: false, video: false })
-  app = service({ repo, origin, site, adminKey })
+  const started = await Promise.race([
+    once(server.stdout, 'data').then(([line]) => line.toString()),
+    stopped.then(() => ''),
+  ])
+  assert.match(started, /Door Workshop listening/)
+  const settings = await fetch(origin + '/settings.json').then((r) => r.json())
+  assert.deepEqual(settings, { origin, game: null, local: false, video: false })
   const { stdout, stderr } = await promisify(execFile)(
     process.execPath,
     ['tools/workshop.mjs', 'invite-creator', join(dir, 'private')],
@@ -49,6 +63,7 @@ test('hosted onboarding gives a new creator an independent project and portable 
   const browser = await launch(t, { webgl: false })
   const tab = async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    page.on('request', (req) => paths.push(req.url()))
     page.setDefaultTimeout(10000)
     return page
   }

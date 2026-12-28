@@ -29,17 +29,17 @@ const server = service({
   allowLocal: local,
   adminKey: env.WORKSHOP_ADMIN_KEY,
 })
-const game =
-  env.MARKET_ORIGIN &&
-  gameServer({
-    origin: env.MARKET_ORIGIN,
-    provider: origin,
-    viewer: env.BROWSER_ORIGIN || 'http://localhost:8080',
-    rally: env.RALLY_ORIGIN || 'http://localhost:8083',
-    dir: dist,
-    repo,
-    media,
-  })
+const game = env.MARKET_ORIGIN
+  ? gameServer({
+      origin: env.MARKET_ORIGIN,
+      provider: origin,
+      viewer: env.BROWSER_ORIGIN || 'http://localhost:8080',
+      rally: env.RALLY_ORIGIN || 'http://localhost:8083',
+      dir: dist,
+      repo,
+      media,
+    })
+  : null
 game?.listen(Number(env.MARKET_PORT || 8088), host, () =>
   console.log('Night Market listening at ' + env.MARKET_ORIGIN),
 )
