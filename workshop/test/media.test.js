@@ -110,6 +110,67 @@ test('deletion blocks pending previews and keeps an unfinished upload tracked fo
   assert.equal(repo.one('SELECT count(*) AS n FROM media').n, 0)
 })
 
+function rebuilds(t, ...images) {
+  const stored = new Map()
+  const objects = {
+    get: () => null,
+    put: (_, hash, bytes) => stored.set(hash, bytes.toString()),
+    remove: (_, hash) => stored.delete(hash),
+  }
+  const state = previews(t, objects, () => Buffer.from(images.shift()))
+  return { ...state, objects, stored }
+}
+
+test('a failed cache read keeps the replaced object tracked across cleanup retries', async (t) => {
+  const { repo, media, scene, objects, stored, remove } = rebuilds(t, 'old', 'new')
+  await media.get(scene, 'poster.png')
+  objects.get = () => {
+    throw Error('Temporary read error')
+  }
+  await media.get(scene, 'poster.png')
+  assert.deepEqual([...stored.values()], ['old', 'new'])
+  const offline = new Media(repo, {
+    remove() {
+      throw Error('Temporary deletion error')
+    },
+  })
+  await assert.rejects(offline.purge(), AggregateError)
+  const restarted = new Media(repo, objects)
+  await restarted.purge()
+  assert.deepEqual([...stored.values()], ['new'])
+  remove()
+  await restarted.purge()
+  assert.equal(stored.size, 0)
+})
+
+test('another file can keep using a replaced preview until its own replacement', async (t) => {
+  const { media, scene, stored } = rebuilds(t, 'shared', 'shared', 'poster', 'sign')
+  await media.get(scene, 'poster.png')
+  await media.get(scene, 'assets/sign.png')
+  await media.get(scene, 'poster.png')
+  await media.purge()
+  assert.deepEqual([...stored.values()], ['shared', 'poster'])
+  await media.get(scene, 'assets/sign.png')
+  await media.purge()
+  assert.deepEqual([...stored.values()], ['poster', 'sign'])
+})
+
+test('a new render can reuse bytes while cleanup is removing the same hash', async (t) => {
+  const { media, scene, objects, stored } = rebuilds(t, 'old', 'new', 'old')
+  await media.get(scene, 'poster.png')
+  await media.get(scene, 'poster.png')
+  const finish = Promise.withResolvers()
+  objects.remove = async (_, hash) => {
+    await finish.promise
+    stored.delete(hash)
+  }
+  const purge = media.purge()
+  const pending = media.get(scene, 'assets/sign.png')
+  finish.resolve()
+  await Promise.all([purge, pending])
+  assert.deepEqual([...stored.values()], ['new', 'old'])
+})
+
 test('one version renders once, supports seeking and can be removed from storage', async (t) => {
   let renders = 0
   const {

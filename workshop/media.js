@@ -10,11 +10,20 @@ export class Media {
     Object.assign(this, { repo, store, video, draw })
     this.jobs = new Map()
     this.movies = Promise.resolve()
+    // A rebuild can produce different bytes. Record the old hash in the
+    // same SQLite statement that replaces it, even on an existing database.
     repo.db.exec(`CREATE TABLE IF NOT EXISTS media (
       project TEXT NOT NULL, revision INTEGER NOT NULL, file TEXT NOT NULL,
       renderer INTEGER NOT NULL, hash TEXT NOT NULL,
       PRIMARY KEY(project,revision,file,renderer)
-    ) STRICT;`)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS retired_media (
+      project TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(project,hash)
+    ) STRICT;
+    CREATE TRIGGER IF NOT EXISTS retire_media AFTER UPDATE OF hash ON media
+    WHEN OLD.hash <> NEW.hash BEGIN
+      INSERT INTO retired_media VALUES (OLD.project, OLD.hash) ON CONFLICT DO NOTHING;
+    END;`)
   }
   offersVideo(scene) {
     return this.video && canFilm(scene)
@@ -66,7 +75,18 @@ export class Media {
     this.repo.project(id)
     if (bytes.length > maxBytes) fail(413, 'size', 'This preview is too large.')
     const hash = digest(bytes)
-    this.repo.run('INSERT OR REPLACE INTO media VALUES (?,?,?,?,?)', ...key, hash)
+    // A sweep may have started removing these same bytes before this job
+    // began. Let that deletion settle before writing the new copy.
+    if (this.removing?.id === id && this.removing.hash === hash) {
+      await Promise.allSettled([this.removing.job])
+      this.repo.project(id)
+    }
+    this.repo.run(
+      `INSERT INTO media VALUES (?,?,?,?,?)
+      ON CONFLICT(project,revision,file,renderer) DO UPDATE SET hash=excluded.hash`,
+      ...key,
+      hash,
+    )
     try {
       await this.store.put(id, hash, bytes, type)
     } catch {
@@ -85,8 +105,9 @@ export class Media {
   async sweep() {
     const failures = []
     const keys = this.repo.all(
-      `SELECT DISTINCT project,hash FROM media
-      WHERE NOT EXISTS (SELECT 1 FROM projects WHERE id=media.project) OR renderer<>?`,
+      `SELECT project,hash FROM media
+      WHERE NOT EXISTS (SELECT 1 FROM projects WHERE id=media.project) OR renderer<>?
+      UNION SELECT project,hash FROM retired_media`,
       renderer,
     )
     for (const { project: id, hash } of keys) {
@@ -100,10 +121,13 @@ export class Media {
       )
       if (!live) {
         try {
-          await this.store.remove(id, hash)
+          this.removing = { id, hash, job: this.store.remove(id, hash) }
+          await this.removing.job
         } catch (error) {
           failures.push(error)
           continue
+        } finally {
+          this.removing = undefined
         }
       }
       this.repo.run(
@@ -113,6 +137,7 @@ export class Media {
         hash,
         renderer,
       )
+      this.repo.run('DELETE FROM retired_media WHERE project=? AND hash=?', id, hash)
     }
     if (failures.length) {
       const count = failures.length
