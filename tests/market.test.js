@@ -13,6 +13,10 @@ test('the playable market uses the same path and solid objects as the proposed l
   const start = { x: 6, y: 1.6, z: 10, yaw: 0 }
   const axes = { forward: 1, side: 0 }
   const open = () => true
+  const insideNewTree = { ...start, z: 6 }
+  const safe = walk(insideNewTree, axes, 0, blocks, open)
+  assert.equal(safe.z, 10.6)
+  assert.ok(walk(safe, axes, 0.1, blocks, open).z < safe.z)
   assert.ok(walk(start, axes, 4, blocks, open).z > 7)
   let p = start
   for (const [x, z] of route.slice(1)) {

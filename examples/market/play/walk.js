@@ -19,6 +19,12 @@ export function walk(pose, { forward, side }, dt, blocks, open) {
   let { x, z } = pose
   const solid = (x, z) =>
     blocks.some((b) => x > b.x0 - 0.22 && x < b.x1 + 0.22 && z > b.z0 - 0.22 && z < b.z1 + 0.22)
+  // History can restore a pose from an earlier release. A newly placed
+  // stall must never trap the player. Both entrance cells are reserved.
+  if (solid(x, z)) {
+    x = 6
+    z = z < 0 ? 0 : 10.6
+  }
   for (let i = 0; i < steps; i++) {
     let next = clamp(x + dx / steps, -0.75, 12.75)
     if ((z < -1.5 || z > 11.5) && Math.abs(x - 6) < 1.6) next = clamp(next, 4.45, 7.55)
