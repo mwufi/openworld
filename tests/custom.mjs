@@ -14,17 +14,31 @@ async function project(t, data) {
   page.setDefaultTimeout(35000)
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
-  const created = await page.request.post(editor + 'v1/projects', { data })
-  assert.equal(created.status(), 201)
-  const { id, ownerKey } = await created.json()
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  let id, ownerKey
+  if (data) {
+    const created = await page.request.post(editor + 'v1/projects', { data })
+    assert.equal(created.status(), 201)
+    ;({ id, ownerKey } = await created.json())
+    await page.goto(editor + 'p/' + id)
+  } else {
+    await page.goto(editor)
+    await click('My projects')
+    await click(sample.name)
+    await click('Create project')
+    await page.locator('#badge.owner').waitFor()
+    id = page.url().split('/').at(-1)
+    ownerKey = await page.evaluate(
+      (id) => JSON.parse(localStorage['door.workshop.owners.1'])[id].ownerKey,
+      id,
+    )
+  }
   const api = editor + 'v1/projects/' + id
   t.after(async () => {
     const gone = await fetch(api, { method: 'DELETE', headers: { Authorization: 'Bearer ' + ownerKey } })
     assert.ok(gone.ok)
     assert.deepEqual(errors, [])
   })
-  await page.goto(editor + 'p/' + id)
-  const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const play = page.getByRole('link', { name: 'Play live' })
   return { page, play, click, world: game + 'p/' + id + '/', api }
 }
@@ -33,7 +47,7 @@ test(
   'a custom kit can be exported and its live version connects to Rally in both directions',
   { timeout: 145000 },
   async (t) => {
-    const { page, play, click, world, api } = await project(t, sample)
+    const { page, play, click, world, api } = await project(t)
     await play.waitFor()
     assert.equal(await play.getAttribute('href'), world)
     await click('Use in a game')

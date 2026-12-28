@@ -24,7 +24,7 @@ import { checkPlot, unrealRows } from '../../sdk/plot.js'
 import { short } from '../../sdk/links.js'
 import { isMarket } from '../../examples/market/draw.js'
 import { plan } from '../../examples/market/plan.js'
-import { designDistrict } from './designer.js'
+import { designDistrict, templates } from './designer.js'
 import { exportGame } from './export.js'
 import { playtest } from './playtest.js'
 
@@ -511,7 +511,7 @@ function openProjects() {
     ...(canCreate()
       ? [
           button('New district', 'plus', () => designDistrict(newProject), 'primary'),
-          button('Create a market', 'blocks', () => newProject()),
+          templates(newProject),
           fileButton('Import a district', async (file) => {
             const data = JSON.parse(await file.text())
             check(data, data.kit)

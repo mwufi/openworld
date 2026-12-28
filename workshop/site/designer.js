@@ -1,5 +1,8 @@
 import './designer.css'
 import { drawDistrict } from '../../examples/market/draw.js'
+import kit from '../../examples/market/kit.json' with { type: 'json' }
+import layout from '../../examples/market/layout.json' with { type: 'json' }
+import heights from '../../examples/market/neon-heights.json' with { type: 'json' }
 import { checkPlot } from '../../sdk/plot.js'
 import { short } from '../../sdk/links.js'
 import { button, download, el, icon, modal, textField, tool } from './ui.js'
@@ -17,6 +20,21 @@ function canvas(width, height) {
   image.height = height
   image.setAttribute('aria-hidden', 'true')
   return image
+}
+
+export function templates(newProject) {
+  const choices = el('div', 'district-templates')
+  choices.setAttribute('role', 'group')
+  choices.setAttribute('aria-label', 'Start with a layout')
+  for (const sample of [{ name: 'Night Market', kit, layout }, heights]) {
+    const open = button(sample.name, null, () => newProject(sample === heights ? heights : undefined))
+    const image = canvas(360, 224)
+    const result = checkPlot(sample.kit, sample.layout)
+    drawDistrict(image.getContext('2d'), sample.kit, sample.layout.items, result, { detail: true })
+    open.prepend(image)
+    choices.append(open)
+  }
+  return choices
 }
 
 function plotID(name) {

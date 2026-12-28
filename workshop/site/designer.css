@@ -1,3 +1,21 @@
+.district-templates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.district-templates button {
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+  font-size: 14px;
+  padding: 0 0 9px;
+  background: radial-gradient(ellipse at 50% 75%, #583476, #211b40);
+}
+.district-templates canvas {
+  width: 100%;
+  max-height: 115px;
+  object-fit: contain;
+}
 #modal:has(.designer) {
   width: min(560px, 94vw);
   max-width: 94vw;
