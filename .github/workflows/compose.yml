@@ -23,6 +23,10 @@ on:
       - tests/party.mjs
       - tests/links.mjs
       - tests/device.mjs
+      - tests/workshop.mjs
+      - tests/market.mjs
+      - tools/build-workshop.mjs
+      - workshop/**
       - tests/guide.mjs
       - tests/coast.mjs
       - docs/**
@@ -64,6 +68,9 @@ jobs:
             curl -fsSI http://localhost:$port/.well-known/door.json | grep -i '^Access-Control-Allow-Origin: [*]'
           done
           curl -fsS http://localhost:8084/.well-known/door-provider.json | grep door-identity
+          curl -fsS http://localhost:8087/.well-known/door-workshop.json | grep door-workshop
+          curl -fsS http://localhost:8088/p/market/.well-known/door.json | grep webgl2
+          curl -fsS http://localhost:8087/v1/projects/market/tour.mp4 -o /dev/null
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: runner.arch == 'X64'
         with:
@@ -77,10 +84,15 @@ jobs:
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:identity
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:login
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:party
+      - name: Edit a district online and offline, publish and walk into Rally
+        if: runner.arch == 'X64'
+        run: |
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:workshop
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:market
       - name: Walk through three games and back without the provider
         if: runner.arch == 'X64'
         run: |
-          docker compose stop api
+          docker compose stop api workshop
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:network
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:occlusion
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:links

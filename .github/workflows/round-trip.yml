@@ -26,6 +26,12 @@ jobs:
       - run: npm test
       - name: Check the optional player service
         run: npm ci --prefix api && npm test --prefix api
+      - name: Check the publishing service, agent commands and video renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          npm ci --prefix workshop
+          npm test --prefix workshop
       - name: Install Godot and its web export templates
         run: |
           sh tools/install-godot.sh "$RUNNER_TEMP/bin"
@@ -51,10 +57,7 @@ jobs:
       - run: PREVIEWS=1 npm run test:browser
       - run: npm run test:offline
       - name: Record the round trip
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ffmpeg
-          npm run tour
+        run: npm run tour
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
