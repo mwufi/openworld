@@ -26,6 +26,8 @@ docker compose up --build --wait
 
 An offline file contains the public district and no credentials. A person who receives it can edit any part of the file. The owner imports, validates and reviews it as a new proposal. Use an online invite when you need the server to enforce a narrow edit permission. Only open HTML files from people you trust.
 
+If an invite expires during editing, choose **Download draft** or **Save proposal file** before closing the tab. Send that file privately to the owner. An owner who sees **Save earlier draft** after someone publishes can use the same **Review → Import proposal** flow. Importing a draft never publishes it.
+
 ## Review two builders’ work together
 
 Imagine your friend paints a sign while an agent moves a stall. After publishing the stall, open your friend's proposal and select **Combine with v8** if 8 is now live. Compare **Live** with **Combined**, try the result in 3D and decide whether to publish it. **View original proposal** returns to the file your friend submitted. An older offline proposal goes through the same checks when you import it.

@@ -69,13 +69,29 @@ function edited() {
   }
   update()
 }
-function exportDraft(data = board.draft) {
-  download('district-draft-v' + data.layout.base + '.json', {
-    name: scene.name,
-    kit: { ...scene.kit, revision: data.layout.base },
-    layout: data.layout,
-    assets: data.assets,
-  })
+function exportDraft(data = board.draft, note = '') {
+  const { layout } = data
+  const kit = { ...scene.kit, revision: layout.base }
+  check(data, kit)
+  if (scene.id === 'market') {
+    download('district-draft-v' + layout.base + '.json', { name: scene.name, kit, layout, assets: data.assets })
+    return
+  }
+  // Keep the original base and explicit texture removals for a later merge.
+  const proposal = {
+    protocol: 'door-proposal/1',
+    id: scene.id,
+    layout,
+    assets: editAssets(data),
+    note: note || 'Draft from version ' + layout.base,
+  }
+  const file = new Blob([JSON.stringify(proposal) + '\n'], { type: 'application/json' })
+  download('proposal-' + scene.id + '-v' + layout.base + '.json', file)
+  toast(
+    owner()
+      ? 'Saved locally. Choose Review → Import proposal to review this draft.'
+      : 'Saved locally. Share this file privately with the owner for review.',
+  )
 }
 function recoverDraft() {
   if (inline || !canEdit()) return
@@ -98,7 +114,9 @@ function recoverDraft() {
     p(
       'Your edits were based on version ' +
         data.layout.base +
-        '. Save a copy before starting on the current version.',
+        (owner()
+          ? '. Save the file, then choose Review → Import proposal to combine it with the live version.'
+          : '. Save a copy before starting on the current version.'),
     ),
     button(
       'Save earlier draft',
@@ -322,6 +340,8 @@ function update() {
   }
   if (canEdit()) {
     board.palette(panel)
+    if (role === 'invited' && isDirty)
+      panel.append(button('Download draft', 'export', () => exportDraft()))
     if (owner() && isDirty) {
       panel.append(
         button('Check my edits', 'check', submit, 'primary'),
@@ -654,10 +674,9 @@ function submit() {
       const body = { ...data, note: input.value.trim() }
       if (!body.note) throw Error('Describe your changes first.')
       if (inline) {
-        download('proposal-' + scene.id + '.json', { protocol: 'door-proposal/1', id: scene.id, ...body })
+        exportDraft(draft, body.note)
         leaving = true
         close()
-        toast('Send this proposal file back to the owner.')
         return
       }
       const created = await send('/proposals', body)
@@ -683,10 +702,18 @@ function submit() {
         ? 'Send the JSON file to the owner to review.'
         : owner()
           ? 'Check your draft alongside the live version before publishing.'
-          : 'Your invite covers one proposal. The owner can approve it or leave the district as it is.',
+          : 'You can send one proposal. If your invite has closed, save the file and share it privately with the owner.',
     ),
     node,
     share,
+    ...(role === 'invited'
+      ? [
+          button('Save proposal file', 'export', () => {
+            exportDraft(draft, input.value.trim())
+            close()
+          }),
+        ]
+      : []),
   )
   input.focus()
 }

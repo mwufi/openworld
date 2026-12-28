@@ -20,6 +20,12 @@ async function download(page, action) {
   return readFile(await (await pending).path())
 }
 
+function importProposal(page, buffer) {
+  return page
+    .locator('#panel input[type=file]')
+    .setInputFiles({ name: 'draft.json', mimeType: 'application/json', buffer })
+}
+
 async function setup(t, webgl = false) {
   const browser = await launch(t, { webgl })
   const errors = []
@@ -143,13 +149,9 @@ test('the portable editor makes no network requests and a file proposal is check
   assert.ok(!file.layout.items.some((item) => item.piece === 'tree' && item.x === 0 && item.z === 4))
   assert.ok(!proposal.includes(token))
   await click(owner, 'Review')
-  const transfer = (buffer) =>
-    owner
-      .locator('#panel input[type=file]')
-      .setInputFiles({ name: 'draft.json', mimeType: 'application/json', buffer })
-  await transfer(Buffer.from(JSON.stringify({ ...file, id: 'wrong' })))
+  await importProposal(owner, Buffer.from(JSON.stringify({ ...file, id: 'wrong' })))
   await owner.locator('#toast').filter({ hasText: 'this district' }).waitFor()
-  await transfer(proposal)
+  await importProposal(owner, proposal)
   await owner.getByText('Move the tree', { exact: true }).waitFor()
   await click(owner, 'Publish version 8')
   await owner.locator('#badge').filter({ hasText: 'v8' }).waitFor()
@@ -273,7 +275,7 @@ test('a public kit works in a separate Three.js project and its bundled preview 
 })
 
 test('unsent work survives reload and a different release cannot accidentally erase it', async (t) => {
-  const { owner, project, token } = await setup(t)
+  const { owner, project, token, errors } = await setup(t)
   const headers = { Authorization: 'Bearer ' + token }
   try {
     await owner.locator('[data-piece=lantern]').click()
@@ -284,9 +286,14 @@ test('unsent work survives reload and a different release cannot accidentally er
     await draft.waitFor()
     assert.match(await owner.locator('#summary').textContent(), /9 pieces/)
     const scene = await api(owner, project)
+    const savedBefore = await download(owner, () => click(owner, 'Download draft'))
     const change = await owner.request.post(project + '/proposals', {
       headers,
-      data: { layout: { ...scene.layout, items: [] }, note: 'Empty plaza' },
+      data: {
+        layout: { ...scene.layout, items: [] },
+        assets: { sign: { width: 1, height: 1, rgba: '/////w==' } },
+        note: 'Empty plaza',
+      },
     })
     const { id, base } = await change.json()
     await click(owner.locator('#tabs'), /^Review/)
@@ -301,10 +308,93 @@ test('unsent work survives reload and a different release cannot accidentally er
     assert.ok(res.ok())
     await owner.reload()
     const saved = await download(owner, () => click(owner, 'Save earlier draft'))
-    assert.equal(JSON.parse(saved).layout.items.length, 9)
+    assert.deepEqual(saved, savedBefore)
+    const proposal = JSON.parse(saved)
+    assert.equal(proposal.protocol, 'door-proposal/1')
+    assert.equal(proposal.id, scene.id)
+    assert.equal(proposal.layout.items.length, 9)
     assert.ok(!saved.includes(token))
     assert.match(await owner.locator('#summary').textContent(), /0 pieces/)
-    assert.equal((await api(owner, project)).revision, 8)
+    const live = await api(owner, project)
+    assert.equal(live.revision, 8)
+    await click(owner, 'Review')
+    await owner.getByText(/No proposals yet/).waitFor()
+    const broken = { ...proposal, assets: { sign: { width: 1, height: 1, rgba: '' } } }
+    await importProposal(owner, Buffer.from(JSON.stringify(broken)))
+    await owner.locator('#toast').filter({ hasText: /base64 RGBA/ }).waitFor()
+    await importProposal(owner, saved)
+    await owner.getByText(proposal.note, { exact: true }).waitFor()
+    assert.match(await owner.locator('.stats').textContent(), /added1.*removed0.*changed0/)
+    assert.equal(await owner.locator('.asset canvas').count(), 0)
+    assert.deepEqual(await api(owner, project), live)
+    const review = await (await owner.request.get(project + '/review', { headers })).json()
+    assert.equal(review.proposals.length, 1)
+    assert.equal(review.proposals[0].base, 8)
+    assert.deepEqual(errors, [])
+  } finally {
+    await owner.request.delete(project, { headers })
+  }
+})
+
+test('a friend can save an unsent artwork removal after the invite closes', async (t) => {
+  const { owner, player, project, token, errors } = await setup(t)
+  const headers = { Authorization: 'Bearer ' + token }
+  async function publish(layout, assets, note) {
+    const response = await owner.request.post(project + '/proposals', {
+      headers,
+      data: { layout, assets, note },
+    })
+    const { id, base } = await response.json()
+    const result = await owner.request.post(project + '/proposals/' + id + '/publish', {
+      headers,
+      data: { base },
+    })
+    assert.ok(result.ok())
+  }
+  try {
+    const sign = { width: 1, height: 1, rgba: '/////w==' }
+    await publish((await api(owner, project)).layout, { sign }, 'Put up a sign')
+    const scene = await api(owner, project)
+    const invite = await owner.request.post(project + '/invites', {
+      headers,
+      data: { base: scene.revision, scope: 'texture:sign' },
+    })
+    const { key } = await invite.json()
+    const guest = await player(390, 844)
+    await guest.goto(owner.url() + '#invite=' + key)
+    await guest.locator('#badge.invited').waitFor()
+    await click(guest, /District sign/)
+    await click(guest, 'Remove')
+    const early = await download(guest, () => click(guest, 'Download draft'))
+    assert.deepEqual(JSON.parse(early).assets, { sign: null })
+    const review = async () => (await owner.request.get(project + '/review', { headers })).json()
+    assert.equal((await review()).invites[0].used, null)
+    assert.equal((await review()).proposals.length, 0)
+    await publish({ ...scene.layout, items: [] }, {}, 'Empty plaza')
+    const live = await api(owner, project)
+    await click(guest, 'Send proposal')
+    await guest.getByLabel('What did you change?').fill('Take down the old sign')
+    await click(guest, 'Send to owner')
+    await guest.locator('#error:not([hidden])').waitFor()
+    const saved = await download(guest, () => click(guest, 'Save proposal file'))
+    assert.ok(!saved.includes(token) && !saved.includes(key))
+    assert.deepEqual(JSON.parse(saved), { ...JSON.parse(early), note: 'Take down the old sign' })
+    assert.equal((await review()).proposals.length, 0)
+    await guest.reload()
+    await guest.locator('#badge.visitor').waitFor()
+    assert.equal(await guest.getByText('Download draft').count(), 0)
+    assert.match(await guest.locator('#summary').textContent(), /0 pieces/)
+    assert.equal(await guest.locator('.asset canvas').count(), 1)
+    await owner.reload()
+    await click(owner, 'Review')
+    await importProposal(owner, saved)
+    await owner.getByText('Take down the old sign', { exact: true }).waitFor()
+    assert.match(await owner.locator('.stats').textContent(), /added0.*removed0.*changed1/)
+    assert.equal(await owner.locator('.asset canvas').count(), 0)
+    await click(owner, 'Live v9')
+    assert.equal(await owner.locator('.asset canvas').count(), 1)
+    assert.deepEqual(await api(owner, project), live)
+    assert.deepEqual(errors, [])
   } finally {
     await owner.request.delete(project, { headers })
   }
