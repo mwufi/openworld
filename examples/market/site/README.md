@@ -1,6 +1,8 @@
 # Play your district
 
-This folder is a static game with your approved Night Market release and a guest Door viewer. It needs no account or connection to Workshop. An outbound door connects only to the destination you chose. Avoid opening index.html directly from disk. Browsers require HTTP for the game modules.
+This folder contains a game with your approved district and a guest Door viewer. It needs no account or connection to Workshop. An outbound door connects only to the destination you chose. Browsers require HTTP for the game modules.
+
+Night Market uses its own shops and trees. Other kits appear as a walkable city model with the same footprints, turns and route. Each tile spans two meters in this game. Workshop’s separate game kit uses your project’s actual scale and lets you supply models and collision.
 
 ## Play on this computer
 

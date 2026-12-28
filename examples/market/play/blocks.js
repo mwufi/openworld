@@ -28,7 +28,10 @@ function batches(scene) {
       if (!rows.length) continue
       const mesh = new T.InstancedMesh(geometry, material, rows.length)
       rows.forEach(([x, y, z, w, h, d, color, yaw = 0], i) => {
-        matrix.makeRotationY(yaw).scale(scale.set(w, h, d)).setPosition(x, y, z)
+        matrix
+          .makeRotationY(yaw)
+          .scale(scale.set(w, h, d))
+          .setPosition(x, y, z)
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, tint.set(color))
       })
@@ -188,14 +191,12 @@ function deck(scene, { box, light, painted }, { kit, route }, { live, front, rea
   const path = new Set(route.map(([x, z]) => x + z * columns))
   for (let z = 0; z < rows; z++) {
     for (let x = 0; x < columns; x++) {
-      if (!path.has(x + z * columns))
-        plate(x * 2, 0, z * 2, 1.97, 1, 1.97, (x + z) % 2 ? 0x605c9c : 0x56518d)
+      if (!path.has(x + z * columns)) plate(x * 2, 0, z * 2, 1.97, 1, 1.97, (x + z) % 2 ? 0x605c9c : 0x56518d)
     }
   }
   for (const [i, [x, z]] of route.entries()) {
     const [a, b] = route[i + 1] ?? [x, z - 1]
-    if (i < route.length - 1 || live)
-      lane(x * 2, 0, z * 2, 1.97, 1, 1.97, 0xffffff, Math.atan2(x - a, z - b))
+    if (i < route.length - 1 || live) lane(x * 2, 0, z * 2, 1.97, 1, 1.97, 0xffffff, Math.atan2(x - a, z - b))
     else plate(x * 2, 0, z * 2, 1.97, 1, 1.97, 0x599f93)
   }
   function rail(x, z, length, yaw) {
@@ -225,7 +226,10 @@ function deck(scene, { box, light, painted }, { kit, route }, { live, front, rea
     }
   }
   if (live) return
-  for (const [name, cell, tint] of [['ENTRY', kit.entry, '#acddff'], ['EXIT', kit.exit, '#c3ff9d']]) {
+  for (const [name, cell, tint] of [
+    ['ENTRY', kit.entry, '#acddff'],
+    ['EXIT', kit.exit, '#c3ff9d'],
+  ]) {
     const [x, z] = cell.map((v) => v * 2)
     const badge = new T.Sprite(new T.SpriteMaterial({ map: signTexture(name, tint) }))
     badge.scale.set(1.66, 0.44, 1)
@@ -265,8 +269,7 @@ function skyline(scene, { box, light, painted }, { columns, rows }) {
     c.fillRect(0, 0, w, h)
     for (let x = 6; x < w; x += 13) {
       for (let y = 11; y < h; y += 18) {
-        c.fillStyle =
-          roll() > 0.72 ? ['#ffc388', '#ff94be', '#6edbf8'][Math.floor(roll() * 3)] : '#241d4c'
+        c.fillStyle = roll() > 0.72 ? ['#ffc388', '#ff94be', '#6edbf8'][Math.floor(roll() * 3)] : '#241d4c'
         c.fillRect(x, y, 8, 9)
       }
     }

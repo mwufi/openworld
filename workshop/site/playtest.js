@@ -1,4 +1,5 @@
 import { $, button, el, tool, download } from './ui.js'
+import { isMarket } from '../../examples/market/draw.js'
 
 let template
 async function room() {
@@ -16,10 +17,13 @@ async function room() {
 export async function playtest(scene, view, title) {
   // Copy only the visible layout and pixels. Keys, private notes and links
   // never reach the game, even when saving a standalone build to share.
-  const data = JSON.stringify({ name: scene.name, layout: view.layout, sign: view.assets.sign }).replaceAll(
-    '<',
-    '\\u003c',
-  )
+  const custom = !isMarket(scene.kit)
+  const data = JSON.stringify({
+    name: scene.name,
+    kit: custom ? scene.kit : undefined,
+    layout: view.layout,
+    sign: view.assets.sign,
+  }).replaceAll('<', '\\u003c')
   template ??= await room()
   const html = template.replace(
     '<script type="application/json" id="district"></script>',
@@ -44,7 +48,13 @@ export async function playtest(scene, view, title) {
   const note = el(
     'p',
     '',
-    'Private playtest · Exits and saves are off. Share the HTML file to let a friend play this version offline.',
+    custom
+      ? 'Private model · ' +
+          (scene.kit.meters === 2
+            ? 'Exits and saves are off.'
+            : 'Tiles are 2 m here and ' + scene.kit.meters + ' m in your game kit.') +
+          ' Save HTML to share offline.'
+      : 'Private playtest · Exits and saves are off. Share the HTML file to let a friend play this version offline.',
   )
   dialog.append(header, frame, note)
   document.body.append(dialog)

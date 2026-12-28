@@ -55,10 +55,10 @@ test('doors, walking and rotated footprints agree on a wide custom district with
   assert.equal(map.solid(6, 8), true)
   assert.equal(map.solid(8, 2), false)
   assert.equal(map.solid(6, 0), false)
-  const raw = marketManifest({ name: 'Dock 7', kit: rules, revision: 4 }, null, false)
+  const raw = marketManifest({ name: 'Dock 7', kit: rules, layout: draft, revision: 4 }, null, false)
   const { doors } = parseManifest(raw, 'https://pier.example/')
   const { start } = raw
-  assert.deepEqual(start, { x: 2, z: 8.6 })
+  assert.deepEqual(start, { x: 2, z: 8, yaw: facing(route) })
   assert.equal(doors[0].x, 2)
   assert.equal(doors[1].x, 18)
   assert.equal(map.live, true)

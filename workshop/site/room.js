@@ -5,20 +5,26 @@ import { localSign } from '../../examples/market/play/art.js'
 import { checkPlot } from '../../sdk/plot.js'
 import { clamp, wrap } from '../../sdk/geometry.js'
 import kit from '../../examples/market/kit.json' with { type: 'json' }
+import { plan, facing } from '../../examples/market/plan.js'
 
 const $ = (id) => document.getElementById(id)
 const canvas = document.querySelector('canvas')
 const touch = matchMedia('(pointer:coarse),(max-width:640px)')
 function play() {
-  const { name, layout, sign } = JSON.parse($('district').textContent)
-  const rules = { ...kit, revision: layout.base }
+  const { name, layout, sign, kit: custom } = JSON.parse($('district').textContent)
+  const rules = { ...(custom || kit), revision: layout.base }
   const result = checkPlot(rules, layout)
   if (!result.ok) throw Error('Invalid layout.')
   const keys = new Set()
   const stick = $('stick')
   const thumb = stick.firstElementChild
   let drag, analog, reset
-  const pose = { x: 6, y: 1.6, z: 10.6, yaw: 0, pitch: 0, fov: 62 }
+  const { start, live, front, rear } = plan(rules)
+  const pose = { ...start, y: 1.6, yaw: 0, pitch: 0, fov: 62 }
+  if (custom) {
+    pose.z = rules.entry[1] * 2
+    pose.yaw = facing(result.route)
+  }
   const door = {
     pose: { ...pose },
     active: true,
@@ -41,8 +47,9 @@ function play() {
         $('title').hidden = !$('again').hidden
       }
       $('turn').hidden = !(
-        Math.abs(p.x - 6) < 1.6 &&
-        ((p.z < 0.2 && Math.cos(p.yaw) > 0.45) || (p.z > 11 && Math.cos(p.yaw) < -0.45))
+        live &&
+        ((Math.abs(p.x - front.x) < 1.6 && p.z < front.z + 2.2 && Math.cos(p.yaw) > 0.45) ||
+          (Math.abs(p.x - rear.x) < 1.6 && p.z > rear.z - 1 && Math.cos(p.yaw) < -0.45))
       )
       const festival = action === 'Calm'
       if ($('lights').getAttribute('aria-pressed') !== String(festival)) {

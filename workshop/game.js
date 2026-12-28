@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, extname } from 'node:path'
 import { webAddress } from '../sdk/links.js'
 import { isMarket } from '../examples/market/draw.js'
+import { plan } from '../examples/market/plan.js'
 import { fail } from './validation.js'
 import { send, servePublic, cors, httpServer } from './service.js'
 
@@ -52,8 +53,8 @@ export function gameServer({ origin, provider, viewer, rally, dir, repo, media }
       cors(res)
       if (req.method === 'OPTIONS') return res.writeHead(204).end()
       const scene = repo.read(id)
-      if (!isMarket(scene.kit) || scene.kit.meters !== 2)
-        fail(404, 'kit', 'This game needs the Night Market kit.')
+      if (!plan(scene.kit).live)
+        fail(404, 'kit', 'This layout has interior entrances. Use Play in 3D in Workshop.')
       const manifest = marketManifest(scene, rally, media.offersVideo(scene))
       const data =
         page === 'client.json'
@@ -69,7 +70,10 @@ export function gameServer({ origin, provider, viewer, rally, dir, repo, media }
               ],
             }
           : page === 'game.json'
-            ? { project: provider + '/v1/projects/' + id + '/revisions/' + scene.revision }
+            ? {
+                project: provider + '/v1/projects/' + id + '/revisions/' + scene.revision,
+                ...(isMarket(scene.kit) ? {} : { kit: scene.kit, fallback: scene.layout }),
+              }
             : manifest
       return send(req, res, 200, data, 'application/json', true)
     }

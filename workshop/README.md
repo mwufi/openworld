@@ -36,7 +36,7 @@ If both builders moved the same stall, changed the same sign or blocked the last
 
 ## Playtest before publishing
 
-In Night Market, **Play in 3D** opens the version on the board, including unsent changes, a proposal, or an old release. Walk with **WASD**, drag to look and press **E** to switch the lights. On a phone, move with the stick and tap **Festival**. Collect all three gems to finish.
+**Play in 3D** opens the version on the board, including unsent changes, a proposal, or an old release. Walk with **WASD**, drag to look and press **E** to switch the lights. On a phone, move with the stick and tap **Festival**. Collect all three gems to finish.
 
 The playtest uses the same Three.js scene and collision rules as the live game. It runs locally with no exits, remote assets, sign-in, saves or rewards. **Save HTML** makes a single playable file that works offline in a WebGL 2 browser. It includes the visible layout and sign. Keep a private draft private unless you mean to share it.
 
@@ -58,12 +58,15 @@ The market includes local models and an optional sign. Your scene supplies light
 
 - **Any web engine** can call `readDistrict()` from `door/district.js`. It returns placements in meters, rotation in quarter turns, route cells and approved textures. No engine dependency.
 - **Unreal** can import `Unreal.json` into a Data Table. The [example](../examples/market/#prepare-rows-for-unreal) explains units and heading. It’s a data export. Map IDs to local Actors and test the result in your project.
-- **A new kit** starts from [kit.json](../examples/market/kit.json) and [layout.json](../examples/market/layout.json). Use `{ "name": "Harbor", "kit": …, "layout": …, "assets": {} }` in **My projects → Import a district**. The editor and preview show generic pieces with their true footprints. Pass a local `factories` map to `createDistrict`. Only Night Market comes with a hosted, walkable sample.
+- **A new kit** starts in **My projects → New district**. Set the grid, tile size, budget, piece sizes and prices. **Save JSON** keeps the design on your computer. **Continue** lets you check the name before publishing the first version. To start with buildings already in place, save [Neon Heights](../examples/market/neon-heights.json) and choose **My projects → Import a district**.
+- **Custom models** belong to the game. Pass a local `factories` map to `createDistrict`. The downloadable kit and Unreal rows use your tile size. The built-in walkable game uses two-meter tiles and draws neon buildings at each footprint. It displays the `sign` texture when present.
 - **A separate game** needs only a public link. Attach [`linkZone`](../sdk/three.js) to a mesh or use [Doorway v2](../PROTOCOL.md) for a live view and a walkable return.
 
 ## Give your market its own URL
 
-Choose **Use in a game → Export playable site** on a Night Market release. The zip contains a complete game, a guest viewer, your approved layout and sign, and preview media. It keeps running after Workshop goes away. No project keys, proposal notes or account details go into the export.
+Choose **Use in a game → Export playable site** on a published district. The zip contains a complete game, a guest viewer, your approved layout and sign, and preview media. It keeps running after Workshop goes away. No project keys, proposal notes or account details go into the export.
+
+**Play live** and the site export place the entrance on the bottom row and the exit on the top row. **New district** sets that up for you. If an imported kit has interior gates, use **Play in 3D** and **Save HTML** for a private walk or add the kit to your game.
 
 Leave the exit blank to accept incoming travelers. Or paste a friend's public game URL, including an optional entrance like `#pier`. Choose **Walk through** for Doorway v2 or **Ask before opening a web page** for an ordinary site. A quick local test is `http://localhost:8083/#start` with Rally running. Replace local destinations before publishing.
 

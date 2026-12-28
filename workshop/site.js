@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto'
 import { send } from './service.js'
 import { fail } from './validation.js'
 import { starter } from './starter.js'
-import { isMarket } from '../examples/market/draw.js'
 
 const escaped = (raw) => JSON.stringify(raw).replaceAll('<', '\\u003c')
 const scriptTag = (source) => source.replace(/<\/script/gi, '<\\/script')
@@ -16,8 +15,7 @@ const privatePage = (scripts) =>
   "; style-src 'unsafe-inline'; img-src blob: data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
 export function portable(files, scene) {
   const script = scriptTag(files.js)
-  const playable = isMarket(scene.kit)
-  const csp = privatePage(permit(script) + (playable ? ' ' + files.roomHash : '')) + "; frame-src 'self'"
+  const csp = privatePage(permit(script) + ' ' + files.roomHash) + "; frame-src 'self'"
   return (
     files.html
       .replace('<head>', () => '<head>' + policy(csp))
@@ -28,9 +26,9 @@ export function portable(files, scene) {
           '<script type="application/json" id="snapshot">' +
           escaped(scene) +
           '</script>' +
-          (playable
-            ? '<script type="application/json" id="room-template">' + escaped(files.room) + '</script>'
-            : ''),
+          '<script type="application/json" id="room-template">' +
+          escaped(files.room) +
+          '</script>',
       )
       .replace('<script src="/editor.js"></script>', () => '<script>' + script + '</script>') +
     '\n<!--\n' +

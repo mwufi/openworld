@@ -1,6 +1,7 @@
 import { unzipSync, zipSync, strToU8 } from 'fflate'
 import { address, webAddress, short } from '../../sdk/links.js'
 import { marketManifest } from '../../examples/market/manifest.js'
+import { isMarket } from '../../examples/market/draw.js'
 import { button, el, p, modal, download, textField } from './ui.js'
 
 function exitTo(value, mode, name) {
@@ -95,10 +96,11 @@ export function exportGame(scene, provider, video) {
         worlds: [{ href: './', name: manifest.name }],
       })
       files['game.json'] = json({
+        kit: isMarket(scene.kit) ? undefined : scene.kit,
         bundled: { revision: scene.revision, layout: scene.layout, sign: scene.assets.sign },
       })
       download(
-        'Door-market-site-v' + scene.revision + '.zip',
+        'Door-' + (isMarket(scene.kit) ? 'market' : scene.kit.plot) + '-site-v' + scene.revision + '.zip',
         new Blob([zipSync(files, { level: 4 })], { type: 'application/zip' }),
       )
       modal(

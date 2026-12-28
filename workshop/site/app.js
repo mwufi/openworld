@@ -23,6 +23,7 @@ import { creatorPass, clearPass } from './client.js'
 import { checkPlot, unrealRows } from '../../sdk/plot.js'
 import { short } from '../../sdk/links.js'
 import { isMarket } from '../../examples/market/draw.js'
+import { plan } from '../../examples/market/plan.js'
 import { designDistrict } from './designer.js'
 import { exportGame } from './export.js'
 import { playtest } from './playtest.js'
@@ -41,7 +42,7 @@ const source = () => api(endpoint + '/source')
 const owner = () => role === 'owner'
 const local = () => config?.local
 const canCreate = () => local() || !!pass
-const play = () => (config?.game && isMarket(scene.kit) ? config.game + '/p/' + id + '/' : null)
+const play = () => (config?.game && plan(scene.kit).live ? config.game + '/p/' + id + '/' : null)
 const editURL = (id) => '/p/' + id
 const canEdit = () => ['sample', 'owner', 'invited', 'offline'].includes(role)
 const tabs = ['Build', 'Review', 'History']
@@ -75,7 +76,12 @@ function exportDraft(data = board.draft, note = '') {
   const kit = { ...scene.kit, revision: layout.base }
   check(data, kit)
   if (scene.id === 'market') {
-    download('district-draft-v' + layout.base + '.json', { name: scene.name, kit, layout, assets: data.assets })
+    download('district-draft-v' + layout.base + '.json', {
+      name: scene.name,
+      kit,
+      layout,
+      assets: data.assets,
+    })
     return
   }
   // Keep the original base and explicit texture removals for a later merge.
@@ -271,24 +277,23 @@ function render() {
   board?.stop()
   board = builder(scene, edited, role === 'invited' ? access.scope : undefined)
   $('try').replaceChildren()
-  if (isMarket(scene.kit))
-    $('try').append(
-      button(
-        'Play in 3D',
-        'play',
-        () => {
-          const view = board.displayed
-          let title = board.dirty ? 'Draft' : 'Version ' + scene.revision
-          if (view === scene) title = 'Live v' + scene.revision
-          if (view === selected?.snapshot)
-            title = selected.draft ? 'Proposal' : 'Version ' + selected.row.revision
-          if (view === selected?.snapshot && selected.draft?.merge) title = 'Combined'
-          board.stop()
-          return playtest(scene, view, title)
-        },
-        'test try',
-      ),
-    )
+  $('try').append(
+    button(
+      'Play in 3D',
+      'play',
+      () => {
+        const view = board.displayed
+        let title = board.dirty ? 'Draft' : 'Version ' + scene.revision
+        if (view === scene) title = 'Live v' + scene.revision
+        if (view === selected?.snapshot)
+          title = selected.draft ? 'Proposal' : 'Version ' + selected.row.revision
+        if (view === selected?.snapshot && selected.draft?.merge) title = 'Combined'
+        board.stop()
+        return playtest(scene, view, title)
+      },
+      'test try',
+    ),
+  )
   tab = 'Build'
   selected = null
   update()
@@ -341,8 +346,7 @@ function update() {
   }
   if (canEdit()) {
     board.palette(panel)
-    if (role === 'invited' && isDirty)
-      panel.append(button('Download draft', 'export', () => exportDraft()))
+    if (role === 'invited' && isDirty) panel.append(button('Download draft', 'export', () => exportDraft()))
     if (owner() && isDirty) {
       panel.append(
         button('Check my edits', 'check', submit, 'primary'),
@@ -543,9 +547,14 @@ function movie() {
   return link('See poster', url + '/poster.png', 'picture')
 }
 function siteExport() {
-  return config.exportGame && isMarket(scene.kit)
-    ? [button('Export playable site', 'globe', () => exportGame(scene, endpoint, config.video))]
-    : []
+  if (!config.exportGame) return []
+  if (!plan(scene.kit).live)
+    return [
+      p(
+        'Use Play in 3D for this layout. For a site with two walk-through doors, start on the last row and exit on the first row.',
+      ),
+    ]
+  return [button('Export playable site', 'globe', () => exportGame(scene, endpoint, config.video))]
 }
 function connect() {
   const version = url + '/revisions/' + scene.revision
@@ -559,7 +568,7 @@ function connect() {
   const panel = el('div', 'stack')
   const agency = isMarket(scene.kit)
     ? 'Ready-made shops, trees and lamps are included.'
-    : 'The kit draws blocks until you add your own models.'
+    : 'The kit draws blocks at your chosen scale until you add your own models.'
   const choose = (i) => {
     Array.from(tabs.children).forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)))
     if (i === 0)
