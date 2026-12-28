@@ -36,6 +36,8 @@ jobs:
           npm ci --prefix workshop
           npm test --prefix workshop
           npm run build:workshop -- --editor
+          node tools/pack-creator.mjs
+          DOOR_TEST_FILES=1 node --test tests/creator-kit.mjs
           npm run test:creator
       - name: Install the SDK and game kit in independent TypeScript games
         run: npm ci --prefix tests/sdk && npm run test:sdk
