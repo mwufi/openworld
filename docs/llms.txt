@@ -69,6 +69,8 @@ Try http://localhost:8086/ on its own. With the reference client and Rally runni
 
 From a checkout of https://github.com/mwufi/openworld with Docker Compose and Node 24, run docker compose up --build --wait. In another terminal in the repo run npm run example. No npm install is needed for this example or the checker.
 
-Run npm run check:world -- http://localhost:8085/ and repeat with your game URL. This validates discovery, the named entrance if supplied, and common runtime headers. It does not run the game.
+Run node tools/check-world.mjs http://localhost:8085/ --json and repeat with your game URL. This checks discovery, the named entrance, embedding headers and preview file sizes without executing game scripts.
+
+For a trusted localhost build, run npm ci in this repo and use node tools/check-world.mjs http://localhost:8086/#pier --play --json. The optional playtest runs your game in a fresh local Chromium profile. It checks two reported preview poses, entry and return with no shared account. Report the first failed step and error. Use --software on CPU-only CI unless the game requires gpu. Use --assets http://localhost:8087 for local Workshop reads. Never run untrusted submissions on a shared server.
 
 Open the printed link in a WebGL 2 browser. On the test track press T and hold W into Neon Rally. Release W, turn with T, then walk back. For your own game, test arrival, return, hidden previews, a closed destination and a clean standalone launch. Report which checks actually ran, the URLs and any remaining limitations. Never post tokens, player records or private invite links.

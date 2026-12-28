@@ -362,8 +362,20 @@ requestAnimationFrame(tick)</code></pre>
               <pre tabindex="0"><code id="checker">npm run check:world -- http://localhost:8085/</code></pre>
             </section>
             <p>
-              The checker reads the manifest and tests the entrance and common embedding headers. It doesn’t
-              run the game. Open the printed link in a WebGL 2 browser and check these things yourself.
+              This reads the manifest, embedding headers and preview files. To also test a trusted local game,
+              install Chrome or Chromium and run these commands in the checkout.
+            </p>
+            <section class="snippet" aria-label="Test a local game">
+              <div class="bar">
+                <span>Local playtest</span><button type="button" data-copy="play-check">Copy</button>
+              </div>
+              <pre tabindex="0"><code id="play-check">npm ci
+npm run check:world -- http://localhost:8085/ --play</code></pre>
+            </section>
+            <p>
+              A temporary game looks through your door, changes the camera angle, walks in and turns back.
+              You get the first failed step and a suggested fix. Add <code>--json</code> for an agent.
+              Then open the printed link to check how the handoff looks and feels.
             </p>
             <fieldset class="checklist">
               <legend>Playtest checklist</legend>

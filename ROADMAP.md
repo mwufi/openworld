@@ -25,7 +25,7 @@ A creator should be able to publish a compatible game on their own domain by fol
 | Work to try | How we'll know it works |
 | --- | --- |
 | Test an independent implementation | A second team shares a playable URL and a list of assumptions it had to make. No registry entry or change to this client is necessary. |
-| Check compatibility | Extend [the checker](tools/check-world.mjs) beyond headers to exercise the handshake, camera, crossing and return. Report the first failed step with a fix. |
+| Check compatibility | Try the [local round-trip check](PROTOCOL.md#test-a-local-game) on an independently built engine. Report where it disagrees with real movement, collision or the visible camera. |
 | Make failures safe | Try a slow, offline or unfriendly destination. The current game must remain playable. No permission is granted by opening a preview. |
 | Measure the cost | Publish test scenes, device details and frame times for a phone and a laptop. Compare a single game with an approaching doorway. |
 

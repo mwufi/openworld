@@ -48,6 +48,6 @@ To preview the docs alone, open `docs/index.html`. For ZIP generation too, run `
 
 ## Check your game
 
-In another terminal at the repository root, run `npm run check:world -- http://localhost:8086/#pier`. Substitute your game’s URL. The checker tests discovery, entrance names and embedding headers. Follow the printed link to test the handshake, crossing and return in a browser.
+In another terminal at the repository root, run `npm run check:world -- http://localhost:8086/#pier`. Substitute your game’s URL. The checker tests discovery, entrance names, embedding headers and preview sizes. For a trusted local game, run `npm ci` and add [`--play`](../PROTOCOL.md#test-a-local-game) to enter and return automatically in a fresh Chromium profile. Use the printed link to check the visuals yourself.
 
 [Share a test case](https://github.com/mwufi/openworld/issues/new) with the engine and browser versions, expected result and actual result. Remove access tokens, invites and personal data. Please read the [licensing note](../ROADMAP.md#help-shape-it) before reusing code.

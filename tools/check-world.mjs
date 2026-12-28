@@ -1,6 +1,7 @@
 // Standalone HTTP checks for the common reasons a live door won't open.
-// Import the real client parser, but never execute a game's scripts here.
+// Only the opt-in playtest below executes a trusted local game in Chromium.
 import { readPreview } from '../browser/preview.js'
+import { parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import { address, discover } from '../browser/manifest.js'
 import { doorURL } from '../sdk/links.js'
@@ -57,20 +58,90 @@ export async function checkWorld(value, client, request = fetch) {
   return { info, visit: doorURL(here.href, viewer) }
 }
 
+const usage = 'npm run check:world -- URL [--json] [--play [--software] [--assets LOCAL_ORIGIN]]'
+
+// Strip launch parameters even when reporting a plain HTML exit.
+function display(href) {
+  const url = new URL(href)
+  url.search = ''
+  if (!/^#[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(url.hash)) url.hash = ''
+  return url.href
+}
+
+export async function inspectGame(value, client, options = {}) {
+  if (options.play) {
+    const { local } = await import('./local-viewer.mjs')
+    local(value)
+    local(client)
+  } else if (options.assets || options.software) throw Error('Use --assets and --software only with --play.')
+  const { info, visit } = await checkWorld(value, client)
+  const report = {
+    ok: true,
+    name: info.name,
+    runtime: display(info.runtime),
+    requires: info.requires,
+    preview: Object.keys(info.media || {}),
+    doors: info.doors.map(({ id, href, mode }) =>
+      href ? { id, mode: mode || 'live', href: display(href) } : { id, mode: 'arrival' },
+    ),
+    visit,
+  }
+  if (options.play) {
+    try {
+      const { playWorld } = await import('./play-world.mjs')
+      report.play = await playWorld(info, value, client, options)
+    } catch (error) {
+      error.step ??= 'launch'
+      throw error
+    }
+  }
+  return report
+}
+
+function show(report) {
+  const { name, runtime, requires, preview, doors, visit, play } = report
+  console.log(name + ' · manifest and runtime headers checked')
+  console.log('Runtime', runtime)
+  if (requires.length) console.log('Requires', requires.join(', '))
+  if (preview.length) console.log('Checked preview', preview.join(' and '))
+  for (const d of doors) console.log('  #' + d.id, d.href ? d.mode + ' → ' + d.href : 'arrival only')
+  if (play) {
+    console.log(play.engine + ' · entered #' + play.entrance + ' and walked back to Pier')
+    console.log(play.checks.join(' → '))
+  }
+  console.log('Visit in Door at', visit)
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (!process.argv[2]) throw Error('Supply a game URL. Try npm run check:world -- http://localhost:8083/')
-    const client = process.env.BROWSER_ORIGIN || 'http://localhost:' + (process.env.BROWSER_PORT || 8080)
-    const { info, visit } = await checkWorld(process.argv[2], client)
-    console.log(info.name + ' · manifest and runtime headers checked')
-    console.log('Runtime', info.runtime)
-    if (info.requires.length) console.log('Requires', info.requires.join(', '))
-    if (info.media) console.log('Checked preview', Object.keys(info.media).join(' and '))
-    for (const d of info.doors)
-      console.log('  #' + d.id, d.href ? (d.mode || 'live') + ' → ' + d.href : 'arrival only')
-    console.log('Try the live handshake in Door at', visit)
+    const { values, positionals } = parseArgs({
+      allowPositionals: true,
+      options: {
+        json: { type: 'boolean' },
+        play: { type: 'boolean' },
+        software: { type: 'boolean' },
+        assets: { type: 'string', multiple: true },
+        help: { type: 'boolean', short: 'h' },
+      },
+    })
+    if (values.help) {
+      console.log(usage)
+      console.log(
+        'The default check only reads HTTP responses. Use --play only on a trusted localhost build. It runs game code in a fresh Chromium profile.',
+      )
+    } else {
+      if (positionals.length !== 1) throw Error('Supply a game URL. Try ' + usage)
+      const client = process.env.BROWSER_ORIGIN || 'http://localhost:' + (process.env.BROWSER_PORT || 8080)
+      const report = await inspectGame(positionals[0], client, values)
+      if (values.json) console.log(JSON.stringify(report))
+      else show(report)
+    }
   } catch (e) {
-    console.error(e.cause?.message || e.message)
+    const error = e.cause?.message || e.message
+    const step = e.step || 'preflight'
+    if (process.argv.includes('--json'))
+      console.log(JSON.stringify({ ok: false, step, error, checks: e.checks || [] }))
+    else console.error('Failed at ' + step + ' · ' + error)
     process.exitCode = 1
   }
 }

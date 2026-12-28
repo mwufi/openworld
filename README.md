@@ -86,7 +86,7 @@ Draw an arch at the exit and walk through it. Door discovers the destination and
 - [Build a game](docs/#make-your-own-game) in the [local guide](http://localhost:8080/docs/start/#manifest) or run `npm run create:world -- ../pier` with Node 24 and then `node ../pier/serve.mjs`. Visit [localhost:8086](http://localhost:8086/) and choose **Open in Door**.
 - [Doorway v2](PROTOCOL.md) covers hosting, engine integration, transparent openings and the message protocol.
 - [Device requirements](PROTOCOL.md#tell-a-visitor-what-the-game-needs) let a game request WebGL 2, WebGPU, WebAssembly or hardware acceleration. Visitors can watch a clip before loading the engine. [Record a preview](PROTOCOL.md#record-a-preview) of your own game with Chromium and FFmpeg.
-- [Test track](examples/hello/play/index.html) is an independent game. Run `npm run example` with Node 24 and paste `http://localhost:8085/` in Door. Run `npm run check:world -- http://localhost:8085/` to check its manifest and response headers.
+- [Test track](examples/hello/play/index.html) is an independent game. Run `npm run example` with Node 24 and paste `http://localhost:8085/` in Door. Run `npm run check:world -- http://localhost:8085/` to check its manifest, headers and media. After `npm ci`, add [`--play`](PROTOCOL.md#test-a-local-game) to walk into a trusted local game and back in Chromium.
 - [Player API](api/README.md) covers passkeys, optional wallet login, OAuth with PKCE, game tickets and saves. [Backend verification](api/examples/verify.js) maps a verified identity to your own player record.
 - The [original two-game demo](docs/legacy.md) and its [v1 protocol](docs/doorway-1.md) remain available, including the single-file offline build.
 
@@ -112,6 +112,7 @@ Use Node 24 and `npm ci` for the client and SDK. Run `npm ci --prefix api && npm
 
 ```sh
 npm test
+npm run test:world
 npm run build:workshop && npm ci --prefix tests/sdk && npm run test:sdk
 npm run test:record
 npm run check:workshop -- http://localhost:8087/v1/projects/market examples/market/kit.json --media

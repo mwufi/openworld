@@ -19,6 +19,25 @@ See the [example manifest](examples/hello/.well-known/door.json), [game loop](ex
 
 To start from a project you can edit, follow [Make your own game](docs/#make-your-own-game). The [starter](examples/starter/play/main.js) runs on its own and connects to Door when embedded. Its two entrances match the local guide’s manifest builder.
 
+## Test a local game
+
+Run your trusted game on localhost. In a Door checkout with Node 24 and Chrome or Chromium installed, run these commands. Substitute your own game URL and entrance. The viewer and the second game run in memory, so you can test without Compose or an account.
+
+```sh
+npm ci
+npm run check:world -- http://localhost:8086/#pier --play
+```
+
+The default check reads the manifest, runtime headers and preview files. Only `--play` runs your game code. It opens a fresh guest profile, starts the Pier example on a separate origin, checks two reported preview poses, walks into your entrance, turns around and walks back. It declines sharing requests and skips other destinations. This checks the messages and movement. Look at the game yourself for depth, clipping and frame rate.
+
+| Option | Use |
+| --- | --- |
+| `--json` | Run `node tools/check-world.mjs URL --play --json` for a single JSON result. An error gives `step`, `error`, completed `checks` and a nonzero exit status. |
+| `--software` | Try a software renderer in local or CI Chromium. Games declaring `gpu` still need a hardware worker. |
+| `--assets http://localhost:8087` | Allow reads from another trusted loopback origin, for example the Workshop supplying Night Market. Repeat for other local asset servers. |
+
+Use `CHROMIUM_PATH` to select an executable and `BROWSER_ORIGIN` to test the embedding policy for a local viewer origin. It defaults to `http://localhost:8080`. The playtest blocks redirects, WebSockets, writes and other network origins. Use an isolated worker and a build you trust. A game with a custom movement system or one-way entrance may need a manual test.
+
 ## Host a world
 
 At `https://play.example/game/`, serve `/game/.well-known/door.json` with anonymous CORS, for example `Access-Control-Allow-Origin: *`. The browser fetches it without credentials, redirects or a referrer. Keep it under 64 KiB.
