@@ -261,3 +261,41 @@ test('a public kit works in a separate Three.js project and its bundled preview 
     await owner.request.delete(project, { headers })
   }
 })
+
+test('unsent work survives reload and a different release cannot accidentally erase it', async (t) => {
+  const { owner, project, token } = await setup(t)
+  const headers = { Authorization: 'Bearer ' + token }
+  try {
+    await owner.locator('[data-piece=lantern]').click()
+    await place(owner, 0, 5)
+    const draft = owner.locator('#badge.draft')
+    await draft.waitFor()
+    await owner.reload()
+    await draft.waitFor()
+    assert.match(await owner.locator('#summary').textContent(), /9 pieces/)
+    const scene = await api(owner, project)
+    const change = await owner.request.post(project + '/proposals', {
+      headers,
+      data: { layout: { ...scene.layout, items: [] }, note: 'Empty plaza' },
+    })
+    const { id, base } = await change.json()
+    await click(owner.locator('#tabs'), /^Review/)
+    await click(owner, /Empty plaza/)
+    assert.equal(await owner.getByText('Publish version 8').count(), 0)
+    await click(owner, 'Back to my edits')
+    assert.match(await owner.locator('#summary').textContent(), /9 pieces/)
+    const res = await owner.request.post(project + '/proposals/' + id + '/publish', {
+      headers,
+      data: { base },
+    })
+    assert.ok(res.ok())
+    await owner.reload()
+    const saved = await download(owner, () => click(owner, 'Save earlier draft'))
+    assert.equal(JSON.parse(saved).layout.items.length, 9)
+    assert.ok(!saved.includes(token))
+    assert.match(await owner.locator('#summary').textContent(), /0 pieces/)
+    assert.equal((await api(owner, project)).revision, 8)
+  } finally {
+    await owner.request.delete(project, { headers })
+  }
+})

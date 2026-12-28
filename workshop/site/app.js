@@ -46,6 +46,78 @@ const editAssets = (data) =>
   Object.fromEntries((scene.kit.textures || []).map((key) => [key, data.assets[key] ?? null]))
 const label = (text) => el('h3', 'label', text)
 const actions = (...kids) => el('div', 'actions', ...kids)
+const draftKey = () => 'door.workshop.draft.' + id + '.' + (role === 'invited' ? access.id : role)
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(draftKey())
+  } catch {}
+}
+function edited() {
+  leaving = false
+  if (!inline && canEdit()) {
+    if (!board.dirty) clearDraft()
+    else {
+      try {
+        sessionStorage.setItem(draftKey(), JSON.stringify(board.draft))
+      } catch {
+        clearDraft()
+      }
+    }
+  }
+  update()
+}
+function exportDraft(data = board.draft) {
+  download('district-draft-v' + data.layout.base + '.json', {
+    name: scene.name,
+    kit: { ...scene.kit, revision: data.layout.base },
+    layout: data.layout,
+    assets: data.assets,
+  })
+}
+function recoverDraft() {
+  if (inline || !canEdit()) return
+  let data
+  try {
+    data = JSON.parse(sessionStorage.getItem(draftKey()))
+    if (!data) return
+    check(data, { ...scene.kit, revision: data.layout.base })
+  } catch {
+    clearDraft()
+    return
+  }
+  if (data.layout.base === scene.revision) {
+    board.replace(data)
+    toast('Restored your unsent edits in this tab.')
+    return
+  }
+  modal(
+    'A newer version is live',
+    p(
+      'Your edits were based on version ' +
+        data.layout.base +
+        '. Save a copy before starting on the current version.',
+    ),
+    button(
+      'Save earlier draft',
+      'export',
+      () => {
+        exportDraft(data)
+        clearDraft()
+        close()
+      },
+      'primary',
+    ),
+    button(
+      'Discard earlier draft',
+      null,
+      () => {
+        clearDraft()
+        close()
+      },
+      'quiet danger',
+    ),
+  )
+}
 function scopeName(scope) {
   if (scope === 'layout') return 'Layout only'
   if (scope === 'texture:sign') return 'District sign only'
@@ -101,6 +173,7 @@ async function init() {
   }
   check(scene, scene.kit)
   render()
+  recoverDraft()
   if (owner()) {
     if (needsBackup) {
       modal(
@@ -174,7 +247,7 @@ function render() {
   )
   if (!inline) $('foot').append(link('Workshop guide', guide, 'out', 'quiet'))
   board?.stop()
-  board = builder(scene, update, role === 'invited' ? access.scope : undefined)
+  board = builder(scene, edited, role === 'invited' ? access.scope : undefined)
   tab = 'Build'
   selected = null
   update()
@@ -229,7 +302,8 @@ function update() {
     board.palette(panel)
     if (owner() && isDirty) {
       panel.append(
-        button('Review edits', 'check', submit, 'primary'),
+        button('Check my edits', 'check', submit, 'primary'),
+        button('Download draft', 'export', () => exportDraft()),
         button('Discard edits', null, () => confirmDiscard(), 'quiet'),
       )
     }
@@ -294,6 +368,7 @@ function newProject(snapshot) {
         Object.assign(data, { kit: snapshot.kit, layout: snapshot.layout, assets: snapshot.assets })
       }
       const { id, ownerKey } = await api('/v1/projects', pass, data)
+      if (role === 'sample' && snapshot?.layout === board.draft.layout) clearDraft()
       clearPass()
       pass = null
       await ownProject(id, ownerKey, data.name, !local())
@@ -494,6 +569,7 @@ function submit() {
         return
       }
       const created = await send('/proposals', body)
+      clearDraft()
       close()
       if (owner()) {
         board.reset()
@@ -554,6 +630,7 @@ function reviewPanel(panel) {
   if (scene.revision !== live) {
     panel.append(
       p('This project changed. Reload to review version ' + live + '.'),
+      ...(board.dirty ? [button('Save my draft', 'export', () => exportDraft(), 'primary')] : []),
       button('Reload', null, () => location.reload()),
     )
     return
@@ -594,6 +671,14 @@ function reviewPanel(panel) {
       stats,
     )
     compare(true)
+    if (board.dirty && (draft || row.revision !== scene.revision)) {
+      panel.append(
+        p('You have unsent edits. Review or discard them in Build before changing the live version.'),
+        button('Back to my edits', null, () => setTab('Build'), 'primary'),
+        button('Save my draft', 'export', () => exportDraft()),
+      )
+      return
+    }
     if (draft) {
       if (draft.base !== scene.revision)
         panel.append(
@@ -878,6 +963,7 @@ function settings() {
           async () => {
             if (input.value !== scene.name) throw Error('Enter the full project name.')
             await del('')
+            clearDraft()
             remember(id, null)
             leave('/')
           },
