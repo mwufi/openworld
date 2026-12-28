@@ -1,0 +1,20 @@
+{
+  "format": "door-plot/draft-1",
+  "plot": "night-market",
+  "kit": "station-1",
+  "revision": 7,
+  "columns": 7,
+  "rows": 6,
+  "meters": 2,
+  "entry": [3, 5],
+  "exit": [3, 0],
+  "reserved": [[2, 5], [4, 0]],
+  "budget": 24,
+  "pieces": [
+    { "id": "noodles", "width": 2, "depth": 1, "cost": 4 },
+    { "id": "tea", "width": 2, "depth": 1, "cost": 4 },
+    { "id": "arcade", "width": 1, "depth": 1, "cost": 3 },
+    { "id": "tree", "width": 1, "depth": 1, "cost": 2 },
+    { "id": "lantern", "width": 1, "depth": 1, "cost": 1 }
+  ]
+}

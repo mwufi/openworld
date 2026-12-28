@@ -1,0 +1,16 @@
+{
+  "format": "door-plot/draft-1",
+  "plot": "night-market",
+  "kit": "station-1",
+  "base": 7,
+  "items": [
+    { "piece": "noodles", "x": 0, "z": 1, "turn": 2 },
+    { "piece": "tea", "x": 5, "z": 1, "turn": 3 },
+    { "piece": "arcade", "x": 5, "z": 4, "turn": 3 },
+    { "piece": "tree", "x": 0, "z": 4, "turn": 0 },
+    { "piece": "tree", "x": 6, "z": 0, "turn": 0 },
+    { "piece": "lantern", "x": 2, "z": 2, "turn": 0 },
+    { "piece": "lantern", "x": 6, "z": 4, "turn": 0 },
+    { "piece": "lantern", "x": 1, "z": 4, "turn": 0 }
+  ]
+}
