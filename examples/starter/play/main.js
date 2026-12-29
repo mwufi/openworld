@@ -11,6 +11,10 @@ function movePlayer(p, axes, dt, open) {
 }
 
 const game = new URL('../', import.meta.url)
+// Use a viewer on this computer while developing and the public one once published.
+const viewer = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  ? 'http://localhost:8080/'
+  : 'https://door-viewer.go-tools.workers.dev/'
 const door = window === window.parent ? standalone() : createDoor()
 door.ready({ engine: 'Canvas 2D', hint: 'Walk through the pink arch. Press T and walk back to return.' })
 let last = performance.now()
@@ -73,7 +77,7 @@ function standalone() {
       } else if (reset) {
         state.pose = { ...start }
       }
-      link.href = 'http://localhost:8080/#visit=' + encodeURIComponent(target.href)
+      link.href = viewer + '#visit=' + encodeURIComponent(target.href)
     }
     fetch(new URL('.well-known/door.json', game))
       .then((response) => response.json())
