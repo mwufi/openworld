@@ -51,6 +51,7 @@ test('a game that only sends frames is held at a closed door and let through an 
     trail: [],
     moving: true,
     ui: { paused: () => false },
+    controls: { configure() {} },
     player: { view: () => ({}) },
     snapshot() {},
     activate: (...args) => visits.push(args),

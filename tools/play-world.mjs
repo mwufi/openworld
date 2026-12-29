@@ -60,6 +60,7 @@ async function trip({ home, game, id }) {
     timer = setTimeout(() => finish(tip), timeout)
   }
   const controls = {
+    configure() {},
     release() {
       forward = turn = 0
     },

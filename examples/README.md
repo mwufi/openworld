@@ -17,6 +17,7 @@ Games and services built on [the Door protocol](../PROTOCOL.md). Nothing here is
 | [coast/](coast/) · Azure Coast | Three.js | Depth-correct openings, saved progress and a lighthouse to climb |
 | [rally/](rally/) · Neon Rally | Canvas 2D | A 2D game behind a 3D doorway, plus [sign-in on an ordinary page](rally/club/) |
 | [market/](market/) · Night Market | Three.js | A city block that players can rearrange |
+| [range/](range/) · Cork Range | Canvas 2D | A shooting gallery for the [proposed mouse controls](../docs/proposals/controls.md). Run it with `npm run example:range`. |
 | [two-worlds/](two-worlds/) | Three.js and Godot | The original demo and its older v1 protocol |
 
 ## Optional services

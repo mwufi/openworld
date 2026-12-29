@@ -1,5 +1,8 @@
 import { protocol, short, portal, maxDoors } from './manifest.js'
 import { validPose } from '../sdk/geometry.js'
+import { parseControls } from './actions.js'
+
+const canLock = !!globalThis.Element?.prototype.requestPointerLock
 
 // A world always talks to the browser over its own MessagePort. The parent
 // never imports game code. Only a game's own guest-only viewer can embed self.
@@ -73,8 +76,13 @@ export class Peer {
     this.visit++
     this.painted = false
     this.lastSeen = performance.now()
+    this.request(this.wanted)
     this.send({ type: 'activate', pose, ...options })
     this.show(true, null, this.cutout ? 8 : 2)
+  }
+  request(raw) {
+    this.asked = JSON.stringify(raw)
+    this.controls = parseControls(raw, canLock)
   }
   receive(m) {
     if (this.phase === 'closed' || !m || typeof m !== 'object') return
@@ -89,6 +97,7 @@ export class Peer {
         this.flight = m.flight === true
         this.cutout = m.composite === 'cutout'
         this.hint = m.hint ? short(m.hint, 90) : ''
+        this.wanted = m.controls
       } catch {
         return this.fail('Invalid game information.')
       }
@@ -127,6 +136,11 @@ export class Peer {
           } catch {
             // A malformed hint must not interrupt play.
           }
+        }
+        // A game may repeat its request in every frame. Only act on a change.
+        if (m.controls !== undefined && JSON.stringify(m.controls) !== this.asked) {
+          this.request(m.controls)
+          this.browser.recontrol(this)
         }
       }
       this.browser.present(this, m.pose)

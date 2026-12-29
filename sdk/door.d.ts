@@ -18,6 +18,22 @@ export interface Manifest {
   preview?: { poster: string; video?: string } | { video: string; poster?: string }
 }
 
+/** Proposed, see docs/proposals/controls.md. An older viewer ignores it. */
+export interface Controls {
+  pointer?: 'drag' | 'lock' | 'cursor'
+  /** Up to eight. */
+  actions?: readonly { id: string; label: string; bind: Bind }[]
+}
+type Letter = 'C' | 'E' | 'F' | 'G' | 'Q' | 'R' | 'X' | 'Z'
+type Arrow = 'Up' | 'Down' | 'Left' | 'Right'
+export type Bind =
+  'primary' | 'secondary' | 'Space' | `Key${Letter}` | `Arrow${Arrow}` | `Digit${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
+export interface Granted {
+  pointer: 'drag' | 'lock' | 'cursor'
+  /** The IDs of the actions this viewer supports. */
+  actions: string[]
+}
+
 export interface Ready {
   engine?: string
   movement?: string
@@ -26,6 +42,7 @@ export interface Ready {
   flight?: boolean
   composite?: 'cutout'
   hint?: string
+  controls?: Controls
 }
 
 export interface Profile {
@@ -99,12 +116,21 @@ export interface Door extends PlayerView {
   /** Clear this flag when the game has consumed the action. */
   action: boolean
   readonly inspect: boolean
+  /** Arrives with the first input. Stays null in a viewer without named actions, so fall back to `action`. */
+  readonly controls: Granted | null
+  /** From 0 to 1 from the top left, or null when there is no cursor. */
+  readonly pointer: { x: number; y: number; locked: boolean } | null
   pose: Pose
 
   /** Call once the engine can draw a frame. */
   ready(info?: Ready): void
   fail(): void
   open(id: string): boolean
+  held(action: string): boolean
+  /** True once for each press. */
+  pressed(action: string): boolean
+  /** Ask for different controls until this visit ends. */
+  setControls(controls: Controls): void
   hasView(id: string): boolean
   on<E extends keyof DoorEvents>(event: E, handler: (...args: DoorEvents[E]) => void): () => boolean
   addDoor(spec: DoorSpec): void

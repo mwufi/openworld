@@ -7,6 +7,7 @@ import { address } from '../browser/manifest.js'
 
 const modules = new Set([
   '/browser/peer.js',
+  '/browser/actions.js',
   '/browser/navigation.js',
   '/browser/player.js',
   '/browser/projection.js',

@@ -120,6 +120,12 @@ button[aria-pressed='true'] {
 #look:active {
   cursor: grabbing;
 }
+#look[data-pointer='cursor'] {
+  cursor: crosshair;
+}
+#look[data-pointer='lock'] {
+  cursor: pointer;
+}
 #party-layer {
   z-index: 11;
   pointer-events: none;
@@ -342,6 +348,41 @@ kbd {
   font-size: 12px;
   padding: 6px 13px;
   border-radius: 14px;
+}
+#capture,
+#actions {
+  position: fixed;
+  z-index: 15;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#capture {
+  top: 58%;
+  padding: 9px 17px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: var(--glass);
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+#actions {
+  bottom: calc(var(--pad) + 62px);
+  display: flex;
+  gap: 6px;
+}
+#actions:empty {
+  display: none;
+}
+#actions button {
+  gap: 7px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--glass);
+  font-size: 12px;
+  white-space: nowrap;
+  touch-action: none;
 }
 #destination:active {
   transform: translateX(-50%) scale(0.97);
@@ -752,6 +793,32 @@ label {
   }
   #destination {
     top: 65px;
+  }
+  #capture,
+  #actions kbd {
+    display: none;
+  }
+  /* Two columns under the right thumb, filled from the bottom. */
+  #actions {
+    left: auto;
+    right: 14px;
+    bottom: 88px;
+    transform: none;
+    flex-flow: row-reverse wrap-reverse;
+    width: 146px;
+    gap: 8px;
+  }
+  .flying #actions {
+    right: 82px;
+  }
+  #actions button {
+    justify-content: center;
+    width: 69px;
+    height: 54px;
+    padding: 0 4px;
+    border-radius: 18px;
+    white-space: normal;
+    line-height: 1.1;
   }
   #arrival,
   #toast {

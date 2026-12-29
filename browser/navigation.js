@@ -198,6 +198,11 @@ export class Navigation {
   enter(peer, reset = false) {
     this.announced = '|'
     peer.activate(this.pose, { ...this.player.view(peer), doors: geometryOf(this.gates), reset })
+    this.controls.configure(peer.controls, true)
+  }
+  // The game asked for different controls during its visit.
+  recontrol(peer) {
+    if (peer === this.current) this.controls.configure(peer.controls)
   }
   changed(peer) {
     if (peer !== this.current) return
