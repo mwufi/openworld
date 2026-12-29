@@ -4,11 +4,14 @@ import { isRestore, restore } from '../deploy/restore.js'
 
 const now = Date.parse('2026-12-29T12:00:00Z')
 const day = 24 * 60 * 60 * 1000
-function call(body, key = 'k'.repeat(64)) {
+function call(body, key = 'k'.repeat(64), broken) {
   const log = []
   const storage = {
     sql: { exec: () => ({ one: () => ({ n: 3 }) }) },
-    getBookmarkForTime: async (time) => 'at-' + time,
+    getBookmarkForTime: async (time) => {
+      if (broken) throw Error('no history')
+      return 'at-' + time
+    },
     onNextSessionRestoreBookmark: async (bookmark) => {
       log.push(bookmark)
       return 'undo-1'
@@ -19,7 +22,13 @@ function call(body, key = 'k'.repeat(64)) {
     headers: { Authorization: 'Bearer ' + key },
     body: JSON.stringify(body),
   })
-  const run = restore(request, { key: 'k'.repeat(64), storage, restart: () => log.push('restart'), now })
+  const run = restore(request, {
+    key: 'k'.repeat(64),
+    storage,
+    session: 's1',
+    restart: () => log.push('restart') && Response.json({}),
+    now,
+  })
   return run.then(async (reply) => ({ status: reply.status, body: await reply.json(), log }))
 }
 
@@ -40,9 +49,14 @@ test('restoring needs the key and a recent past time, and returns a way back', a
     assert.equal(refused.status, 400)
     assert.deepEqual(refused.log, [])
   }
-  assert.deepEqual((await call({})).body, { accounts: 3 })
+  assert.deepEqual((await call({})).body, { accounts: 3, session: 's1' })
   const done = await call({ time: now - day })
-  assert.deepEqual(done.body, { accounts: 3, undo: 'undo-1' })
-  assert.deepEqual(done.log, ['at-' + (now - day), 'restart'])
-  assert.deepEqual((await call({ bookmark: 'undo-1' })).log, ['undo-1', 'restart'])
+  assert.deepEqual(done.body, { accounts: 3, session: 's1', undo: 'undo-1' })
+  assert.deepEqual(done.log, ['at-' + (now - day)])
+  assert.deepEqual((await call({ bookmark: 'undo-1' })).log, ['undo-1'])
+  assert.deepEqual((await call({ restart: true })).log, ['restart'])
+  assert.deepEqual((await call({ restart: true }, 'guess')).log, [])
+  const refused = await call({ time: now - day }, undefined, true)
+  assert.equal(refused.status, 502)
+  assert.equal(refused.body.error, 'Cloudflare refused: no history')
 })
