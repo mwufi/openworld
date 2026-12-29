@@ -74,7 +74,7 @@ Working with a coding agent? Point it at [docs/add-door.md](docs/add-door.md) to
 
 ## Status
 
-Door is early. The protocol, viewer and SDK work across the Godot, Three.js and Canvas 2D examples here. No game from another team has been connected yet, and that is the [next milestone](ROADMAP.md). If you try it, please [tell us what broke](https://github.com/mwufi/openworld/issues/new/choose).
+Door is early. The protocol, viewer and SDK work across the Godot, Three.js and Canvas 2D examples here. We have added it to [four games by other people](docs/outside-games.md), from a shooter to 2048. No other team has done it on their own yet, and that is the [next milestone](ROADMAP.md). If you try it, please [tell us what broke](https://github.com/mwufi/openworld/issues/new/choose).
 
 Things to know before you build on it:
 

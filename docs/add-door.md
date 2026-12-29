@@ -1,6 +1,6 @@
 # Add Door to your game
 
-This page is everything you, or your coding agent, need to let players walk into a web game from other games and back out. You add no dependencies. You add one JSON file, paste about 50 lines of JavaScript and write four functions that connect it to your game. In our tests with small games, those four took 50 to 90 lines. A 3D game needs the least. A 2D game or a raycaster needs a 3D view as well. Your game keeps working on its own page exactly as before.
+This page is everything you, or your coding agent, need to let players walk into a web game from other games and back out. You add no dependencies. You add one JSON file, paste about 50 lines of JavaScript and write four functions that connect it to your game. In our tests with small games, those four took 50 to 90 lines. In [four larger games by other people](https://github.com/mwufi/openworld/blob/main/docs/outside-games.md) they took 90 to 175. A 3D game needs the least. A 2D game or a raycaster needs a 3D view as well. Your game keeps working on its own page exactly as before.
 
 **Handing this to a coding agent?** Paste this:
 
@@ -41,8 +41,8 @@ In Door mode:
 
 - **Cut the opening out of the wall and its collider.** Put the door at the middle of the wall's thickness. The player's eye must be able to move at least 1 m past the door, so let them stand there even if there is no floor.
 - **Keep them in line with the opening while they are past it.** Limit their sideways distance from the middle of the door to 1.4 m, instead of pushing them back into the map. The same goes for a map edge that is only a limit on coordinates.
-- **Draw a frame around it** so players can find it. Keep the frame outside the 3.6 × 4.9 m opening, up to about 0.5 m deep. It can be solid.
-- **Leave the opening empty.** The viewer covers it with the other game.
+- **Draw a frame around it** so players can find it. Keep the frame outside the 3.6 × 4.9 m opening. It can be solid. Make it about 0.2 m deep, because a deep frame or wall shows at the edge when someone looks in at an angle. If it has to be deeper, put the door near the side players walk on, or skip drawing the frame while nobody is playing.
+- **Leave the opening empty.** The viewer covers it with the other game. It also covers anything of yours that stands in front of the opening, so choose a spot with a clear view. To let your own objects pass in front, see [Go further](#go-further).
 
 ## 2. Publish door.json
 
@@ -59,13 +59,14 @@ Serve this file at `.well-known/door.json`, next to your game's `index.html`. Fo
 
 - `start` is the camera for a player who opens your game directly in a viewer. `y` is the height of the eye, so use your floor's height plus 1.6. Its `yaw` is where the player **looks**: 0 looks towards −Z and 3.1416 towards +Z.
 - `id` is the door's name in links, as in `https://you.example/game/#front`. Start it with a letter and use only letters, digits, `-` and `_`.
+- If you build with Vite, put the file in `public/.well-known/`.
 - If the game runs on a different page from `index.html`, add `"runtime": "./play/"` with its path.
 
 This door has no `href`, so it leads back to wherever the visitor came from. Later you can add a second door that leads to a game you choose, such as `{ "id": "race", "x": 0, "y": 0, "z": 8, "yaw": 3.1416, "href": "https://door-rally.go-tools.workers.dev/#start" }`. Build an archway for it too.
 
 ## 3. Add the code
 
-Paste this function anywhere in your game, unchanged.
+Paste this function anywhere in your game, unchanged. In TypeScript, put it in its own file with `// @ts-nocheck` at the top and `export` in front.
 
 ```js
 // Door, https://github.com/mwufi/openworld (doorway/2, MIT)
@@ -82,8 +83,8 @@ function connectDoor({ start, place, move, draw }) {
     if (event.data?.type !== 'connect' || event.data.protocol !== 'doorway/2') return
     port = event.ports[0]
     port.onmessage = ({ data }) => receive(data)
-    await start()
-    port.postMessage({ type: 'ready', protocol: 'doorway/2' })
+    const labels = await start()
+    port.postMessage({ ...labels, type: 'ready', protocol: 'doorway/2' })
     requestAnimationFrame(frame)
   })
 
@@ -128,6 +129,7 @@ connectDoor({
   async start() {
     inDoor = true
     // Hide menus, open the doorway, wait for assets
+    return { action: 'Jump' } // What E does. The viewer hides E without it.
   },
   place(pose) {
     // Put the player's eye at pose.x, pose.y, pose.z
@@ -146,12 +148,26 @@ What each one does:
 
 | Function | What it does |
 | --- | --- |
-| `start()` | Switches your game to Door mode. Stop your own frame loop, skip menus and "click to play" screens, and open the doorway from step 1. If assets are still loading, return a promise that resolves when the view from your door has loaded and the physics has settled. The viewer waits up to 60 seconds. |
-| `place(pose)` | Puts the player's **eye** at `pose.x`, `pose.y`, `pose.z` and stops them moving. This is just inside a door, 1.6 m above its floor, or your `start`. Move enemies away from there. |
+| `start()` | Switches your game to Door mode. Stop your own frame loop, skip menus and "click to play" screens, and open the doorway from step 1. If assets are still loading, return a promise that resolves when the view from your door has loaded and the physics has settled. The viewer waits up to 60 seconds. Return the [labels](#label-your-buttons) for your buttons. |
+| `place(pose)` | Puts the player's **eye** at `pose.x`, `pose.y`, `pose.z` and stops them moving. When a player arrives, this is just inside a door, 1.6 m above its floor, or your `start`. If they walk into a door that isn't open, it is just in front of that door, at the height their eye already had. Move enemies away from there. |
 | `move(input, dt)` | Runs one step of your game and returns the player's eye position as `{ x, y, z }`. `dt` is in seconds and can be as long as 0.1. It isn't called while the player has a viewer menu open. |
 | `draw(pose, active)` | Draws your world from exactly this camera, filling the window. When `active` is false, a player in another game is looking in through your door. Then don't advance the game, and hide the HUD and the player's own character. |
 
 If your engine runs game logic inside its render call, skip that logic while `active` is false. If your camera is also your player, as in many first-person games, detach its own controls and draw with a second camera.
+
+If your engine owns its frame loop and can't be stopped, keep it paused. Unpause it only around one step in `move` and one render in `draw`. In React Three Fiber, set `frameloop="never"` and call `advance` in `draw`, and load everything that suspends before `start` resolves.
+
+### Label your buttons
+
+The viewer shows a button for **E** or **V** only if you name it, and players on a phone can't use either one without its button. Return any of these from `start`:
+
+| Label | Longest | Shown |
+| --- | --- | --- |
+| `action` | 40 characters | Beside **E** |
+| `inspect` | 40 characters | On the button for **V** |
+| `hint` | 90 characters | Once, when a player arrives |
+
+Keep them short. A label that is too long stops your game from loading.
 
 ### Move the player
 
@@ -161,6 +177,7 @@ If your engine runs game logic inside its render call, skip that logic while `ac
 | `input.side` | **A** **D**, touch stick | −1 to 1, positive is right |
 | `input.lift` | **Space** and **Shift**, held | 1 for Space, −1 for Shift. Use it to jump or fly. |
 | `input.action` | **E** | True for one step per press. Use it for your main action. To aim, point your camera with `input.yaw` and `input.pitch` first, because `draw` hasn't run yet. |
+| `input.inspect` | **V** | Turns on with one press and off with the next. Use it for a second mode, such as a map or a different set of controls. |
 | `input.yaw`, `input.pitch` | Drag, left and right arrows | Where the player looks. The camera already uses them. Copy them into your player if your game aims or steers with its own angles. |
 
 To move relative to where the player looks, at your game's own speed in meters per second:
@@ -172,7 +189,7 @@ player.x += (input.side * cos - input.forward * sin) * speed * dt
 player.z += (-input.side * sin - input.forward * cos) * speed * dt
 ```
 
-You don't detect doors. When the eye position you return passes through one, the viewer hands over to the next game. If that game isn't ready, the viewer calls `place` just in front of the door. A jump of more than 2.5 m in one frame counts as a teleport, so respawning is safe.
+You don't detect doors. When the eye position you return passes through one, the viewer hands over to the next game. If that game isn't ready, the viewer calls `place` just in front of the door. A jump of more than 2.5 m in one frame counts as a teleport, so respawning is safe. A fast vehicle can cover that much between frames and miss the door, so slow it down nearby. A player whose eye is more than 3.1 m above the door's floor passes through without leaving.
 
 ### Draw the camera
 
@@ -189,7 +206,7 @@ At `yaw` 0 and `pitch` 0 the camera looks towards −Z. Positive `yaw` turns lef
 
 ## 4. Know what differs in Door mode
 
-- **You get no keyboard, mouse, touch or pointer lock events.** Everything arrives in `input`. Remove anything that waits for a click.
+- **You get no keyboard, mouse, touch or pointer lock events.** Everything arrives in `input`. Remove anything that waits for a click. If your game listens for `keydown`, you can send it a `KeyboardEvent` of your own.
 - **Players arrive with their eyes at 1.6 m.** If your player is taller or shorter, change the height gradually as they walk. They can leave at any height up to 3 m.
 - **`alert`, `confirm`, `prompt`, popups and downloads are blocked.** Sound may be blocked too, so never wait for audio to start.
 - **`localStorage` is separate** from the one on your own page and starts empty. Check that your game starts without a save.
@@ -233,13 +250,14 @@ It must print `handshake → preview → camera → crossing → arrival → ret
 
 | Stops at | Usual cause |
 | --- | --- |
+| `launch` | The game asked another site for a file, such as a decoder on a CDN. The error names it. Host the file with your game. |
 | `preflight` | `door.json` is missing, invalid, or served without the header above |
 | `handshake` | `start` threw an error, or waited for a click, audio or a save |
 | `preview` | `draw` threw an error, or `connectDoor` was changed |
 | `camera` | The pose was changed before it was sent back |
 | `crossing` | Your game stopped sending frames, often because `draw` is very slow |
 | `arrival` | `place` put the player somewhere else, or they fell or were pushed by collision |
-| `return` | Something blocks the way out, such as a collider in the doorway, or movement goes the wrong way |
+| `return` | Something blocks the way out, such as a collider in the doorway, or movement goes the wrong way. The error says how close the player got. |
 
 **Then look at the two pictures.** The check can't judge them. `1-through-the-door.png` must show your world through the other game's archway, and not a wall. `2-inside.png` must show the view from just inside your door, the right way up and at a sensible scale. The same things should appear in both, on the same sides. Neither shows the frame around your door, because the camera faces into your game.
 
@@ -313,7 +331,7 @@ function drawCamera(pose) {
 }
 ```
 
-You can `put` any element. For each side of the door frame, use a `div` with its own `width`, `height` and `background` style, where 100 CSS pixels are a meter. A picture works the same way, and so does the container of a game made of HTML. `doorView` covers your page, so add your HUD to it with `doorView.append(hud)`. CSS has no near clipping distance, so put the door at the edge of the world with nothing beyond it.
+You can `put` any element, even an iframe with your whole page in it. Moving an iframe reloads it, so wait for its `load` event after `put`. For each side of the door frame, use a `div` with its own `width`, `height` and `background` style, where 100 CSS pixels are a meter. A picture works the same way, and so does the container of a game made of HTML. `doorView` covers your page, so add your HUD to it with `doorView.append(hud)`. CSS has no near clipping distance, so put the door at the edge of the world with nothing beyond it.
 
 **Top-down game.** Lay the canvas on the ground and let the visitor be your hero, walking on it. For a 640 × 480 canvas at 32 pixels per meter:
 
@@ -327,6 +345,8 @@ You can `put` any element. For each side of the door frame, use a `div` with its
 - `put(canvas, { y: 2.5, z: 0, pixelsPerMeter: 80 })` stands it on the ground, facing +Z.
 - A door opposite it at `z: 8` with `yaw` 3.1416 lets visitors walk in facing the screen.
 - Share the controls. `input.forward` walks the visitor, `input.side` moves your character and `input.lift` above 0 jumps.
+
+**Puzzle, card or menu game.** Hang your whole page on a wall in an iframe and send it key presses. [2048 with a door](https://github.com/mwufi/openworld/tree/main/examples/2048) does this without changing any of 2048's files. **V** switches between walking and playing.
 
 ## Your own 3D renderer
 

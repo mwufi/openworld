@@ -46,6 +46,7 @@ async function trip({ home, game, id }) {
   let step,
     timer,
     engine,
+    last,
     forward = 0,
     turn = 0
   const finish = (error) => {
@@ -57,7 +58,7 @@ async function trip({ home, game, id }) {
     if (step) checks.push(step)
     clearTimeout(timer)
     step = name
-    timer = setTimeout(() => finish(tip), timeout)
+    timer = setTimeout(() => finish(typeof tip === 'function' ? tip() : tip), timeout)
   }
   const controls = {
     release() {
@@ -111,6 +112,10 @@ async function trip({ home, game, id }) {
     }
     present(peer, pose) {
       super.present(peer, pose)
+      if (step === 'return' && peer.canonical === game && peer === this.current) {
+        const gate = this.gates.find((d) => d.returning && d.id === id)
+        if (gate) last = local(pose, gate)
+      }
       if (peer.canonical === game && peer.phase === 'preview' && ['preview', 'camera'].includes(step)) {
         const exit = this.gates.find((gate) => gate.id === 'exit')
         if (!exit?.target || turn || !near(pose, through(this.pose, exit, exit.target))) return
@@ -133,12 +138,21 @@ async function trip({ home, game, id }) {
         const offset = local(pose, gate)
         if (offset.z < -0.01 || offset.z > 2 || Math.abs(offset.x) > 1.6)
           return finish('Place the player at the supplied arrival pose inside the receiving entrance.')
-        next(
-          'return',
-          'Turn around and walk back through #' +
+        last = offset
+        next('return', () => {
+          const at = (n) => n.toFixed(2)
+          return (
+            'Turn around and walk back through #' +
             id +
-            '. Check collisions, movement, door.open and cross at the threshold.',
-        )
+            '. Check collisions and movement. The player stopped ' +
+            (last.z > 0 ? at(last.z) + ' m in front of the door' : at(-last.z) + ' m past the door') +
+            ', ' +
+            at(Math.abs(last.x)) +
+            ' m to the side of its center (at most 1.6), with their eye ' +
+            at(last.y) +
+            ' m above its floor (0.3 to 3.1).'
+          )
+        })
         picture('2-inside').then(() => {
           turn = wrap(gate.yaw - this.pose.yaw)
           forward = 1

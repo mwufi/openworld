@@ -16,6 +16,7 @@ Games and services built on [the Door protocol](../PROTOCOL.md). Nothing here is
 | [garden/](garden/) · Sky Garden | Godot | Connecting a WebAssembly engine, with flight that stays behind when you leave |
 | [coast/](coast/) · Azure Coast | Three.js | Depth-correct openings, saved progress and a lighthouse to climb |
 | [rally/](rally/) · Neon Rally | Canvas 2D | A 2D game behind a 3D doorway, plus [sign-in on an ordinary page](rally/club/) |
+| [2048/](2048/) · 2048 | Plain web page | An existing game by someone else, made walkable without changing its files |
 | [market/](market/) · Night Market | Three.js | A city block that players can rearrange |
 | [two-worlds/](two-worlds/) | Three.js and Godot | The original demo and its older v1 protocol |
 
