@@ -35,7 +35,7 @@ test('the generated site runs outside the checkout with no npm packages', async 
     const response = await fetch(base + path)
     assert.equal(response.status, 200)
     const text = await response.text()
-    if (path === 'play/main.js') assert.ok(text.includes(client + '/#visit='))
+    if (path === 'play/main.js') assert.ok(text.includes("'" + client + "/'"))
     if (path.startsWith('sdk/'))
       assert.equal(text, readFileSync(new URL('../' + path, import.meta.url), 'utf8'))
   }
