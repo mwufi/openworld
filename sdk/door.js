@@ -9,7 +9,8 @@ export function createDoor() {
     startup,
     visit = 0,
     seq = 0,
-    waiting = false
+    waiting = false,
+    before = null
   let doors = [],
     open = new Set(),
     views = new Set()
@@ -80,12 +81,14 @@ export function createDoor() {
       if (door.active) {
         for (const d of doors) {
           const p = local(pose, d)
-          if (p.z > 0 || p.z < -0.65 || !fits(p)) continue
+          // Someone already behind the arch is walking around it, not through.
+          if (p.z > 0 || p.z < -0.65 || !fits(p) || (before && local(before, d).z <= 0)) continue
           if (door.cross(d.id)) return
           // Never let a player walk out into a missing or loading world.
           Object.assign(pose, world({ ...p, z: 0.04 }, d))
         }
       }
+      before = { x: pose.x, y: pose.y, z: pose.z }
       const frame = { type: 'frame', visit, pose, stats: String(stats).slice(0, 96), active: door.active }
       if (door.active && typeof action === 'string') frame.action = action
       send(frame)
@@ -123,6 +126,7 @@ export function createDoor() {
       if (!['activate', 'preview', 'suspend'].includes(m.type)) return
       visit = m.visit
       waiting = false
+      before = null
       open.clear()
       views.clear()
       door.axes = still()
@@ -174,6 +178,7 @@ export function createDoor() {
       door.pose = m.pose
       door.axes = still()
       waiting = false
+      before = null
       emit('stay', m.pose)
     } else if (m.type === 'doors') {
       doors = m.doors

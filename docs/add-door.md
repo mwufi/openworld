@@ -146,7 +146,7 @@ What each one does:
 
 | Function | What it does |
 | --- | --- |
-| `start()` | Switches your game to Door mode. Stop your own frame loop, skip menus and "click to play" screens, and open the doorway from step 1. If assets are still loading, return a promise that resolves when you can draw. The viewer waits up to 60 seconds. |
+| `start()` | Switches your game to Door mode. Stop your own frame loop, skip menus and "click to play" screens, and open the doorway from step 1. If assets are still loading, return a promise that resolves when the view from your door has loaded and the physics has settled. The viewer waits up to 60 seconds. |
 | `place(pose)` | Puts the player's **eye** at `pose.x`, `pose.y`, `pose.z` and stops them moving. This is just inside a door, 1.6 m above its floor, or your `start`. Move enemies away from there. |
 | `move(input, dt)` | Runs one step of your game and returns the player's eye position as `{ x, y, z }`. `dt` is in seconds and can be as long as 0.1. It isn't called while the player has a viewer menu open. |
 | `draw(pose, active)` | Draws your world from exactly this camera, filling the window. When `active` is false, a player in another game is looking in through your door. Then don't advance the game, and hide the HUD and the player's own character. |
@@ -197,7 +197,7 @@ At `yaw` 0 and `pitch` 0 the camera looks towards −Z. Positive `yaw` turns lef
 
 ## 5. Check it
 
-Serve your game on `localhost` with the header `Access-Control-Allow-Origin: *` on `door.json`. This small server does that with Node and no packages. Save it outside your game's folder as `serve.mjs`, then run `node serve.mjs path/to/game 8086`.
+Serve your game on `localhost` with the header `Access-Control-Allow-Origin: *` on `door.json`. Python's `http.server` and most development servers don't add it by default. This small server does, with Node and no packages. Save it outside your game's folder as `serve.mjs`, then run `node serve.mjs path/to/game 8086`.
 
 ```js
 import { createServer } from 'node:http'
@@ -313,7 +313,7 @@ function drawCamera(pose) {
 }
 ```
 
-You can `put` any element. For each side of the door frame, use a `div` with its own `width`, `height` and `background` style, where 100 CSS pixels are a meter. A picture works the same way. `doorView` covers your page, so add your HUD to it with `doorView.append(hud)`. CSS has no near clipping distance, so put the door at the edge of the world with nothing beyond it.
+You can `put` any element. For each side of the door frame, use a `div` with its own `width`, `height` and `background` style, where 100 CSS pixels are a meter. A picture works the same way, and so does the container of a game made of HTML. `doorView` covers your page, so add your HUD to it with `doorView.append(hud)`. CSS has no near clipping distance, so put the door at the edge of the world with nothing beyond it.
 
 **Top-down game.** Lay the canvas on the ground and let the visitor be your hero, walking on it. For a 640 × 480 canvas at 32 pixels per meter:
 

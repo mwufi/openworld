@@ -110,7 +110,7 @@ function tick(now) {
 requestAnimationFrame(tick)
 ```
 
-Use the supplied pose exactly in previews. In active play, the browser owns looking and FOV. Your simulation owns position, speed, collisions and abilities. `forward`, `side` and `lift` range from −1 to 1, positive forward, right and up. `action` latches **E** until consumed. `inspect` tracks **V**. A game can advertise `movement`, `flight`, `inspect` and an arrival `hint`. Use `door.on('enter', fn)` to place an existing character and `door.on('leave', fn)` to clear private displays. Other events include `reset`, `player`, `suspend` and `stay`.
+Use the supplied pose exactly in previews. After `present`, copy the position in `p` back to your player, because the SDK moves it in front of a door that isn't open. In active play, the browser owns looking and FOV. Your simulation owns position, speed, collisions and abilities. `forward`, `side` and `lift` range from −1 to 1, positive forward, right and up. `action` latches **E** until consumed. `inspect` tracks **V**. A game can advertise `movement`, `flight`, `inspect` and an arrival `hint`. Use `door.on('enter', fn)` to place an existing character and `door.on('leave', fn)` to clear private displays. Other events include `reset`, `player`, `suspend` and `stay`.
 
 An active game can change the **E** label by passing a third argument to `present`, for example `door.present(pose, '', 'Ride lift')`. Omit it to restore the label from `ready`. Keep it to 18 characters. Older browsers keep the initial label, so explain important actions in the game too.
 
@@ -123,7 +123,7 @@ A pose is `{ x, y, z, yaw, pitch, fov }`. Positions are in meters. Y points up. 
 Each door’s position is its floor center. Its local positive Z faces into the walkable area. At yaw zero a player on positive Z walks toward negative Z to leave. The arch is 3.6 m wide with 3.1 m straight sides and a semicircle of radius 1.8 m. Door converts the camera into entry coordinates, turns it half a turn, then places it in the other world. The result preserves pitch, FOV, height and side-to-side movement.
 
 - `door.open(id)` tells you when a crossing is possible, for example to draw a closed gate. The browser compares each `frame` with the one before it. A player leaves when their eye passes from positive to zero or negative local Z, within 1.6 m of center and between 0.3 and 3.1 m above the door’s floor. A step longer than 2.5 m counts as a teleport and never crosses. Arrivals are always placed at 1.6 m. A trigger can also call `door.cross(id)` at the threshold.
-- The reference browser requires recent movement input for a crossing. If the player isn’t moving or the destination isn’t ready, it sends a new `activate` that places them just in front of the door. An accepted crossing transfers control and releases the old game’s input and player data. Games decide which local abilities to grant. Flight, vehicle speed and private state don’t transfer automatically.
+- The reference browser requires movement input within the last 3 seconds for a crossing. If the player isn’t moving or the destination isn’t ready, it sends a new `activate` that places them just in front of the door. An accepted crossing transfers control and releases the old game’s input and player data. Games decide which local abilities to grant. Flight, vehicle speed and private state don’t transfer automatically.
 - The browser keeps Back and Forward entries in the current tab and changes the URL fragment without a page reload. The share button copies the public game and entrance URL. A copied link omits the route, live position and player.
 
 ## Stop scenery showing through doors
@@ -176,7 +176,7 @@ A player who opens your URL directly goes from step 1 to step 3 with no preview.
 | Message | When to send it |
 | --- | --- |
 | `ready` | Once, as your first message on the port and within 60 seconds. |
-| `frame` | After every drawing, in both preview and active play. `pose` is the camera you drew. |
+| `frame` | After every drawing, in both preview and active play. `pose` is the camera you drew. In play the browser reads only its position. |
 
 - **Echo `visit`.** The browser puts an integer `visit` in every message it sends on the port. Copy the latest one into each `frame`. The browser drops messages from an older visit.
 - **Keep frames coming.** The reference browser closes a visible game after 20 seconds without a valid `frame`, even while paused.

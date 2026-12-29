@@ -383,7 +383,8 @@ export class Navigation {
       this.pose.fov = this.fov
       const { yaw, pitch, fov } = this.pose
       if (controls.forward || controls.side) this.lastMotion = now
-      this.moving = !paused && now - this.lastMotion < 650
+      // A car can coast through a door, but a game can't send an idle player away.
+      this.moving = !paused && now - this.lastMotion < 3000
       this.current.send({
         type: 'input',
         ...controls,
