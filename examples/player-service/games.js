@@ -58,6 +58,13 @@ export function games({ store, route, issuer, gameKeys }, access) {
           409,
         )
       }
+      const others = one(
+        'SELECT coalesce(sum(length(content)),0) AS n FROM saves WHERE player=? AND NOT (world=? AND slot=?)',
+        player,
+        world,
+        slot,
+      ).n
+      check(others + content.length <= 8388608, 'Your saves can take up to 8 MB in total.', 413)
       const updated = Date.now()
       run(
         `INSERT INTO saves VALUES(?,?,?,?,?,?)

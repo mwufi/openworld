@@ -295,7 +295,7 @@ function inventory() {
   const game = nav.current
   content.append(keepsakes(player, settings.worlds, game, () => passport.review(game, inventory)))
 }
-const party = partyUI({ nav, player, show, close, message, notify, row })
+const party = partyUI({ enabled: settings.party !== false, nav, player, show, close, message, notify, row })
 const passport = passportUI({ player, nav, settings, show, close, message, notify, row })
 function help() {
   show('How to travel')

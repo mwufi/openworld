@@ -18,7 +18,7 @@ The full specification is in [PROTOCOL.md](PROTOCOL.md).
 
 ## Try it
 
-**In your browser.** Open the [public viewer](https://door-viewer.go-tools.workers.dev/) and hold **W** to walk from a Godot garden through a Three.js village and into a Canvas 2D race. You play as a guest and nothing needs installing.
+**In your browser.** Open the [public viewer](https://door-viewer.go-tools.workers.dev/) and hold **W** to walk from a Godot garden through a Three.js village and into a Canvas 2D race. You start as a guest and nothing needs installing. Sign in with a passkey to keep your progress across devices.
 
 To walk into your own game there, host it over HTTPS, press **L** in the viewer and paste its URL. You can also share a direct link: `https://door-viewer.go-tools.workers.dev/#visit=` followed by your game's URL-encoded address.
 

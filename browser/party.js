@@ -19,11 +19,11 @@ function inviteCode(value) {
       return url.hash.match(/^#party=([\w-]{16})$/)?.[1]
   } catch {}
 }
-export function partyUI({ nav, player, show, close, message, notify, row }) {
+export function partyUI({ enabled, nav, player, show, close, message, notify, row }) {
   const buttonNode = $('party'),
     layer = $('party-layer'),
     content = $('content')
-  if (!player.provider) return {}
+  if (!enabled || !player.provider) return {}
   buttonNode.hidden = false
   const invite = location.hash.slice(1).match(/^party=([\w-]{16})$/)?.[1]
   if (invite) history.replaceState(null, '', location.pathname)

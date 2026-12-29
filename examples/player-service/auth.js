@@ -17,10 +17,11 @@ function profileColor(value) {
   return value
 }
 
-export function authentication({ store, client, issuer, route }) {
+// signups limits new accounts per address per hour on a public service.
+export function authentication({ store, client, issuer, route, signups = Infinity }) {
   const { one, run, all, write } = store
   const rpID = new URL(client).hostname
-  const pending = new Map()
+  const created = new Map()
   const attempts = new Map()
   const methods = {
     register: {
@@ -105,8 +106,9 @@ export function authentication({ store, client, issuer, route }) {
   }
   function clean() {
     const now = Date.now()
-    for (const [id, challenge] of pending) if (challenge.expires <= now) pending.delete(id)
-    for (const [ip, bucket] of attempts) if (bucket.until <= now) attempts.delete(ip)
+    run('DELETE FROM challenges WHERE expires<=?', now)
+    for (const log of [attempts, created])
+      for (const [ip, bucket] of log) if (bucket.until <= now) log.delete(ip)
     run('DELETE FROM sessions WHERE expires<=?', now)
   }
   function me(id) {
@@ -129,11 +131,8 @@ export function authentication({ store, client, issuer, route }) {
     clean()
     const ip = req.socket.remoteAddress
     const bucket = attempts.get(ip) || { count: 0, until: Date.now() + 60_000 }
-    check(
-      ++bucket.count <= 60 && pending.size < 2048,
-      'Too many sign-in attempts. Try again in a minute.',
-      429,
-    )
+    const waiting = one('SELECT count(*) AS n FROM challenges').n
+    check(++bucket.count <= 60 && waiting < 10000, 'Too many sign-in attempts. Try again in a minute.', 429)
     attempts.set(ip, bucket)
     const method = body.method
     check(typeof method === 'string' && Object.hasOwn(methods, method), 'Unknown sign-in method.')
@@ -144,14 +143,23 @@ export function authentication({ store, client, issuer, route }) {
     const id = secret(),
       expires = Date.now() + ttl
     const entry = await methods[method].start({ name, link, body, expires })
-    pending.set(id, { ...entry, expires, method, name, color, session: link?.hash })
+    // A player can take minutes to answer a passkey prompt. Keep the challenge
+    // somewhere that survives a restart.
+    run(
+      'INSERT INTO challenges VALUES (?,?,?)',
+      id,
+      JSON.stringify({ ...entry, method, name, color, session: link?.hash }),
+      expires,
+    )
     return { id, expires, options: entry.options }
   })
   route('POST', '/v1/auth/verify', 'browser', async ({ body, req }) => {
-    const entry = pending.get(body.id)
-    pending.delete(body.id)
+    check(typeof body.id === 'string', 'Start sign-in again.', 401)
+    const row = one('SELECT value FROM challenges WHERE id=? AND expires>?', body.id, Date.now())
+    run('DELETE FROM challenges WHERE id=?', body.id)
+    const entry = row && JSON.parse(row.value)
     const link = optionalSession(req)
-    check(entry && entry.expires > Date.now() && entry.session === link?.hash, 'Start sign-in again.', 401)
+    check(entry && entry.session === link?.hash, 'Start sign-in again.', 401)
     let credential
     try {
       credential = await methods[entry.method].verify(entry, body.response)
@@ -172,6 +180,12 @@ export function authentication({ store, client, issuer, route }) {
       if (known) {
         check(!link && entry.method !== 'register', 'This sign-in is already linked.', 409)
         return createSession(known.player)
+      }
+      if (!link) {
+        const ip = req.socket.remoteAddress
+        const bucket = created.get(ip) || { count: 0, until: Date.now() + 3_600_000 }
+        check(++bucket.count <= signups, 'Too many new accounts from this network. Try again later.', 429)
+        created.set(ip, bucket)
       }
       const id = link?.player || randomUUID()
       if (!link) run('INSERT INTO players VALUES(?,?,?,?)', id, entry.name, entry.color, Date.now())

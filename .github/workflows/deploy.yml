@@ -44,7 +44,7 @@ jobs:
         with:
           node-version: 24
       - if: steps.account.outputs.ready
-        run: npm ci
+        run: npm ci && npm ci --prefix examples/player-service
       - name: Install Godot and its web export templates
         if: steps.account.outputs.ready
         run: |
