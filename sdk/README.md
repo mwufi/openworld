@@ -2,8 +2,6 @@
 
 Connect a web game to [Door](https://github.com/mwufi/openworld), so players can walk into it from another game and back. The SDK works with any renderer and has no dependencies. It includes TypeScript types.
 
-**Not on npm yet.** Until the first release, [install it from a file](#install-from-a-file). After that, run
-
 ```sh
 npm install @mwufi/door
 ```

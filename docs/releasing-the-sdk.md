@@ -15,9 +15,8 @@ The [Publish the SDK](../.github/workflows/publish-sdk.yml) workflow signs in to
 
 Trusted publishing can only be set up for a package that already exists, so the first version comes from your computer.
 
-1. Remove the “Not on npm yet” note from [sdk/README.md](../sdk/README.md) and merge that. The README becomes the npm page and can't be edited after publishing.
-2. On GitHub, open **Actions → Publish the SDK → Run workflow**. Keep the branch on `main` and leave **dry-run** ticked. Wait for it to pass.
-3. In an up-to-date checkout of `main`, using Node 24, run:
+1. On GitHub, open **Actions → Publish the SDK → Run workflow**. Keep the branch on `main` and leave **dry-run** ticked. Wait for it to pass.
+2. In an up-to-date checkout of `main`, using Node 24, run:
 
    ```sh
    npm login
@@ -26,7 +25,7 @@ Trusted publishing can only be set up for a package that already exists, so the 
    npm publish ./dist/door.tgz --access public --dry-run
    ```
 
-4. Read the list of files and the version. When they are right, run the last command again without `--dry-run`:
+3. Read the list of files and the version. When they are right, run the last command again without `--dry-run`:
 
    ```sh
    npm publish ./dist/door.tgz --access public
