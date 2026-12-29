@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>2048 on a wall</title>
+<body>
+<script>
+// The page Door loads: a small gallery with the real 2048 page on its wall.
+// It knows 2048's keys and buttons, and none of its rules.
+if (window.parent === window) location.replace('../') // Opened on its own: just play
+
+const page = document.createElement('iframe')
+const dot = document.createElement('div')
+const SIZE = { width: 600, height: 800 } // The part of the page we show, in its own pixels
+const PER_METER = 240 // so it hangs 2.5 m wide and 3.3 m tall
+const BOARD_Y = 1.9 // Height of its center
+
+let eye // The visitor, in meters
+let playing = false // True while W A S D move tiles instead of the visitor
+let held = {} // Directions already pushed
+
+function panel(width, height, background, at, html = '') {
+  const el = document.createElement('div')
+  el.style.cssText = `width:${width * PX}px;height:${height * PX}px;box-sizing:border-box;background:${background}`
+  el.innerHTML = html
+  put(el, at)
+  return el
+}
+
+connectDoor({
+  async start() {
+    openDoorView('linear-gradient(#e9e1d3, #cdc1b4)')
+    panel(8, 7, 'repeating-conic-gradient(#a8998a 0 25%, #b5a696 0 50%) 0 0 / 200px 200px', { z: 3.5, flat: true })
+    panel(8, 5.2, '#e4d9ca', { y: 2.6, z: -0.05 })
+    const sign = panel(1.5, 1.7, '#faf8ef', { x: 2.4, y: 1.7, z: 0 },
+      '<b>V</b> play the board<br><b>W A S D</b> slide<br><b>V</b> again to walk<br><b>E</b> press the button you look at')
+    sign.style.cssText += ';padding:12px;font:15px/1.5 sans-serif;color:#776e65'
+    // The archway. Its inside edge is the 3.6 x 4.9 m opening.
+    const arch = panel(4.2, 5.2, 'none', { y: 2.6, z: 7 })
+    arch.style.cssText += ';border:30px solid #edc22e;border-bottom:0;border-radius:210px 210px 0 0'
+
+    dot.style.cssText = 'position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#776e65;outline:2px solid #fff'
+    doorView.append(dot)
+
+    page.src = '../'
+    page.style.cssText = `width:${SIZE.width}px;height:${SIZE.height}px;border:0`
+    put(page, { y: BOARD_Y, pixelsPerMeter: PER_METER })
+    await new Promise((resolve) => (page.onload = resolve))
+    return { action: 'Press', inspect: 'Play the board', hint: 'Press V, then slide the tiles with W A S D.' }
+  },
+
+  place(pose) {
+    eye = { x: pose.x, y: pose.y, z: pose.z }
+  },
+
+  move(input, dt) {
+    if (input.action) buttonAt(input)?.click()
+    playing = input.inspect // V switches this on and off
+    slide(input)
+    if (!playing) walk(input, dt)
+    return eye
+  },
+
+  draw(pose, active) {
+    drawCamera(pose)
+    dot.hidden = !active
+    page.style.boxShadow = `0 0 0 12px ${active && playing ? '#edc22e' : '#bbada0'}`
+  },
+})
+
+// 2048 listens for keydown. Send one each time a direction is newly pushed.
+function slide({ forward, side }) {
+  const now = { 87: forward > 0.5, 65: side < -0.5, 83: forward < -0.5, 68: side > 0.5 } // W A S D
+  for (const key in now) {
+    if (!playing || !now[key] || held[key]) continue
+    page.contentDocument.dispatchEvent(new KeyboardEvent('keydown', { keyCode: Number(key) }))
+  }
+  held = now
+}
+
+// The page's own button in the middle of the screen: New Game, Try again or Keep going.
+function buttonAt({ yaw, pitch }) {
+  const ahead = Math.cos(yaw) * Math.cos(pitch)
+  if (ahead < 0.05) return
+  const far = eye.z / ahead
+  const x = eye.x - Math.sin(yaw) * Math.cos(pitch) * far
+  const y = eye.y + Math.sin(pitch) * far
+  return page.contentDocument
+    .elementFromPoint(SIZE.width / 2 + x * PER_METER, SIZE.height / 2 - (y - BOARD_Y) * PER_METER)
+    ?.closest('.restart-button, .retry-button, .keep-playing-button')
+}
+
+function walk({ forward, side, yaw }, dt) {
+  const sin = Math.sin(yaw)
+  const cos = Math.cos(yaw)
+  const x = eye.x + (side * cos - forward * sin) * 3.2 * dt
+  const z = eye.z + (-side * sin - forward * cos) * 3.2 * dt
+  // Past the edge of the floor there is only the doorway.
+  const atDoor = Math.abs(eye.x) < 1.4
+  eye.z = Math.max(1.2, Math.min(atDoor ? 8.2 : 6.6, z))
+  const limit = eye.z > 6.6 ? 1.4 : 3.6
+  eye.x = Math.max(-limit, Math.min(limit, x))
+}
+
+// ---- Copied from docs/add-door.md, unchanged. ----
+
+// Door, https://github.com/mwufi/openworld (doorway/2, MIT)
+function connectDoor({ start, place, move, draw }) {
+  let port = null
+  let visit = 0
+  let pose = null // The camera to draw, or null while nobody is looking
+  let active = false // True while the player is in this game
+  let input = null
+  let last = 0
+
+  window.addEventListener('message', async (event) => {
+    if (port || event.source !== window.parent) return
+    if (event.data?.type !== 'connect' || event.data.protocol !== 'doorway/2') return
+    port = event.ports[0]
+    port.onmessage = ({ data }) => receive(data)
+    const labels = await start()
+    port.postMessage({ ...labels, type: 'ready', protocol: 'doorway/2' })
+    requestAnimationFrame(frame)
+  })
+
+  function receive(m) {
+    visit = m.visit ?? visit
+    if (m.type === 'preview' || m.type === 'activate') {
+      pose = m.pose
+      active = m.type === 'activate'
+      input = null
+      if (active) place(pose)
+    } else if (m.type === 'input') {
+      input = { ...m, action: m.action || input?.action }
+    } else if (m.type === 'suspend') {
+      pose = null
+      active = false
+    }
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame)
+    const dt = Math.min(0.1, (now - last) / 1000)
+    last = now
+    if (!pose) return
+    if (active && input) {
+      const { yaw, pitch, fov } = input
+      const eye = input.paused ? pose : move(input, dt)
+      pose = { x: eye.x, y: eye.y, z: eye.z, yaw, pitch, fov }
+      input.action = false
+    }
+    draw(pose, active)
+    port.postMessage({ type: 'frame', visit, pose })
+  }
+}
+
+const PX = 100 // CSS pixels per meter
+let doorView, doorWorld
+
+// Call this in start.
+function openDoorView(sky) {
+  doorView = document.createElement('div')
+  doorView.style.cssText = `position:fixed;inset:0;overflow:hidden;z-index:1000;background:${sky}`
+  doorWorld = document.createElement('div')
+  doorWorld.style.cssText = 'position:absolute;left:50%;top:50%;transform-style:preserve-3d'
+  doorView.append(doorWorld)
+  document.body.append(doorView)
+}
+
+// Put an element in the world, centered on x, y, z in meters. It stands
+// upright facing +Z, turned by yaw. With flat, it lies on the ground.
+function put(element, { x = 0, y = 0, z = 0, yaw = 0, flat = false, pixelsPerMeter = PX }) {
+  doorWorld.append(element)
+  element.style.cssText += ';position:absolute;left:0;top:0;margin:0;max-width:none'
+  element.style.width ||= 'max-content'
+  element.style.transform =
+    `translate(-50%, -50%) translate3d(${x * PX}px, ${-y * PX}px, ${z * PX}px) ` +
+    `rotateY(${yaw}rad) ${flat ? 'rotateX(90deg)' : ''} scale(${PX / pixelsPerMeter})`
+}
+
+// Call this in draw.
+function drawCamera(pose) {
+  const distance = innerHeight / 2 / Math.tan((pose.fov * Math.PI) / 360)
+  doorView.style.perspective = distance + 'px'
+  doorWorld.style.transform =
+    `translateZ(${distance}px) rotateX(${pose.pitch}rad) rotateY(${-pose.yaw}rad) ` +
+    `translate3d(${-pose.x * PX}px, ${pose.y * PX}px, ${-pose.z * PX}px)`
+}
+</script>
+</body>
+</html>

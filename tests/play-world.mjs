@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
 import { appendFile, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -60,6 +62,46 @@ connectDoor({
   const report = await inspectGame(url, viewer, { play: true })
   assert.equal(report.play.engine, 'Web')
   assert.deepEqual(report.play.checks, ['handshake', 'preview', 'camera', 'crossing', 'arrival', 'return'])
+})
+
+test('2048 with a door uses the code from the guide and lets a visitor in and out', async (t) => {
+  const root = new URL('../examples/2048/', import.meta.url)
+  const guide = await readFile(new URL('../docs/add-door.md', import.meta.url), 'utf8')
+  const room = await readFile(new URL('play/index.html', root), 'utf8')
+  for (const section of ['## 3. Add the code', '## 2D games'])
+    assert.ok(room.includes(guide.split(section + '\n')[1].match(/```js\n([^]*?)```/)[1]), section)
+  const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' }
+  const site = createServer(async (req, res) => {
+    const path = new URL(req.url, 'http://localhost').pathname.replace(/\/$/, '/index.html')
+    const data = await readFile(new URL('.' + path, root)).catch(() => null)
+    if (!data) return res.writeHead(404).end()
+    const type = types[path.split('.').at(-1)] ?? 'application/octet-stream'
+    res.writeHead(200, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*' }).end(data)
+  }).listen(0, '127.0.0.1')
+  t.after(() => site.close())
+  await once(site, 'listening')
+  const url = 'http://localhost:' + site.address().port + '/#entrance'
+  const report = await inspectGame(url, 'http://localhost:8080', { play: true })
+  assert.equal(report.name, '2048')
+  assert.equal(report.play.checks.at(-1), 'return')
+})
+
+test('a blocked way out says where the player stopped, and a blocked file is named', async (t) => {
+  const { game, url, viewer } = await project(t)
+  const main = join(game, 'play/main.js')
+  const source = await readFile(main, 'utf8')
+  await writeFile(main, source.replace("if (!open('pier')) ", ''))
+  await assert.rejects(inspectGame(url, viewer, { play: true }), (e) => {
+    assert.equal(e.step, 'return')
+    assert.match(e.message, /stopped 0\.15 m in front of the door, 0\.00 m to the side/)
+    return true
+  })
+  await writeFile(main, source + "\nfetch('https://cdn.example/draco.wasm?key=secret').catch(() => {})\n")
+  await assert.rejects(inspectGame(url, viewer, { play: true }), (e) => {
+    assert.match(e.message, /GET https:\/\/cdn\.example\/draco\.wasm,/)
+    assert.doesNotMatch(e.message, /secret/)
+    return true
+  })
 })
 
 test('a broken spawn reports the first failed step and a fix in JSON', async (t) => {
