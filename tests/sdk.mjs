@@ -54,8 +54,7 @@ test('an independent game installs the MIT SDK offline and opts in to Three.js',
   const sdk = file('node_modules/@mwufi/door')
   const pkg = await json(join(sdk, 'package.json'))
   assert.equal(pkg.license, 'MIT')
-  assert.equal(pkg.private, undefined)
-  assert.equal(pkg.publishConfig.access, 'public')
+  assert.equal(pkg.private, true)
   assert.equal(pkg.scripts, undefined)
   assert.equal(await readFile(join(sdk, 'LICENSE'), 'utf8'), await readFile('sdk/LICENSE', 'utf8'))
   assert.deepEqual(

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Connect a web game to Door, so players can walk into it from other games and back.",
   "keywords": ["doorway", "game", "webgl", "threejs", "canvas", "portal"],
+  "private": true,
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/mwufi/openworld.git", "directory": "sdk" },
   "homepage": "https://github.com/mwufi/openworld/tree/main/sdk#readme",
@@ -24,7 +25,6 @@
     "./package.json": "./package.json"
   },
   "files": ["*.js", "*.d.ts"],
-  "publishConfig": { "access": "public" },
   "peerDependencies": { "three": ">=0.160.0" },
   "peerDependenciesMeta": { "three": { "optional": true } }
 }
