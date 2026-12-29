@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { address, parseManifest } from '../browser/manifest.js'
-import { aperture, portalViews } from '../browser/projection.js'
+import { aperture, nearPlane, portalViews } from '../browser/projection.js'
 import { world, local, through, arrive, atExit, wrap } from '../sdk/geometry.js'
 const a = { x: 1, y: 0, z: 3, yaw: 0 },
   b = { x: 20, y: 2, z: 10, yaw: 1.28 }
@@ -31,6 +31,25 @@ test('the browser clips a live opening from any angle, including at the threshol
     assert.doesNotMatch(cut, /NaN|Infinity/)
   }
 })
+test('the near plane of a preview hides the wall but nothing seen through the door', () => {
+  for (const [x, z, yaw] of [
+    [0, -6, 0],
+    [3, -5, 0.4],
+    [-2, -1, -0.5],
+  ]) {
+    const eye = { ...world({ x, y: 1.6, z }, b), yaw: b.yaw + Math.PI + yaw, pitch: -0.1, fov: 70 }
+    const near = nearPlane(eye, b)
+    const depth = (p) => {
+      const q = world(p, b)
+      const flat = -(q.x - eye.x) * Math.sin(eye.yaw) - (q.z - eye.z) * Math.cos(eye.yaw)
+      return flat * Math.cos(eye.pitch) + (q.y - eye.y) * Math.sin(eye.pitch)
+    }
+    for (const px of [-1.8, 0, 1.8])
+      for (const py of [0, 2, 4.9]) assert.ok(near === 0.05 || depth({ x: px, y: py, z: 0 }) >= near - 1e-9)
+  }
+  const straight = { ...world({ x: 0, y: 1.6, z: -6 }, b), yaw: b.yaw + Math.PI, pitch: 0, fov: 70 }
+  assert.ok(Math.abs(nearPlane(straight, b) - 6) < 1e-9)
+})
 test('world URLs, runtime origins, entrances and spawn positions are validated', () => {
   const site = 'https://my.game/example/'
   const raw = {
@@ -42,6 +61,7 @@ test('world URLs, runtime origins, entrances and spawn positions are validated',
   const m = parseManifest(raw, site)
   assert.equal(m.runtime, site + 'run/')
   assert.equal(m.entrance, 'deck')
+  assert.equal(parseManifest({ ...raw, runtime: undefined }, site).runtime, site)
   for (const change of [
     { runtime: 'https://fake.example/secret' },
     { runtime: 'javascript:alert(1)' },

@@ -52,6 +52,19 @@ test('a game can still report a failure after announcing its engine', (t) => {
   assert.deepEqual(messages.at(-1), { type: 'error' })
 })
 
+test('walking away from behind an arch is not a crossing', (t) => {
+  const { api, messages, send } = connect(t)
+  send('activate', 1, { doors: [arch], pose: { ...pose } })
+  send('doors', 1, { doors: [arch], open: ['door'], views: [] })
+  api.present({ ...pose, x: 3, z: -0.3 })
+  api.present({ ...pose, x: 1, z: -0.3 })
+  api.present({ ...pose, x: 0, z: -0.5 })
+  assert.ok(messages.every((m) => m.type !== 'cross'))
+  api.present({ ...pose, z: 0.1 })
+  api.present({ ...pose, z: -0.1 })
+  assert.equal(messages.at(-1).type, 'cross')
+})
+
 test('a preview cannot move, save or cross, and a closed door blocks an active crossing', async (t) => {
   const { api, messages, send } = connect(t)
   send('preview', 1, { pose: { ...pose } })

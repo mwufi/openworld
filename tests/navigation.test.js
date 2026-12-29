@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { resolvedDoors, onward, geometryOf, previewEye } from '../browser/navigation.js'
+import { Navigation, resolvedDoors, onward, geometryOf, previewEye, walkedThrough } from '../browser/navigation.js'
 import { Player } from '../browser/player.js'
 
 test('preview motion stays on this side of the threshold and stops with the player', () => {
@@ -17,6 +17,58 @@ test('preview motion stays on this side of the threshold and stops with the play
   assert.equal(previewEye(pose, { ...before, x: 25 }, gate, 2), pose)
   assert.equal(previewEye(pose, null, gate, 2), pose)
   assert.equal(previewEye(pose, { ...before, x: 7.4 }, gate, 2).x, 1.04)
+})
+
+test('walking through a door is read from two reported positions', () => {
+  const gate = { id: 'west', x: 1, y: 2, z: 5, yaw: Math.PI / 2 }
+  const at = (x, side = 0, height = 1.6) => ({ x, y: 2 + height, z: 5 + side, yaw: 0, pitch: 0, fov: 62 })
+  const walk = (a, b) => walkedThrough([gate], a, b)
+  assert.equal(walk(at(1.1), at(0.95)).gate, gate)
+  assert.ok(Math.abs(walk(at(1.1), at(0.95)).pose.x - 0.95) < 1e-9)
+  // A fast step past the threshold still counts and lands close behind it.
+  assert.ok(Math.abs(walk(at(2), at(-0.4)).pose.x - 0.35) < 1e-9)
+  assert.ok(walk(at(1.1, 0, 2.4), at(0.9, 0, 2.4)))
+  assert.equal(walk(at(1.4), at(1.1)), undefined, 'short of the door')
+  assert.equal(walk(at(0.9), at(1.1)), undefined, 'from behind')
+  assert.equal(walk(at(0.9), at(0.8)), undefined, 'already behind')
+  assert.equal(walk(at(1.1, 2), at(0.9, 2)), undefined, 'beside the arch')
+  assert.equal(walk(at(1.1, 0, 4), at(0.9, 0, 4)), undefined, 'over the top')
+  assert.equal(walk(at(3), at(-3)), undefined, 'a teleport')
+})
+
+test('a game that only sends frames is held at a closed door and let through an open one', () => {
+  const gate = { id: 'exit', x: 0, y: 0, z: 0, yaw: 0, target: { id: 'in', x: 9, y: 0, z: 0, yaw: 0 } }
+  const nav = Object.create(Navigation.prototype)
+  const sent = []
+  const peer = { canonical: 'https://a.example/', activate: (pose) => sent.push({ ...pose }) }
+  const next = { canonical: 'https://b.example/', phase: 'preview', painted: false }
+  const start = { x: 0, y: 1.6, z: 0.05, yaw: 0, pitch: 0, fov: 62 }
+  const visits = []
+  Object.assign(nav, {
+    current: peer,
+    pose: { ...start },
+    gates: [gate],
+    trail: [],
+    moving: true,
+    ui: { paused: () => false },
+    player: { view: () => ({}) },
+    snapshot() {},
+    activate: (...args) => visits.push(args),
+  })
+  gate.peer = next
+  nav.present(peer, { ...start, z: -0.02 })
+  assert.equal(visits.length, 0)
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].z, 0.45)
+  assert.equal(nav.pose.z, 0.45)
+  next.painted = true
+  nav.moving = false
+  nav.present(peer, { ...start, z: -0.02 })
+  assert.equal(visits.length, 0, 'a game cannot send an idle player away')
+  nav.moving = true
+  nav.present(peer, { ...start, z: -0.02 })
+  assert.equal(visits[0][0], next)
+  assert.equal(visits[0][2].href, 'https://b.example/#in')
 })
 
 test('return gates never change the manifest or disclose other games and frames', () => {

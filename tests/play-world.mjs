@@ -32,25 +32,33 @@ test('the checker walks from a separate world, moves the preview camera, enters 
   assert.ok(visits.every(([method, , auth, cookie]) => method === 'GET' && !auth && !cookie))
 })
 
-test('the message example in PROTOCOL.md works without the SDK', async (t) => {
+test('the code in docs/add-door.md works as pasted, without the SDK', async (t) => {
   const { game, url, viewer } = await project(t)
-  const spec = await readFile(new URL('../PROTOCOL.md', import.meta.url), 'utf8')
-  const code = spec.match(/### A complete example\n[^]*?```js\n([^]*?)```/)[1]
+  const guide = await readFile(new URL('../docs/add-door.md', import.meta.url), 'utf8')
+  const code = guide.match(/## 3\. Add the code\n[^]*?```js\n([^]*?)```/)[1]
+  const moving = guide.match(/### Move the player\n[^]*?```js\n([^]*?)```/)[1]
   await rm(join(game, 'sdk'), { recursive: true })
   await writeFile(
     join(game, 'play/main.js'),
     `import { draw } from './draw.js'
 ${code}
-function drawWorld(pose) { draw(pose, false) }
-function movePlayer(p, axes, dt) {
-  p.z -= 4 * Math.cos(p.yaw) * axes.forward * dt
-  if (!open.has('pier')) p.z = Math.max(0.15, p.z)
-  if (!open.has('exit')) p.z = Math.min(7.85, p.z)
-}
+const player = { x: 0, y: 1.6, z: 0 }
+const speed = 4
+connectDoor({
+  start() {},
+  place({ x, y, z }) { Object.assign(player, { x, y, z }) },
+  move(input, dt) {
+    ${moving}
+    // Taller than the arrival height, as many games are.
+    player.y = 1.8
+    return player
+  },
+  draw(pose) { draw(pose, false) },
+})
 `,
   )
   const report = await inspectGame(url, viewer, { play: true })
-  assert.equal(report.play.engine, 'My engine')
+  assert.equal(report.play.engine, 'Web')
   assert.deepEqual(report.play.checks, ['handshake', 'preview', 'camera', 'crossing', 'arrival', 'return'])
 })
 

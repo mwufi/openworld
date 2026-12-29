@@ -46,53 +46,19 @@ node ../pier/serve.mjs
 
 Open [localhost:8086](http://localhost:8086/) to play it. While the demo is running, choose **Open in Door** to walk from it into the race.
 
-**Or connect a game you already have.** It needs to run in a browser. Unity, Unreal and other native games need a web build to be walkable, but they can still link out to other games.
+**Or connect a game you already have.** [Add Door to your game](docs/add-door.md) is one page with nothing to install: a JSON file and about 50 lines to paste. You can hand it straight to a coding agent.
 
-1. Serve `.well-known/door.json` next to your game, with CORS open to any origin.
+Your game needs to run in a browser. Unity, Unreal and other native games need a web build to be walkable, but they can still link out to other games.
 
-   ```json
-   {
-     "protocol": "doorway/2",
-     "name": "Pier",
-     "runtime": "./play/",
-     "start": { "z": 4 },
-     "doors": [
-       { "id": "pier" },
-       { "id": "race", "z": 8, "yaw": 3.141592654, "href": "https://race.example/#start" }
-     ]
-   }
-   ```
+```sh
+npm run check:world -- http://localhost:8086/#front --play --shots ../door-shots
+```
 
-2. Connect your camera and input loop with the [SDK](sdk/).
+This check walks into your local game and back out in a real browser, and saves pictures of what players will see.
 
-   ```js
-   import { createDoor } from '@mwufi/door'
+Prefer a typed module with saves, scores and cutouts built in? Copy the files from [sdk/](sdk/).
 
-   const door = createDoor()
-   door.ready({ engine: 'My engine' })
-
-   function tick() {
-     requestAnimationFrame(tick)
-     if (!door.visible) return
-     const pose = { ...door.pose }
-     if (door.active && !door.paused) movePlayer(pose, door.axes)
-     drawWorld(pose)
-     door.present(pose)
-   }
-   requestAnimationFrame(tick)
-   ```
-
-   Keep your existing loop for players who open the game directly, when `window === window.parent`. `door.visible` stays false outside a viewer.
-
-3. Check it. This walks into your local game and back in a real browser.
-
-   ```sh
-   npm run check:world -- http://localhost:8086/#pier --play
-   ```
-
-The SDK isn't on npm yet. Run `npm run pack:sdk` and install the resulting `dist/door.tgz` in your game, or copy the files from [sdk/](sdk/). Without the SDK, a game needs to [send three messages and handle seven](PROTOCOL.md#what-a-game-must-implement).
-
-Working with a coding agent? Point it at [docs/llms.txt](docs/llms.txt).
+Working with a coding agent? Point it at [docs/add-door.md](docs/add-door.md) to add Door to a game, or [docs/llms.txt](docs/llms.txt) for everything else.
 
 ## What's in this repo
 
