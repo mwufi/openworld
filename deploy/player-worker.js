@@ -3,6 +3,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { schema } from '../examples/player-service/core.js'
 import { service } from '../examples/player-service/app.js'
+import { isRestore, restore } from './restore.js'
 
 function openStore(storage) {
   const { sql } = storage
@@ -74,6 +75,14 @@ export class Players extends DurableObject {
     })
   }
   fetch(request) {
+    const key = this.env.RESTORE_KEY
+    if (isRestore(request, key))
+      return restore(request, {
+        key,
+        storage: this.ctx.storage,
+        // The restore happens as the database restarts. Let the reply out first.
+        restart: () => setTimeout(() => this.ctx.abort('Restoring accounts'), 250),
+      })
     return answer(this.handler, request)
   }
 }

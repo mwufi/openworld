@@ -16,13 +16,12 @@ import {
 } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { compatibility, playersConfig, workersDomain, wrangler } from './players-config.mjs'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const { env } = process
 const guestOnly = env.DOOR_GUEST_ONLY === '1'
 const prepareOnly = process.argv.includes('--prepare')
-const wrangler = 'wrangler@4.177.0'
-const compatibility = '2026-12-01'
 const maxAsset = 25 * 1024 * 1024
 // The viewer goes last so it never points at games that aren't up yet.
 const names = {
@@ -31,22 +30,6 @@ const names = {
   coast: 'door-coast',
   rally: 'door-rally',
   browser: 'door-viewer',
-}
-
-async function workersDomain() {
-  const { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account } = env
-  if (!token || !account) throw Error('Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.')
-  const response = await fetch(
-    'https://api.cloudflare.com/client/v4/accounts/' + account + '/workers/subdomain',
-    { headers: { Authorization: 'Bearer ' + token } },
-  )
-  const { result, errors } = await response.json()
-  if (!result?.subdomain)
-    throw Error(
-      'Could not read the workers.dev subdomain. Open Workers & Pages in the Cloudflare dashboard once to create it. ' +
-        JSON.stringify(errors),
-    )
-  return result.subdomain + '.workers.dev'
 }
 
 const origins = {}
@@ -72,22 +55,12 @@ for (const [id, name] of Object.entries(names)) {
   const dir = 'dist/cloudflare/' + id
   if (id === 'api') {
     mkdirSync(dir, { recursive: true })
-    const config = {
+    const config = playersConfig({
       name,
-      main: '../../../deploy/player-worker.js',
-      compatibility_date: compatibility,
-      compatibility_flags: ['nodejs_compat'],
-      workers_dev: true,
-      preview_urls: false,
-      durable_objects: { bindings: [{ name: 'PLAYERS', class_name: 'Players' }] },
-      // This holds every account. Never rename the class or remove this entry.
-      migrations: [{ tag: 'v1', new_sqlite_classes: ['Players'] }],
-      vars: {
-        DOOR_CLIENT: origins.browser,
-        DOOR_ISSUER: origins.api,
-        DOOR_REDIRECTS: JSON.stringify([origins.rally + '/club/']),
-      },
-    }
+      client: origins.browser,
+      issuer: origins.api,
+      redirects: [origins.rally + '/club/'],
+    })
     writeFileSync(dir + '/wrangler.json', JSON.stringify(config, null, 2) + '\n')
     continue
   }

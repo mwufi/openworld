@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { isRestore, restore } from '../deploy/restore.js'
+
+const now = Date.parse('2026-12-29T12:00:00Z')
+const day = 24 * 60 * 60 * 1000
+function call(body, key = 'k'.repeat(64)) {
+  const log = []
+  const storage = {
+    sql: { exec: () => ({ one: () => ({ n: 3 }) }) },
+    getBookmarkForTime: async (time) => 'at-' + time,
+    onNextSessionRestoreBookmark: async (bookmark) => {
+      log.push(bookmark)
+      return 'undo-1'
+    },
+  }
+  const request = new Request('https://players.example/admin/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + key },
+    body: JSON.stringify(body),
+  })
+  const run = restore(request, { key: 'k'.repeat(64), storage, restart: () => log.push('restart'), now })
+  return run.then(async (reply) => ({ status: reply.status, body: await reply.json(), log }))
+}
+
+test('the restore route exists only while a key is set', () => {
+  const request = new Request('https://players.example/admin/restore', { method: 'POST' })
+  assert.equal(isRestore(request, undefined), false)
+  assert.equal(isRestore(request, ''), false)
+  assert.equal(isRestore(request, 'key'), true)
+  assert.equal(isRestore(new Request('https://players.example/v1/me', { method: 'POST' }), 'key'), false)
+})
+
+test('restoring needs the key and a recent past time, and returns a way back', async () => {
+  const wrong = await call({ time: now - day }, 'guess')
+  assert.equal(wrong.status, 403)
+  assert.deepEqual(wrong.log, [])
+  for (const time of [now, now + 1, now - 31 * day, 'yesterday', null]) {
+    const refused = await call({ time })
+    assert.equal(refused.status, 400)
+    assert.deepEqual(refused.log, [])
+  }
+  assert.deepEqual((await call({})).body, { accounts: 3 })
+  const done = await call({ time: now - day })
+  assert.deepEqual(done.body, { accounts: 3, undo: 'undo-1' })
+  assert.deepEqual(done.log, ['at-' + (now - day), 'restart'])
+  assert.deepEqual((await call({ bookmark: 'undo-1' })).log, ['undo-1', 'restart'])
+})
