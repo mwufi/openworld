@@ -37,23 +37,23 @@ const key = randomBytes(32).toString('hex')
 const unlock = () => run(['secret', 'put', 'RESTORE_KEY', '--name', name], key)
 const lock = () => run(['secret', 'delete', 'RESTORE_KEY', '--name', name], 'y\n')
 
-async function ask(body = {}) {
+const send = (body) =>
+  fetch(origin + '/admin/restore', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10000),
+  })
+async function ask() {
   // A new key, and a restarting database, take a few seconds to answer.
   for (let left = 30; ; left--) {
     let problem
     try {
-      const response = await fetch(origin + '/admin/restore', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10000),
-      })
+      const response = await send({})
       const reply = await response.json()
       if (response.ok) return reply
-      if (response.status === 400) throw Object.assign(Error(reply.error), { final: true })
       problem = response.status + ' ' + reply.error
     } catch (error) {
-      if (error.final) throw error
       problem = error.message
     }
     if (!left) throw Error('No answer from ' + origin + ': ' + problem)
@@ -70,19 +70,22 @@ async function settle() {
 }
 async function rewind(target) {
   await settle()
-  // Send the restore once. Repeating it would replace the undo point.
-  const response = await fetch(origin + '/admin/restore', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(target),
-  })
+  // Prepare it once. Repeating this would replace the undo point.
+  const response = await send(target)
   const reply = await response.json().catch(() => {
-    throw Error('Unclear reply (' + response.status + '). Run --count to see whether the restore happened.')
+    throw Error('Unclear reply (' + response.status + '). Run --count before trying again.')
   })
   if (!response.ok) throw Error(reply.error)
   console.log('To undo: node deploy/restore-accounts.mjs --undo ' + reply.undo)
-  await pause(5000)
-  const { accounts } = await ask()
+  // The restore happens as the database restarts. Restarting twice is harmless.
+  let after = reply
+  for (let left = 10; after.session === reply.session; left--) {
+    if (!left) throw Error('The database did not restart. The restore is prepared but has not happened yet.')
+    await send({ restart: true }).catch(() => {})
+    await pause(2000)
+    after = await ask()
+  }
+  const { accounts } = after
   console.log('Accounts before: ' + reply.accounts + '. Accounts now: ' + accounts + '.')
   return { ...reply, now: accounts }
 }

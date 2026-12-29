@@ -62,6 +62,7 @@ function answer(handler, request) {
 export class Players extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
+    this.session = crypto.randomUUID()
     ctx.blockConcurrencyWhile(async () => {
       const { handler } = await service({
         client: env.DOOR_CLIENT,
@@ -80,8 +81,9 @@ export class Players extends DurableObject {
       return restore(request, {
         key,
         storage: this.ctx.storage,
-        // The restore happens as the database restarts. Let the reply out first.
-        restart: () => setTimeout(() => this.ctx.abort('Restoring accounts'), 250),
+        session: this.session,
+        // A prepared restore happens as the database restarts. This request gets no reply.
+        restart: () => this.ctx.abort('Restarting to restore accounts'),
       })
     return answer(this.handler, request)
   }
