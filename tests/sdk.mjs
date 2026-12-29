@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { unzipSync } from 'fflate'
-import { starter } from '../workshop/starter.js'
+import { starter } from '../examples/workshop/starter.js'
 import { packSDK } from '../tools/pack-sdk.mjs'
 
 const exec = promisify(execFile)

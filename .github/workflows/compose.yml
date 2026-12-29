@@ -7,11 +7,8 @@ on:
     paths:
       - .github/workflows/compose.yml
       - compose.yaml
-      - compose.workshop.yaml
       - Dockerfile
       - .dockerignore
-      - tools/install-godot.sh
-      - tools/export.sh
       - tools/site.conf
       - tools/build-sites.mjs
       - tools/pack-sdk.mjs
@@ -25,16 +22,7 @@ on:
       - tests/party.mjs
       - tests/links.mjs
       - tests/device.mjs
-      - tests/workshop.mjs
-      - tests/designer.mjs
-      - tests/custom.mjs
-      - tests/market.mjs
-      - tests/export.mjs
-      - tools/build-workshop.mjs
-      - tools/check-workshop.mjs
-      - workshop/**
       - tests/guide.mjs
-      - tests/coast.mjs
       - docs/**
       - tests/performance.mjs
       - examples/**
@@ -42,10 +30,34 @@ on:
       - tests/web.mjs
       - browser/**
       - sdk/**
-      - worlds/**
-      - api/**
-      - godot/**
-      - src/**
+      - package*.json
+  pull_request:
+    paths:
+      - .github/workflows/compose.yml
+      - compose.yaml
+      - Dockerfile
+      - .dockerignore
+      - tools/site.conf
+      - tools/build-sites.mjs
+      - tools/pack-sdk.mjs
+      - tools/build-guide.mjs
+      - tools/create-world.mjs
+      - tools/pack-starter.js
+      - tests/network.mjs
+      - tests/occlusion.mjs
+      - tests/identity.mjs
+      - tests/login.mjs
+      - tests/party.mjs
+      - tests/links.mjs
+      - tests/device.mjs
+      - tests/guide.mjs
+      - docs/**
+      - tests/performance.mjs
+      - examples/**
+      - tools/example.mjs
+      - tests/web.mjs
+      - browser/**
+      - sdk/**
       - package*.json
 
 permissions:
@@ -65,7 +77,7 @@ jobs:
           persist-credentials: false
       - name: Check the standalone operator configuration
         run: |
-          WORKSHOP_ADMIN_KEY="$(openssl rand -hex 32)" WORKSHOP_ORIGIN=https://workshop.example docker compose -f compose.workshop.yaml config --quiet
+          WORKSHOP_ADMIN_KEY="$(openssl rand -hex 32)" WORKSHOP_ORIGIN=https://workshop.example docker compose -f examples/workshop/compose.yaml config --quiet
       - run: docker compose up --build --wait
       - name: Check that only the garden serves Godot
         run: |
@@ -98,8 +110,8 @@ jobs:
         if: runner.arch == 'X64'
         run: |
           npm ci
-          npm ci --prefix api
-          node tools/check-workshop.mjs http://localhost:8087/v1/projects/market examples/market/kit.json --media
+          npm ci --prefix examples/player-service
+          node examples/tools/check-workshop.mjs http://localhost:8087/v1/projects/market examples/market/kit.json --media
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:guide
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:identity
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:login

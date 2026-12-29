@@ -69,4 +69,4 @@ Each factory returns a fresh model facing negative Z, with its pivot at floor le
 | `@mwufi/door/arch` | A depth-tested cutout for a live portal |
 | `@mwufi/door/geometry` | Camera transforms and entrance placement |
 
-[Doorway](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [Player services](https://github.com/mwufi/openworld/tree/main/api) · [Workshop](https://github.com/mwufi/openworld/tree/main/workshop) · [MIT](LICENSE)
+[Doorway](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [Player services](https://github.com/mwufi/openworld/tree/main/examples/player-service) · [Workshop](https://github.com/mwufi/openworld/tree/main/examples/workshop) · [MIT](LICENSE)

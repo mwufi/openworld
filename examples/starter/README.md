@@ -2,7 +2,7 @@
 
 In this generated folder, run `node serve.mjs` with Node 24 and visit [localhost:8086](http://localhost:8086/). Hold **W** to walk. Press **T** to turn around. No npm install is needed.
 
-To cross a door, start the [reference browser and games](https://github.com/mwufi/openworld#run-door-with-orbstack) and click **Open in Door**. Hold **W** to walk into the pink arch. In the other game release **W**, press **T** and walk back.
+To cross a door, start the [reference browser and games](https://github.com/mwufi/openworld/blob/main/examples/README.md#run-everything) and click **Open in Door**. Hold **W** to walk into the pink arch. In the other game release **W**, press **T** and walk back.
 
 Try [the pier entrance](http://localhost:8086/#pier) and [the exit](http://localhost:8086/#exit). You’ll start at opposite ends of the room. **Open in Door** keeps the entrance and leaves out query parameters and unknown fragments.
 
@@ -15,6 +15,6 @@ If you selected preview files in the guide, include the `preview/` folder when p
 
 For your own domain, replace the local browser URL in `play/main.js` and any local game URL in `.well-known/door.json`. Publish `index.html`, `play/`, `sdk/` and the hidden `.well-known/` folder. Serve the manifest with anonymous CORS and allow the intended viewer to frame the runtime. In an Open World checkout, run `npm run check:world -- https://your-domain.example/#pier`, then open the printed URL to test an actual crossing.
 
-Keep `Door-LICENSE.txt` with the published game. The SDK and Pier starter code use MIT. Your own game, uploads and previews keep their own terms.
+Keep `Door-LICENSE.txt` with the published game. Door’s SDK and starter code use MIT. Your own game, uploads and previews keep their own terms.
 
-[Protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [License scope](https://github.com/mwufi/openworld/blob/main/LICENSING.md)
+[Protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [Licensing](https://github.com/mwufi/openworld/blob/main/LICENSING.md)

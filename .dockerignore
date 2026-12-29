@@ -4,12 +4,12 @@
 dist
 node_modules
 previews
-godot/.godot
+examples/garden/godot/.godot
 
 **/node_modules
-api/data
+examples/player-service/data
 
-workshop/data
+examples/workshop/data
 **/*.sqlite
 **/*.sqlite-*
 **/*.sqlite.*

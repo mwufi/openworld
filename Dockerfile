@@ -14,25 +14,25 @@ COPY examples/hello/play/draw.js examples/hello/play/
 
 FROM shared-source AS coast-source
 COPY docs/assets/azure.webp docs/assets/
-COPY src/ src/
-COPY worlds/coast/ worlds/coast/
+COPY examples/coast/src/ examples/coast/src/
+COPY examples/coast/site/ examples/coast/site/
 
 FROM shared-source AS rally-source
-COPY examples/club/ examples/club/
-COPY worlds/rally/ worlds/rally/
+COPY examples/rally/club/ examples/rally/club/
+COPY examples/rally/site/ examples/rally/site/
 
 FROM shared-source AS workshop-source
-COPY tools/build-workshop.mjs tools/
-COPY workshop/site/ workshop/site/
-COPY workshop/starter/ workshop/starter/
+COPY examples/tools/build-workshop.mjs examples/tools/
+COPY examples/workshop/site/ examples/workshop/site/
+COPY examples/workshop/starter/ examples/workshop/starter/
 COPY examples/market/ examples/market/
 COPY docs/assets/*.woff2 docs/assets/*-LICENSE.txt docs/assets/
 
 FROM scratch AS garden-source
-COPY tools/export.sh tools/
-COPY godot-license.txt godot-third-party.txt ./
-COPY godot/ godot/
-COPY garden/ garden/
+COPY examples/tools/export.sh examples/tools/
+COPY examples/garden/godot-license.txt examples/garden/godot-third-party.txt examples/garden/
+COPY examples/garden/godot/ examples/garden/godot/
+COPY examples/garden/web/ examples/garden/web/
 
 FROM node:24-bookworm-slim AS viewer
 WORKDIR /app
@@ -63,14 +63,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Keep the large template download cached when the garden changes.
-COPY tools/install-godot.sh tools/
-RUN sh tools/install-godot.sh /usr/local/bin
+COPY examples/tools/install-godot.sh examples/tools/
+RUN sh examples/tools/install-godot.sh /usr/local/bin
 COPY --from=garden-source / ./
-RUN sh tools/export.sh
+RUN sh examples/tools/export.sh
 
 FROM shared-source AS garden-web
 COPY docs/assets/sky.webp docs/assets/
-COPY worlds/garden/ worlds/garden/
+COPY examples/garden/site/ examples/garden/site/
 COPY --from=godot-export /app/dist/garden/ dist/garden/
 
 FROM viewer AS garden-build
@@ -79,17 +79,17 @@ RUN node tools/build-sites.mjs garden
 
 FROM viewer AS workshop-build
 COPY --from=workshop-source / ./
-RUN node tools/build-workshop.mjs
+RUN node examples/tools/build-workshop.mjs
 
 FROM scratch AS workshop-runtime
 COPY sdk/ sdk/
 COPY examples/market/*.json examples/market/draw.js examples/market/manifest.js examples/market/plan.js examples/market/
-COPY workshop/*.js workshop/
+COPY examples/workshop/*.js examples/workshop/
 COPY --from=workshop-build /app/dist/workshop/ dist/workshop/
 
 FROM node:24-bookworm-slim AS workshop
-WORKDIR /app/workshop
-COPY --chown=node:node workshop/package.json workshop/package-lock.json ./
+WORKDIR /app/examples/workshop
+COPY --chown=node:node examples/workshop/package.json examples/workshop/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
     && rm -rf /var/lib/apt/lists/* && mkdir /data && chown node:node /data

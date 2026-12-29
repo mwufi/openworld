@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,maximum-scale=1,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#313c54" />
+    <title>Doorway · Two worlds, one arch</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%238c71ef' d='M3 30V14a13 13 0 0126 0v16Z'/%3E%3Cpath fill='%23ffe997' d='m16 6 2.5 8L26 17l-7.5 2L16 27l-2.5-8L6 17l7.5-3Z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main id="stage" aria-label="Doorway, a first-person walk between two worlds">
+      <canvas id="coast" aria-label="Three.js coast"></canvas>
+      <div id="sky"></div>
+      <div id="view"></div>
+      <header>
+        <div id="location" class="glass">
+          <svg class="sun" viewBox="0 0 36 36" aria-hidden="true">
+            <path d="M6 22a12 12 0 0 1 24 0" fill="#ffda76" stroke="none" />
+            <path stroke="#ffda76" d="M18 3v3m-9-.5 1.5 2.6M2.8 12l2.5 1.5M27 5.5l-1.5 2.6m7.7 3.9-2.5 1.5" />
+            <path
+              d="M2.5 24c5 0 5-2.7 10.3 0s5.4 2.7 10.5 0 5.2 0 10.2 0M6 30c4-2.1 5-1.3 8 0s5 2.1 8 0 6-1 8 0"
+              stroke="#adfaff"
+            />
+          </svg>
+          <svg class="planet" viewBox="0 0 36 36" aria-hidden="true">
+            <circle fill="#e9bcff" stroke="none" cx="18" cy="18" r="12.2" />
+            <path d="M6 18Q-5 29 11 25Q29 20 34 13Q36 9 30 11" stroke="#8b6a9f" stroke-width="4" />
+            <path d="M6 18Q-5 29 11 25Q29 20 34 13Q36 9 30 11" stroke="#fff5cd" />
+            <path d="M5 4v6M2 7h6m22 20v5m-2.5-2.5h5" stroke="#ffe4a2" />
+          </svg>
+          <div>
+            <strong id="name">Azure Coast</strong>
+            <div class="engine"><i></i><span id="engine">Three.js</span></div>
+          </div>
+        </div>
+        <div id="utilities">
+          <button
+            class="glass"
+            id="link"
+            aria-label="Connect a world by URL"
+            title="Connect a world by URL (L)"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M10 14l4-4m-6-1-3 3a5 5 0 0 0 7 7l3-3m-6-8 3-3a5 5 0 0 1 7 7l-3 3" />
+            </svg>
+            <span id="linkLabel">World URL</span>
+          </button>
+          <div class="glass" id="inventory" aria-label="Stars collected">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m12 2 3.12 6.44 7.07 1-5.12 4.99 1.21 7.03L12 18.13l-6.28 3.33 1.21-7.03-5.12-4.99 7.07-1Z"
+              />
+            </svg>
+            <span id="count">0 / 1</span>
+          </div>
+          <button
+            class="glass"
+            id="inspect"
+            title="Inspect this engine (V)"
+            aria-label="Inspect this engine"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24"><path d="m2 6 10-5 10 5v12l-10 5-10-5Zm0 0 10 6 10-6M12 12v11" /></svg
+            ><span>Inspect · V</span>
+          </button>
+          <button class="glass" id="reset" aria-label="Restart walk" title="Restart walk (R)">
+            <svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.5 7M4 4v6h6" /></svg>
+          </button>
+          <button class="glass" id="help" aria-label="How to play" title="How to play">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.1 9.1a3 3 0 1 1 5.02 2.26C12.8 12.5 12 12.6 12 14.1m0 2.9v.1" />
+            </svg>
+          </button>
+          <button
+            class="glass"
+            id="fullscreen"
+            aria-label="Toggle full screen"
+            title="Toggle full screen (F)"
+          >
+            <svg viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4" /></svg>
+          </button>
+        </div>
+      </header>
+      <div id="compass" hidden>
+        <svg viewBox="0 0 24 24"><path d="m12 4 7 15-7-3-7 3Z" fill="currentColor" /></svg><span>Arch</span>
+      </div>
+      <div id="feedback" role="status"></div>
+      <div id="readout" class="glass" hidden></div>
+      <footer>
+        <div id="guide">
+          <div>
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span
+            >Move
+          </div>
+          <div>
+            <svg viewBox="0 0 24 24">
+              <rect x="5.7" y="2" width="12.6" height="20" rx="6.3" />
+              <path d="M12 6v3" /></svg
+            >Drag to look
+          </div>
+          <div><kbd>T</kbd>Turn around</div>
+          <div>
+            <button class="action" id="action"><kbd>E</kbd><span>Blueprint</span></button>
+          </div>
+          <div class="flight"><kbd>Space</kbd>Rise</div>
+          <div class="flight"><kbd>Shift</kbd>Descend</div>
+        </div>
+      </footer>
+      <div id="touch">
+        <div id="stick"><div></div></div>
+        <div id="actions">
+          <button class="action glass" id="touchAction"><span>Blueprint</span></button>
+          <button class="glass flight" id="up" aria-label="Rise">↑</button>
+          <button class="glass flight" id="down" aria-label="Descend">↓</button>
+          <button class="glass" id="turn" aria-label="Turn around">↶</button>
+        </div>
+      </div>
+      <dialog id="connection">
+        <form method="dialog"><button aria-label="Close">×</button></form>
+        <div class="eyebrow">Doorway &nbsp; / &nbsp; Link</div>
+        <h1>Connect a world</h1>
+        <div class="monitor">
+          <strong id="homeEngine"></strong>
+          <code id="homeOrigin"></code>
+          <div id="homeStats"></div>
+        </div>
+        <div class="monitor">
+          <strong id="otherEngine">No connection</strong>
+          <code id="otherOrigin"></code>
+          <div id="otherStats"></div>
+        </div>
+        <form id="settings">
+          <label for="address">Destination URL</label>
+          <input
+            id="address"
+            type="url"
+            placeholder="https://example.org/game/"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <small>Use a game that supports Doorway v1. Connecting starts a new walk.</small>
+          <small id="issue" role="alert"></small>
+          <button class="primary" type="submit">Connect</button>
+        </form>
+        <div class="links">
+          <a id="openGame" target="_blank" rel="noopener noreferrer" hidden>Open game on its own ↗</a
+          ><button id="bundled" hidden>Use offline garden</button>
+        </div>
+      </dialog>
+      <dialog id="info">
+        <form method="dialog"><button aria-label="Close">×</button></form>
+        <div class="eyebrow">Doorway &nbsp; / &nbsp; Field guide</div>
+        <h1>Two worlds, one arch</h1>
+        <p>
+          Press E to switch the coast to a blueprint. Walk through the arch and press E again to try the other
+          world’s action.
+        </p>
+        <p>
+          In Sky Garden, collect the star and drop a shower of crystals. Turn around to see the coast through
+          the arch. Tap the cube or press V to compare a live CSS3D pass with a Godot SubViewport. Open World
+          URL to connect another game.
+        </p>
+        <dl class="desktop">
+          <dt>Walk</dt>
+          <dd>W A S D</dd>
+          <dt>Look</dt>
+          <dd>Drag or use ← →</dd>
+          <dt>World action</dt>
+          <dd>E</dd>
+          <dt>Inspect engine</dt>
+          <dd>V</dd>
+          <dt>World URL</dt>
+          <dd>L</dd>
+          <dt>Turn around</dt>
+          <dd>T</dd>
+          <dt>Fly up / down</dt>
+          <dd>Space / Shift</dd>
+          <dt>Restart</dt>
+          <dd>R</dd>
+        </dl>
+        <p class="mobile">
+          Move with the left joystick and swipe to look. Use the arrow buttons to fly or turn around.
+        </p>
+        <form method="dialog"><button id="back">Back to the walk</button></form>
+      </dialog>
+    </main>
+    <script type="module" src="../coast/src/main.js"></script>
+  </body>
+</html>

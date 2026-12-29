@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { launch, games, capture, client, api } from './web.mjs'
-import { gameVerifier } from '../api/examples/verify.js'
+import { gameVerifier } from '../examples/player-service/examples/verify.js'
 
 test(
   'an ordinary game site can sign in, cancel and return without a game frame',

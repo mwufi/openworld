@@ -21,4 +21,4 @@ Visit http://localhost:8090/ in a WebGL 2 browser. Use WASD to walk, drag to loo
 3. Open your published game URL directly. Then paste that same address into a separate Door browser and test the return trip. The arrival door is `#station`. A public game cannot link to a localhost destination.
 4. Edit the far door's `href` in `.well-known/door.json` to choose another destination. Set `mode` to `link` for an ordinary page or omit it for a Doorway v2 game. Use only public addresses without secrets.
 
-The snapshot lives in `game.json`. Export a new copy to update it. The host serves static files and never receives a publishing key. Confirm you have the necessary rights before sharing your build. See the [project roadmap](https://github.com/mwufi/openworld/blob/main/ROADMAP.md#help-shape-it) for licensing status.
+The snapshot lives in `game.json`. Export a new copy to update it. The host serves static files and never receives a publishing key. Confirm you have the necessary rights before sharing your build. Door’s own code is [MIT licensed](https://github.com/mwufi/openworld/blob/main/LICENSING.md).

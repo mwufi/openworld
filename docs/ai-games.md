@@ -21,7 +21,7 @@ See the [Roblox platform study](platform.md) for the underlying requirements and
 
 **A game with only a URL** can use a share page with a play button. That page could count clicks. Only the game can confirm when play actually starts. A link by itself gives Door no access to the game’s state.
 
-**A single-player game** supplies a safe starting scenario and a result. In [Neon Rally](../worlds/rally/race.js), the track is fixed and the finish handler already submits a score. Add a challenge button there. Store the build, track, target, and scoring rule together. A private results page can compare that group’s runs. A ghost would require recording a path separately.
+**A single-player game** supplies a safe starting scenario and a result. In [Neon Rally](../examples/rally/site/race.js), the track is fixed and the finish handler already submits a score. Add a challenge button there. Store the build, track, target, and scoring rule together. A private results page can compare that group’s runs. A ghost would require recording a path separately.
 
 The next two examples illustrate integration options in public games. Neither is a confirmed Door integration.
 
@@ -37,6 +37,6 @@ Give the agent a local test command and a structured result for each step. For a
 
 ## What to prove first
 
-[Door today](../ROADMAP.md) has guest travel, optional identity, cloud saves, keepsakes, scores, and party presence. The [reference service](../api/README.md) accepts player-reported scores. Keep the first experiment casual and prize-free.
+[Door today](../ROADMAP.md) has guest travel, optional identity, cloud saves, keepsakes, scores, and party presence. The [reference service](../examples/player-service/README.md) accepts player-reported scores. Keep the first experiment casual and prize-free.
 
 Compare a plain game link with a challenge link shared by the same creator. Measure how many recipients start, finish, and send a challenge back. Then try it in an independently built game without changing Door’s browser. That second integration is the test of whether the feature belongs in the protocol.

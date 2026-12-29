@@ -16,10 +16,11 @@
 
 ## Reference files
 
-- [Project goals, research and a first independent game test](https://raw.githubusercontent.com/mwufi/openworld/main/HANDOFF.md)
-- [Setup and controls](https://raw.githubusercontent.com/mwufi/openworld/main/README.md)
+- [Project goals and how to contribute](https://raw.githubusercontent.com/mwufi/openworld/main/CONTRIBUTING.md)
+- [Overview](https://raw.githubusercontent.com/mwufi/openworld/main/README.md)
+- [Example games, setup and controls](https://raw.githubusercontent.com/mwufi/openworld/main/examples/README.md)
 - [SDK and TypeScript examples](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/README.md)
-- [MIT scope](https://raw.githubusercontent.com/mwufi/openworld/main/LICENSING.md)
+- [MIT license and third-party notices](https://raw.githubusercontent.com/mwufi/openworld/main/LICENSING.md)
 - [Protocol, camera conventions and messages](https://raw.githubusercontent.com/mwufi/openworld/main/PROTOCOL.md)
 - [Manifest parser](https://raw.githubusercontent.com/mwufi/openworld/main/browser/manifest.js)
 - [Plain links and manifest URL checks](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/links.js)
@@ -31,28 +32,28 @@
 - [Game generator](https://raw.githubusercontent.com/mwufi/openworld/main/tools/create-world.mjs)
 - [Starter with standalone play](https://raw.githubusercontent.com/mwufi/openworld/main/examples/starter/play/main.js)
 - [Hosting checks](https://raw.githubusercontent.com/mwufi/openworld/main/tools/check-world.mjs)
-- [Player services, ticket verification and OAuth](https://raw.githubusercontent.com/mwufi/openworld/main/api/README.md)
+- [Player services, ticket verification and OAuth](https://raw.githubusercontent.com/mwufi/openworld/main/examples/player-service/README.md)
 - [Website login helper](https://raw.githubusercontent.com/mwufi/openworld/main/sdk/login.js)
-- [Community roadmap and licensing status](https://raw.githubusercontent.com/mwufi/openworld/main/ROADMAP.md)
+- [Community roadmap](https://raw.githubusercontent.com/mwufi/openworld/main/ROADMAP.md)
 - [WeChat and Roblox ideas for AI-built games](https://raw.githubusercontent.com/mwufi/openworld/main/docs/ai-games.md)
 - [Roblox study and design decisions](https://raw.githubusercontent.com/mwufi/openworld/main/docs/platform.md)
 - [Roblox study and proposed platform requirements](https://raw.githubusercontent.com/mwufi/openworld/main/docs/platform/requirements.json)
 - [Local district example](https://raw.githubusercontent.com/mwufi/openworld/main/examples/market/README.md)
-- [Workshop developer guide](https://raw.githubusercontent.com/mwufi/openworld/main/workshop/README.md)
-- [Workshop read and write contract](https://raw.githubusercontent.com/mwufi/openworld/main/workshop/PROTOCOL.md)
+- [Workshop developer guide](https://raw.githubusercontent.com/mwufi/openworld/main/examples/workshop/README.md)
+- [Workshop read and write contract](https://raw.githubusercontent.com/mwufi/openworld/main/examples/workshop/PROTOCOL.md)
 
-The study separates observations from proposals. Treat "test" as a suggested acceptance criterion. Check the current implementation before claiming support. For an offline district draft, run node tools/check-plot.mjs examples/market/kit.json examples/market/layout.json from the checkout. Only use the game owner's kit.
+The study separates observations from proposals. Treat "test" as a suggested acceptance criterion. Check the current implementation before claiming support. For an offline district draft, run node examples/tools/check-plot.mjs examples/market/kit.json examples/market/layout.json from the checkout. Only use the game owner's kit.
 
 ## Contribute a district
 
-- The default Compose setup runs Workshop at http://localhost:8087/ and Night Market at http://localhost:8088/p/market/. Discover an independent provider at /.well-known/door-workshop.json. Read /openapi.json and /llms.txt on its origin. Run node tools/check-workshop.mjs PROJECT_URL kit.json --media to check public reads. It never writes.
+- The default Compose setup runs Workshop at http://localhost:8087/ and Night Market at http://localhost:8088/p/market/. Discover an independent provider at /.well-known/door-workshop.json. Read /openapi.json and /llms.txt on its origin. Run node examples/tools/check-workshop.mjs PROJECT_URL kit.json --media to check public reads. It never writes.
 - The fastest Three.js path is Use in a game → Download game kit. Copy the door directory, import { createDistrict } from './door/three.js' and add await createDistrict() to your lit scene. Use source 'bundled' for zero requests. Unreal.json contains a snapshot for a local Data Table. The game supplies its own Actors.
 - Start from [Neon Heights](https://raw.githubusercontent.com/mwufi/openworld/main/examples/market/neon-heights.json) or use My projects → New district. Save JSON keeps the kit and layout local. Create project publishes them. Never send an owner key to a game or include it in a shared file.
 - Play in 3D tests the visible draft, proposal or release. Save HTML packages the walk and sign for offline play. Play live and Export playable site need an entrance on the bottom row and an exit on the top row. The walking model uses two meters per tile. The game kit and Unreal rows preserve the original scale.
-- If you have permission to create a hosted project, set DOOR_CREATOR_INVITE privately to the operator's one-project link. Use node tools/workshop.mjs create ../owner examples/market/neon-heights.json. If the CLI reports an interrupted publication, use node tools/workshop.mjs recover ../owner. Do not resend the write. Keep this private directory outside game files and source control.
-- Use Node 24 from the repository root. Run node tools/workshop.mjs pull PROJECT_URL ./draft to get the approved kit.json, layout.json and assets.json in a new directory. Use a public /v1/projects/ID URL supplied by the owner. Never request an operator or owner key.
-- Change only layout.json and, with permission, assets.json. Validate with node tools/check-plot.mjs draft/kit.json draft/layout.json. Preserve the kit, base version, entrances, reserved spaces and budget. Show the proposed diff.
-- For an authorized submission, put the scoped invite link in the DOOR_INVITE environment variable outside the transcript. Run node tools/workshop.mjs propose ./draft "Short change description". A submission is private. Publishing is a separate owner action. If the project has changed, pull the current version and ask the owner for a fresh invite.
+- If you have permission to create a hosted project, set DOOR_CREATOR_INVITE privately to the operator's one-project link. Use node examples/tools/workshop.mjs create ../owner examples/market/neon-heights.json. If the CLI reports an interrupted publication, use node examples/tools/workshop.mjs recover ../owner. Do not resend the write. Keep this private directory outside game files and source control.
+- Use Node 24 from the repository root. Run node examples/tools/workshop.mjs pull PROJECT_URL ./draft to get the approved kit.json, layout.json and assets.json in a new directory. Use a public /v1/projects/ID URL supplied by the owner. Never request an operator or owner key.
+- Change only layout.json and, with permission, assets.json. Validate with node examples/tools/check-plot.mjs draft/kit.json draft/layout.json. Preserve the kit, base version, entrances, reserved spaces and budget. Show the proposed diff.
+- For an authorized submission, put the scoped invite link in the DOOR_INVITE environment variable outside the transcript. Run node examples/tools/workshop.mjs propose ./draft "Short change description". A submission is private. Publishing is a separate owner action. If the project has changed, pull the current version and ask the owner for a fresh invite.
 - A game can call loadDistrict(projectURL, localKit) from sdk/workshop.js. Keep sdk/plot.js and sdk/links.js beside it. Use your own trusted local models and an offline fallback. The project URL plus /unreal.json gives the published Unreal Data Table rows.
 - Owners can save all published versions with History → Download history. Only the .ndjson file belongs in a project repository. Keep owner directories and invitations private. Importing a history creates a public copy with a fresh key. It needs the creator’s approval to republish every version.
 
