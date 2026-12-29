@@ -71,6 +71,8 @@ export async function grants({ route, store, client, issuer }) {
           world,
         )
       } else {
+        const count = one('SELECT count(*) AS n FROM grants WHERE player=?', owner.player).n
+        check(current || count < 256, 'You’ve reached the limit of 256 connected games.', 409)
         run(
           `INSERT INTO grants VALUES(?,?,?,?,?)
              ON CONFLICT(player,world) DO UPDATE SET scopes=excluded.scopes,modified=excluded.modified`,

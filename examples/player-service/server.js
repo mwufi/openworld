@@ -1,11 +1,8 @@
 import { parties } from './party.js'
-import { login } from './login.js'
-import { games } from './games.js'
-import { grants } from './grants.js'
+import { service } from './app.js'
+import { store as openStore } from './sqlite.js'
 import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
-import { origin, router, store as openStore } from './core.js'
-import { authentication } from './auth.js'
 
 export async function provider({
   client = 'http://localhost:8080',
@@ -13,27 +10,11 @@ export async function provider({
   file = ':memory:',
   gameKeys = {},
   redirects = [],
+  signups,
 } = {}) {
-  origin(client)
-  origin(issuer)
   const store = openStore(file)
-  const { route, handler } = router({ client, store })
-  const app = { route, client, issuer, store, gameKeys }
-  const auth = authentication(app)
-  const access = await grants(app)
-  games(app, access)
-  login(app, access, redirects)
-  const capabilities = {
-    protocol: 'door-identity/1',
-    issuer,
-    client,
-    methods: auth.methods,
-    party: '/v1/party',
-    ...access.capabilities,
-  }
-  route('GET', '/health', 'public', () => ({ ok: true }))
-  route('GET', '/.well-known/door-provider.json', 'public', () => capabilities)
-  route('GET', '/', 'public', () => ({ name: 'Door', discovery: '/.well-known/door-provider.json' }))
+  const app = { client, issuer, store, gameKeys, redirects, signups, party: true }
+  const { handler, capabilities } = await service(app)
   const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, handler)
   const endParties = parties(server, app)
   server.on('close', () => store.db.close())

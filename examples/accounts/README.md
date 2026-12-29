@@ -47,6 +47,10 @@ The rest of this page covers the complete version. This folder is a working game
 | [game/play/player.js](game/play/player.js) | Your game page | Copy it. It gets tickets and holds the session. |
 | [server.js](server.js), [game/play/main.js](game/play/main.js) | Both | Read them to see it all connected. |
 
+## Which identity service
+
+The [public viewer](https://door-viewer.go-tools.workers.dev/) uses `https://door-players.go-tools.workers.dev`, so set that as your `issuer`. Your game needs no key or registration. To run your own, see [player-service](../player-service/). On your computer, the Compose demo runs one at `http://localhost:8084`.
+
 ## Who does what
 
 | Layer | Knows | Never sees |

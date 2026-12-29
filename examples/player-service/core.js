@@ -1,7 +1,4 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
 
 export const secret = () => randomBytes(32).toString('base64url')
 export const digest = (value) => createHash('sha256').update(value).digest('base64url')
@@ -43,44 +40,24 @@ export function label(s, max = 32) {
 export function record(obj) {
   return obj !== null && typeof obj === 'object' && !Array.isArray(obj)
 }
-export function store(path) {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-  const db = new DatabaseSync(path)
-  db.exec(`
-    PRAGMA foreign_keys=ON;
-    PRAGMA journal_mode=WAL;
-    PRAGMA busy_timeout=5000;
-    CREATE TABLE IF NOT EXISTS players (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, created INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS logins (
-      id TEXT PRIMARY KEY, player TEXT NOT NULL REFERENCES players ON DELETE CASCADE,
-      kind TEXT NOT NULL, publicKey BLOB, counter INTEGER, created INTEGER NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS sessions (
-      hash TEXT PRIMARY KEY, player TEXT NOT NULL REFERENCES players ON DELETE CASCADE,
-      expires INTEGER NOT NULL
-    );
-  `)
-  return {
-    db,
-    run: (sql, ...args) => db.prepare(sql).run(...args),
-    one: (sql, ...args) => db.prepare(sql).get(...args),
-    all: (sql, ...args) => db.prepare(sql).all(...args),
-    // A transaction is synchronous so no other request can interleave.
-    write(fn) {
-      db.exec('BEGIN IMMEDIATE')
-      try {
-        const result = fn()
-        db.exec('COMMIT')
-        return result
-      } catch (error) {
-        db.exec('ROLLBACK')
-        throw error
-      }
-    },
-  }
-}
+// Run on any SQLite. sqlite.js opens a file for Node and
+// deploy/player-worker.js uses a Cloudflare Durable Object.
+export const schema = `
+  CREATE TABLE IF NOT EXISTS players (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL, created INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS logins (
+    id TEXT PRIMARY KEY, player TEXT NOT NULL REFERENCES players ON DELETE CASCADE,
+    kind TEXT NOT NULL, publicKey BLOB, counter INTEGER, created INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    hash TEXT PRIMARY KEY, player TEXT NOT NULL REFERENCES players ON DELETE CASCADE,
+    expires INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS challenges (
+    id TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER NOT NULL
+  );
+`
 
 export function bearer(req) {
   const token = /^Bearer ([\w.-]+)$/.exec(req.headers.authorization || '')?.[1]

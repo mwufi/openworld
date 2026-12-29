@@ -61,6 +61,8 @@ for (const id of targets) {
   const settings = {
     client,
     api,
+    // A player service without WebSockets can't host travel parties.
+    ...(env.DOOR_PARTIES === '0' ? { party: false } : {}),
     site: id !== 'browser',
     home: sites[id] || sites.garden,
     lightweight: { href: sites.rally, name: 'Neon Rally' },
