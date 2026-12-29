@@ -127,6 +127,7 @@ const ui = {
     $('arrival').hidden = !msg
     arrivalTimer = setTimeout(() => ($('arrival').hidden = true), walk ? 2900 : 4700)
     refreshPlayer()
+    passport.arrived(peer)
   },
   update(peer, gate, now) {
     measure(now)

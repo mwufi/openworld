@@ -64,4 +64,14 @@ test('a studio can identify a returning player without any game data permissions
     await assert.rejects(app.request('/v1/' + route, ticket), { status: 403 })
   const next = await permit(app, me, from, ['identity'])
   assert.equal(next.subject, grant.subject)
+
+  // Revoking stops all access. Approving again brings back the same player.
+  await permit(app, me, from, [])
+  assert.deepEqual(await app.request('/v1/grants', { token: me.token }), [])
+  await assert.rejects(app.request('/v1/player', { token: next.token, from }), { status: 401 })
+  await assert.rejects(app.request('/v1/tickets', { token: me.token, body: { world: from } }), {
+    status: 403,
+  })
+  const again = await permit(app, me, from, ['identity'])
+  assert.equal(again.subject, grant.subject)
 })

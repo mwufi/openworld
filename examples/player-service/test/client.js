@@ -5,9 +5,9 @@ import { provider } from '../server.js'
 export const client = 'http://localhost:8080'
 export const account = () => privateKeyToAccount(generatePrivateKey())
 
-export async function launch(t, params = {}) {
+export async function launch(t, { port = 0, ...params } = {}) {
   const { server } = await provider(params)
-  server.listen(0, '127.0.0.1')
+  server.listen(port, '127.0.0.1')
   await once(server, 'listening')
   const base = 'http://127.0.0.1:' + server.address().port
   const close = async () => {
