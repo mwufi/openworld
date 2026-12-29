@@ -1,0 +1,60 @@
+name: Deploy the public viewer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/deploy.yml
+      - deploy/**
+      - browser/**
+      - sdk/**
+      - docs/**
+      - examples/**
+      - worlds/**
+      - src/**
+      - garden/**
+      - godot/**
+      - tools/**
+      - package*.json
+
+permissions:
+  contents: read
+
+concurrency: deploy-viewer
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - id: account
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy the viewer."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.account.outputs.ready
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.account.outputs.ready
+        with:
+          node-version: 24
+      - if: steps.account.outputs.ready
+        run: npm ci
+      - name: Install Godot and its web export templates
+        if: steps.account.outputs.ready
+        run: |
+          sh tools/install-godot.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - if: steps.account.outputs.ready
+        run: npm run build:garden
+      - if: steps.account.outputs.ready
+        run: node deploy/cloudflare.mjs
