@@ -12,6 +12,7 @@ function call(body, key = 'k'.repeat(64), broken) {
       if (broken) throw Error('no history')
       return 'at-' + time
     },
+    getCurrentBookmark: async () => 'now-1',
     onNextSessionRestoreBookmark: async (bookmark) => {
       log.push(bookmark)
       return 'undo-1'
@@ -49,11 +50,15 @@ test('restoring needs the key and a recent past time, and returns a way back', a
     assert.equal(refused.status, 400)
     assert.deepEqual(refused.log, [])
   }
-  assert.deepEqual((await call({})).body, { accounts: 3, session: 's1' })
-  const done = await call({ time: now - day })
+  assert.deepEqual((await call({})).body, { accounts: 3, session: 's1', bookmark: 'now-1' })
+  // Looking up a time changes nothing. Only a bookmark prepares a restore.
+  const found = await call({ time: now - day })
+  assert.deepEqual(found.body, { bookmark: 'at-' + (now - day) })
+  assert.deepEqual(found.log, [])
+  const done = await call({ bookmark: found.body.bookmark })
   assert.deepEqual(done.body, { accounts: 3, session: 's1', undo: 'undo-1' })
   assert.deepEqual(done.log, ['at-' + (now - day)])
-  assert.deepEqual((await call({ bookmark: 'undo-1' })).log, ['undo-1'])
+  assert.equal((await call({ bookmark: 'not valid' })).status, 400)
   assert.deepEqual((await call({ restart: true })).log, ['restart'])
   assert.deepEqual((await call({ restart: true }, 'guess')).log, [])
   const refused = await call({ time: now - day }, undefined, true)

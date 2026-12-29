@@ -22,7 +22,7 @@ npm test
 
 | Change | Also run |
 | --- | --- |
-| Protocol, viewer or SDK | `npm run test:world` walks into a separate game and back. For SDK types, run `npm run build:workshop && npm ci --prefix tests/sdk && npm run test:sdk`. |
+| Protocol, viewer or SDK | `npm run test:world` walks into a separate game and back. `npm run test:controls` checks mouse, touch and action input. For SDK types, run `npm run build:workshop && npm ci --prefix tests/sdk && npm run test:sdk`. |
 | Preview recorder | `npm run test:record`, which needs FFmpeg with libx264 |
 | Example games and services | The [checks for examples](examples/README.md#check-a-change) |
 

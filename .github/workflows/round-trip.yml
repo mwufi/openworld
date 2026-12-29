@@ -28,7 +28,7 @@ jobs:
       - run: npm test
       - name: Check a separate game's preview, entry and return
         run: npm run test:world
-      - name: Check the proposed mouse and action controls
+      - name: Check the mouse and action controls
         run: npm run test:controls
       - name: Check the optional player service
         run: npm ci --prefix examples/player-service && npm test --prefix examples/player-service

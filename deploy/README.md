@@ -32,7 +32,7 @@ Cloudflare keeps 30 days of history for this database. Run the **Restore player 
 | Workflow action | Command | What it does |
 | --- | --- | --- |
 | `drill` | `node deploy/restore-accounts.mjs --drill` | Practices a restore and an undo on a throwaway copy, then deletes it. The live accounts aren't touched. |
-| `count` | `… --count` | Shows how many accounts there are. |
+| `count` | `… --count` | Counts the accounts and checks which past moments Cloudflare can find. Changes no accounts. |
 | `restore` | `… 2026-12-29T03:00:00Z` | Puts every account back to that moment. |
 | `undo` | `… --undo BOOKMARK` | Reverses a restore, with the bookmark it printed. |
 

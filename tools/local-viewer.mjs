@@ -106,7 +106,12 @@ export async function withLocalViewer(info, { software, assets, client, partner 
         }
       }
       blocked =
-        'Blocked a write, redirect or unapproved origin. Serve assets locally and use --assets for a second local origin.'
+        'Blocked ' +
+        request.method() +
+        ' ' +
+        url.origin +
+        url.pathname +
+        ', a write, redirect or unapproved origin. Serve assets locally and use --assets for a second local origin.'
       stopped.resolve()
       return route.abort('blockedbyclient')
     })

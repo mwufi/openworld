@@ -1,4 +1,4 @@
-// Mouse and action controls from docs/proposals/controls.md, tested in a real
+// Mouse and action controls from PROTOCOL.md, tested in a real
 // browser. Tiny games record every message, so nothing here needs an example.
 // DOOR_VIEWER builds the viewer from another checkout, for example an older one.
 import test, { before, after } from 'node:test'

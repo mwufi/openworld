@@ -1,0 +1,8 @@
+{
+  "protocol": "doorway/2",
+  "name": "2048",
+  "runtime": "./play/",
+  "start": { "x": 0, "y": 1.6, "z": 5, "yaw": 0 },
+  "color": "#edc22e",
+  "doors": [{ "id": "entrance", "name": "2048", "x": 0, "y": 0, "z": 7, "yaw": 3.1416 }]
+}

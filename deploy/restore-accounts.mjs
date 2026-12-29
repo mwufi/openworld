@@ -1,6 +1,6 @@
 // Put the public accounts database back to an earlier moment.
 //   node deploy/restore-accounts.mjs --drill                  practice on a throwaway copy
-//   node deploy/restore-accounts.mjs --count                  how many accounts there are now
+//   node deploy/restore-accounts.mjs --count                  count the accounts and check their history
 //   node deploy/restore-accounts.mjs 2026-12-29T03:00:00Z     restore the live accounts
 //   node deploy/restore-accounts.mjs --undo BOOKMARK          reverse a restore
 import { execFileSync } from 'node:child_process'
@@ -68,14 +68,18 @@ async function settle() {
     await pause(1000)
   }
 }
-async function rewind(target) {
-  await settle()
-  // Prepare it once. Repeating this would replace the undo point.
-  const response = await send(target)
+async function once(body) {
+  const response = await send(body)
   const reply = await response.json().catch(() => {
     throw Error('Unclear reply (' + response.status + '). Run --count before trying again.')
   })
   if (!response.ok) throw Error(reply.error)
+  return reply
+}
+const find = async (time) => (await once({ time })).bookmark
+async function rewind(bookmark) {
+  // Prepare it once. Repeating this would replace the undo point.
+  const reply = await once({ bookmark })
   console.log('To undo: node deploy/restore-accounts.mjs --undo ' + reply.undo)
   // The restore happens as the database restarts. Restarting twice is harmless.
   let after = reply
@@ -127,14 +131,13 @@ if (drill) {
     await settle()
     const early = account()
     const id = await signIn(early)
-    await pause(15000)
-    const moment = Date.now()
-    await pause(15000)
+    // Cloudflare can't look up a time in a database this new, so save the moment itself.
+    const moment = (await ask()).bookmark
     await signIn(account())
-    const back = await rewind({ time: moment })
+    const back = await rewind(moment)
     expect('the restore removed the account made after that moment', back.accounts === 2 && back.now === 1)
     expect('the earlier player signs in to the same account', (await signIn(early)) === id)
-    const forward = await rewind({ bookmark: back.undo })
+    const forward = await rewind(back.undo)
     expect('undo brought both accounts back', forward.now === 2)
   } finally {
     try {
@@ -147,8 +150,19 @@ if (drill) {
 } else {
   try {
     unlock()
-    if (choice === '--count') console.log('Accounts now: ' + (await ask()).accounts + '.')
-    else await rewind(choice === '--undo' ? { bookmark } : { time })
+    await settle()
+    if (choice === '--count') {
+      const { accounts, bookmark } = await ask()
+      console.log('Accounts now: ' + accounts + '. Bookmark for this moment: ' + bookmark)
+      const minute = 60 * 1000
+      for (const [label, age] of [
+        ['10 minutes', 10 * minute],
+        ['1 hour', 60 * minute],
+        ['1 day', 24 * 60 * minute],
+        ['29 days', 29 * 24 * 60 * minute],
+      ])
+        console.log(label + ' ago: ' + (await find(Date.now() - age).catch((error) => error.message)))
+    } else await rewind(choice === '--undo' ? bookmark : await find(time))
   } finally {
     lock()
   }

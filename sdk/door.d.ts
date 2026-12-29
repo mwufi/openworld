@@ -18,7 +18,7 @@ export interface Manifest {
   preview?: { poster: string; video?: string } | { video: string; poster?: string }
 }
 
-/** Proposed, see docs/proposals/controls.md. An older viewer ignores it. */
+/** See "Ask for more controls" in PROTOCOL.md. An older viewer ignores it. */
 export interface Controls {
   pointer?: 'drag' | 'lock' | 'cursor'
   /** Up to eight. */
