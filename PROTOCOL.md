@@ -281,7 +281,7 @@ Add these only if you want the feature. The SDK supports all of them.
 | Game → browser | `remove` | Remove a door. Supply its `id`. |
 | Browser → game | `player` | Replace `player` and `bag` after a permission, profile or inventory change. |
 | Game → browser | `request` | Call a [player service](#optional-player-services). Supply `visit`, an integer `id`, `method` and `args` while active. |
-| Browser → game | `response` | Match `id` and read either `value` or `error`. |
+| Browser → game | `response` | Match `id` and read either `value` or `error`. An error can include a `code`: `permission` (the player isn’t signed in or hasn’t approved this), `offline` (try again later) or `conflict` (a newer save exists). |
 
 Some required messages carry optional fields too.
 
