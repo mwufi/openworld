@@ -1,6 +1,6 @@
 # Add Door to your game
 
-This page is everything you, or your coding agent, need to let players walk into a web game from other games and back out. You add no dependencies. You add one JSON file, paste about 50 lines of JavaScript and write four short functions that connect it to your game. Your game keeps working on its own page exactly as before.
+This page is everything you, or your coding agent, need to let players walk into a web game from other games and back out. You add no dependencies. You add one JSON file, paste about 50 lines of JavaScript and write four functions that connect it to your game. In our tests with small games, those four took 50 to 90 lines. A 3D game needs the least. A 2D game or a raycaster needs a 3D view as well. Your game keeps working on its own page exactly as before.
 
 **Handing this to a coding agent?** Paste this:
 
@@ -18,7 +18,7 @@ A page called the viewer loads your game and another game in two iframes. Each g
 
 Your game must run in a browser. It can use any engine or none.
 
-Your game is in **Door mode** once a viewer connects. Make every change below only in Door mode, so your own page doesn't change.
+Your game is in **Door mode** once a viewer connects. Make every change below only in Door mode, so your own page doesn't change. If you find a bug that also affects your own page, such as a crash when there is no save, fix it for both.
 
 ## 1. Choose where your door goes
 
@@ -39,8 +39,9 @@ For example, a door in the wall at the far −Z end of a room faces +Z, so its `
 
 In Door mode:
 
-- **Cut the opening out of the wall and its collider.** The player's eye must be able to move at least 1 m past the door.
-- **Draw a frame around it** so players can find it. Keep the frame outside the 3.6 × 4.9 m opening. It can be solid.
+- **Cut the opening out of the wall and its collider.** Put the door at the middle of the wall's thickness. The player's eye must be able to move at least 1 m past the door, so let them stand there even if there is no floor.
+- **Keep them in line with the opening while they are past it.** Limit their sideways distance from the middle of the door to 1.4 m, instead of pushing them back into the map. The same goes for a map edge that is only a limit on coordinates.
+- **Draw a frame around it** so players can find it. Keep the frame outside the 3.6 × 4.9 m opening, up to about 0.5 m deep. It can be solid.
 - **Leave the opening empty.** The viewer covers it with the other game.
 
 ## 2. Publish door.json
@@ -118,13 +119,30 @@ function connectDoor({ start, place, move, draw }) {
 }
 ```
 
-Then call it once **while the page loads**, not from a click or a start button. It does nothing until a viewer connects.
+Then call it once **while the page loads**, not from a click or a start button. It does nothing until a viewer connects. Write your four functions inside the call, so they can't replace a `draw` or `move` your game already has.
 
 ```js
-connectDoor({ start, place, move, draw })
+let inDoor = false // In your own frame loop, add: if (inDoor) return
+
+connectDoor({
+  async start() {
+    inDoor = true
+    // Hide menus, open the doorway, wait for assets
+  },
+  place(pose) {
+    // Put the player's eye at pose.x, pose.y, pose.z
+  },
+  move(input, dt) {
+    // Run one step of the game
+    return { x: player.x, y: player.y + 1.6, z: player.z }
+  },
+  draw(pose, active) {
+    // Set the camera from pose and draw
+  },
+})
 ```
 
-You write these four functions:
+What each one does:
 
 | Function | What it does |
 | --- | --- |
@@ -142,7 +160,7 @@ If your engine runs game logic inside its render call, skip that logic while `ac
 | `input.forward` | **W** **S**, up and down arrows, touch stick | −1 to 1, positive is forward |
 | `input.side` | **A** **D**, touch stick | −1 to 1, positive is right |
 | `input.lift` | **Space** and **Shift**, held | 1 for Space, −1 for Shift. Use it to jump or fly. |
-| `input.action` | **E** | True for one step per press. Use it for your main action. |
+| `input.action` | **E** | True for one step per press. Use it for your main action. To aim, point your camera with `input.yaw` and `input.pitch` first, because `draw` hasn't run yet. |
 | `input.yaw`, `input.pitch` | Drag, left and right arrows | Where the player looks. The camera already uses them. Copy them into your player if your game aims or steers with its own angles. |
 
 To move relative to where the player looks, at your game's own speed in meters per second:
@@ -211,7 +229,7 @@ npm run check:world -- http://localhost:8086/#front --play --shots ../door-shots
 
 `#front` is your door's `id`. If Chrome isn't found, set `CHROMIUM_PATH` to its executable. On a machine without a graphics card, add `--software`.
 
-It must print `handshake → preview → camera → crossing → arrival → return`. If it stops early, the step says what to fix:
+It must print `handshake → preview → camera → crossing → arrival → return`. It also prints `arrival only` beside a door with no `href`, and a link that works only if you run a viewer on this computer. Both are normal. If it stops early, the step says what to fix:
 
 | Stops at | Usual cause |
 | --- | --- |
@@ -223,7 +241,9 @@ It must print `handshake → preview → camera → crossing → arrival → ret
 | `arrival` | `place` put the player somewhere else, or they fell or were pushed by collision |
 | `return` | Something blocks the way out, such as a collider in the doorway, or movement goes the wrong way |
 
-**Then look at the two pictures.** The check can't judge them. `1-through-the-door.png` must show your world through the other game's archway, and not a wall. `2-inside.png` must show the view from just inside your door, the right way up and at a sensible scale. Compare the two: the same things should appear in the same places.
+**Then look at the two pictures.** The check can't judge them. `1-through-the-door.png` must show your world through the other game's archway, and not a wall. `2-inside.png` must show the view from just inside your door, the right way up and at a sensible scale. The same things should appear in both, on the same sides. Neither shows the frame around your door, because the camera faces into your game.
+
+The check only walks straight in and out. Look over the rest yourself: jumping, the action key, and walking sideways into the wall beside the door.
 
 Last, open your game on its own page and confirm that nothing changed.
 
@@ -258,42 +278,54 @@ On that map, the player looks along `(-sin(yaw), -cos(yaw))`. For a heading wher
 
 A doorway is seen in 3D, so a 2D game becomes a surface in a 3D space that the player walks in. You don't need a 3D engine. The browser can place your existing canvas with CSS.
 
-For a **top-down game**, lay the canvas on the ground and let the visitor be your hero, walking on it. For a **side-on game**, stand the canvas up like a cinema screen. Keep drawing to the canvas as you do now.
-
-```html
-<div id="door-view"><div id="door-world"></div></div>
-<style>
-  #door-view { position: fixed; inset: 0; overflow: hidden; background: #8fb7dd; }
-  #door-world, #door-world > * { position: absolute; left: 50%; top: 50%; width: max-content; transform-style: preserve-3d; }
-</style>
-```
-
 ```js
 const PX = 100 // CSS pixels per meter
-const view = document.querySelector('#door-view')
-const world = document.querySelector('#door-world')
+let doorView, doorWorld
 
-// Put any element in the world, centered on x, y, z in meters.
-// Without flat, it stands upright and faces the door yaw you give it.
-function put(element, { x = 0, y = 0, z = 0, yaw = 0, flat = false, pixelsPerMeter }) {
-  world.append(element)
+// Call this in start.
+function openDoorView(sky) {
+  doorView = document.createElement('div')
+  doorView.style.cssText = `position:fixed;inset:0;overflow:hidden;z-index:1000;background:${sky}`
+  doorWorld = document.createElement('div')
+  doorWorld.style.cssText = 'position:absolute;left:50%;top:50%;transform-style:preserve-3d'
+  doorView.append(doorWorld)
+  document.body.append(doorView)
+}
+
+// Put an element in the world, centered on x, y, z in meters. It stands
+// upright facing +Z, turned by yaw. With flat, it lies on the ground.
+function put(element, { x = 0, y = 0, z = 0, yaw = 0, flat = false, pixelsPerMeter = PX }) {
+  doorWorld.append(element)
+  element.style.cssText += ';position:absolute;left:0;top:0;margin:0;width:max-content;max-width:none'
   element.style.transform =
     `translate(-50%, -50%) translate3d(${x * PX}px, ${-y * PX}px, ${z * PX}px) ` +
     `rotateY(${yaw}rad) ${flat ? 'rotateX(90deg)' : ''} scale(${PX / pixelsPerMeter})`
 }
 
+// Call this in draw.
 function drawCamera(pose) {
   const distance = innerHeight / 2 / Math.tan((pose.fov * Math.PI) / 360)
-  view.style.perspective = distance + 'px'
-  world.style.transform =
+  doorView.style.perspective = distance + 'px'
+  doorWorld.style.transform =
     `translateZ(${distance}px) rotateX(${pose.pitch}rad) rotateY(${-pose.yaw}rad) ` +
     `translate3d(${-pose.x * PX}px, ${pose.y * PX}px, ${-pose.z * PX}px)`
 }
 ```
 
-For a 640 × 480 top-down canvas at 32 pixels per meter, `put(canvas, { flat: true, pixelsPerMeter: 32 })` in `start` makes a floor of 20 × 15 m, centered on the origin. The canvas's right is +X and its bottom is +Z, so a door in the middle of the top edge is at `z: -7.5` with `yaw` 0. A hero at pixel `(px, py)` stands at `x = (px - 320) / 32`, `z = (py - 240) / 32`, with the eye at `y = 1.6`. Then `draw` paints the canvas and calls `drawCamera(pose)`.
+Give anything else you `put` an explicit size, for example a `div` with a `width`, `height` and `background` set inside it for each side of the door frame. `doorView` covers your page, so add your HUD to it with `doorView.append(hud)`. CSS has no near clipping distance, so put the door at the edge of the world with nothing beyond it.
 
-Put the door at the edge, with nothing beyond it, because CSS has no near clipping distance. Use `put` for the door frame and for upright pictures of trees, enemies and coins. Create `#door-view` in `start`, or keep it hidden until then, so your own page doesn't change.
+**Top-down game.** Lay the canvas on the ground and let the visitor be your hero, walking on it. For a 640 × 480 canvas at 32 pixels per meter:
+
+- `put(canvas, { flat: true, pixelsPerMeter: 32 })` makes a floor of 20 × 15 m around the origin. The canvas's right is +X and its bottom is +Z.
+- A door in the middle of the top edge is at `z: -7.5` with `yaw` 0.
+- A hero at pixel `(px, py)` stands at `x = (px - 320) / 32`, `z = (py - 240) / 32`, with the eye at `y: 1.6`.
+- Don't draw the hero, since the camera is their eyes. Flat sprites look thin from there, so `put` upright pictures for the ones that matter.
+
+**Side-on game.** Stand the canvas up like a cinema screen, with a floor in front of it. For an 800 × 400 canvas at 80 pixels per meter, which is 10 × 5 m:
+
+- `put(canvas, { y: 2.5, z: 0, pixelsPerMeter: 80 })` stands it on the ground, facing +Z.
+- A door opposite it at `z: 8` with `yaw` 3.1416 lets visitors walk in facing the screen.
+- Share the controls. `input.forward` walks the visitor, `input.side` moves your character and `input.lift` above 0 jumps.
 
 ## Your own 3D renderer
 
@@ -305,17 +337,20 @@ const sp = Math.sin(pose.pitch), cp = Math.cos(pose.pitch)
 const right = [cy, 0, -sy]
 const up = [sy * sp, cp, cy * sp]
 const ahead = [-sy * cp, sp, -cy * cp]
-const focal = innerHeight / 2 / Math.tan((pose.fov * Math.PI) / 360) // pixels
+const width = canvas.width, height = canvas.height // Any resolution, stretched to fill the window
+const focal = height / 2 / Math.tan((pose.fov * Math.PI) / 360) // pixels
 
 // Project a point
 const depth = dx * ahead[0] + dy * ahead[1] + dz * ahead[2]
-const screenX = innerWidth / 2 + (focal * (dx * right[0] + dz * right[2])) / depth
-const screenY = innerHeight / 2 - (focal * (dx * up[0] + dy * up[1] + dz * up[2])) / depth
+const screenX = width / 2 + (focal * (dx * right[0] + dz * right[2])) / depth
+const screenY = height / 2 - (focal * (dx * up[0] + dy * up[1] + dz * up[2])) / depth
 ```
 
 Clip triangles to `depth > (pose.near ?? 0.05)` before you divide, and paint from far to near.
 
-To cast a ray instead, its direction through a pixel is `ahead * focal + right * (screenX - innerWidth / 2) - up * (screenY - innerHeight / 2)`. Start it where its depth reaches `pose.near`. A classic grid raycaster can't look up or down, so in Door mode cast one ray per pixel at a low resolution.
+To cast a ray instead, its direction through a pixel is `ahead * focal + right * (screenX - width / 2) - up * (screenY - height / 2)`. Start it where its depth reaches `pose.near`.
+
+**Grid raycasters** can't look up or down, so they need a second renderer for Door mode. Cast one ray per pixel into a canvas about 320 pixels wide. Intersect each ray with the floor plane and with a box for each wall cell, and keep the nearest hit. Treat everything outside the map as empty, because a neighbor's camera stands out there.
 
 ## The messages
 

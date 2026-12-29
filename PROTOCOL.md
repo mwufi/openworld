@@ -34,7 +34,7 @@ Everything else in this document is optional. The browser turns the camera, noti
 There are two ways to do it.
 
 - **Paste about 50 lines.** [Add Door to your game](docs/add-door.md) is a complete guide on one page, with nothing to install. Start here, or hand it to your coding agent.
-- **Import the SDK.** [Its adapter](#connect-an-engine) handles the messages and adds saves, scores, cutouts and TypeScript types.
+- **Copy the SDK.** [Its adapter](#connect-an-engine) handles the messages and adds saves, scores, cutouts and TypeScript types.
 
 Either way, `npm run check:world -- URL --play` [walks into your local game and back out](#test-a-local-game) to confirm it works.
 
