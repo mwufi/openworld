@@ -23,5 +23,19 @@ To use your own domains, set `BROWSER_ORIGIN`, `API_ORIGIN`, `GARDEN_ORIGIN`, `C
 - **Keep the addresses.** Passkeys belong to the viewer's hostname, and every player ID belongs to the service's address. Changing `BROWSER_ORIGIN` locks out passkeys. Changing `API_ORIGIN` makes every player new to every game.
 - **Keep the `Players` class and its migration** in `cloudflare.mjs`. Deleting the `door-players` Worker or that class deletes every account.
 - **Limits.** Each network address can create 30 accounts an hour. Each player can connect 256 games and store 8 MB of saves. Cloudflare's daily limits for your plan apply too. If they run out, sign-in stops until the next day and guests keep playing.
-- **Recovery.** Cloudflare keeps 30 days of [restore points](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) for this database. There's no restore command here yet.
 - **Sign-in from ordinary websites** needs each callback URL listed in `DOOR_REDIRECTS`. Games opened through a door don't.
+
+## Restore the accounts
+
+Cloudflare keeps 30 days of history for this database. Run the **Restore player accounts** workflow on GitHub, or the same command from your computer with the two variables set and `npm ci --prefix examples/player-service` done.
+
+| Workflow action | Command | What it does |
+| --- | --- | --- |
+| `drill` | `node deploy/restore-accounts.mjs --drill` | Practices a restore and an undo on a throwaway copy, then deletes it. The live accounts aren't touched. |
+| `count` | `… --count` | Shows how many accounts there are. |
+| `restore` | `… 2026-12-29T03:00:00Z` | Puts every account back to that moment. |
+| `undo` | `… --undo BOOKMARK` | Reverses a restore, with the bookmark it printed. |
+
+A restore replaces the whole database. New accounts, saves and permissions from after that moment are lost, and accounts deleted since then come back, so delete those again. There's no way to restore one player.
+
+The command creates a one-time key as a Worker secret and removes it when it finishes. The restore route doesn't exist without that key.

@@ -1,0 +1,44 @@
+name: Restore player accounts
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do. A drill uses a throwaway copy.
+        type: choice
+        options: [drill, count, restore, undo]
+        default: drill
+      value:
+        description: For restore, a UTC time like 2026-12-29T03:00:00Z. For undo, the bookmark.
+        type: string
+
+permissions:
+  contents: read
+
+# Never restore while a deploy is running.
+concurrency: deploy-viewer
+
+jobs:
+  restore:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --prefix examples/player-service
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACTION: ${{ inputs.action }}
+          VALUE: ${{ inputs.value }}
+        run: |
+          case "$ACTION" in
+            restore) node deploy/restore-accounts.mjs "$VALUE" ;;
+            undo) node deploy/restore-accounts.mjs --undo "$VALUE" ;;
+            *) node deploy/restore-accounts.mjs "--$ACTION" ;;
+          esac
