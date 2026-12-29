@@ -27,7 +27,7 @@ npm ci
 npm run demo
 ```
 
-Open [localhost:8082](http://localhost:8082/) and hold **W** to walk through the arch from a Three.js village into a Canvas 2D race. Press **T** to turn around and walk back.
+Open [localhost:8082/#garden](http://localhost:8082/#garden) and hold **W** to walk through the arch from a Three.js village into a Canvas 2D race. Press **T** to turn around and walk back.
 
 This runs two of the example games. To run all of them, including the Godot garden, use [Docker Compose](examples/README.md#run-everything).
 
