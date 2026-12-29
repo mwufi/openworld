@@ -125,5 +125,5 @@ export interface Door extends PlayerView {
   submit(score: number, board?: string): Promise<Score[]>
 }
 
-/** Create once in your game frame before it finishes loading. */
+/** Create once in your game frame before it finishes loading. Needs a browser, so don't call it during server rendering. */
 export function createDoor(): Door

@@ -14,7 +14,8 @@ export async function packSDK(directory) {
   const { stdout } = await promisify(execFile)(npm ? process.execPath : 'npm', npm ? [npm, ...args] : args, {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
   })
-  const [pkg] = JSON.parse(stdout)
+  // npm 11 prints an array. npm 12 prints an object keyed by package name.
+  const [pkg] = Object.values(JSON.parse(stdout))
   const file = join(dest, 'door.tgz')
   await rename(join(dest, pkg.filename), file)
   return file

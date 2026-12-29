@@ -82,6 +82,8 @@ Open [localhost:8086](http://localhost:8086/) to play it. While the demo is runn
    requestAnimationFrame(tick)
    ```
 
+   Keep your existing loop for players who open the game directly, when `window === window.parent`. `door.visible` stays false outside a viewer.
+
 3. Check it. This walks into your local game and back in a real browser.
 
    ```sh
