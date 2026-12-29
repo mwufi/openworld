@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { appendFile, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { inspectGame } from '../tools/check-world.mjs'
@@ -30,6 +30,28 @@ test('the checker walks from a separate world, moves the preview camera, enters 
   assert.ok(!stdout.includes('secret'))
   assert.ok(visits.some(([, name]) => name === '/play/main.js'))
   assert.ok(visits.every(([method, , auth, cookie]) => method === 'GET' && !auth && !cookie))
+})
+
+test('the message example in PROTOCOL.md works without the SDK', async (t) => {
+  const { game, url, viewer } = await project(t)
+  const spec = await readFile(new URL('../PROTOCOL.md', import.meta.url), 'utf8')
+  const code = spec.match(/### A complete example\n[^]*?```js\n([^]*?)```/)[1]
+  await rm(join(game, 'sdk'), { recursive: true })
+  await writeFile(
+    join(game, 'play/main.js'),
+    `import { draw } from './draw.js'
+${code}
+function drawWorld(pose) { draw(pose, false) }
+function movePlayer(p, axes, dt) {
+  p.z -= 4 * Math.cos(p.yaw) * axes.forward * dt
+  if (!open.has('pier')) p.z = Math.max(0.15, p.z)
+  if (!open.has('exit')) p.z = Math.min(7.85, p.z)
+}
+`,
+  )
+  const report = await inspectGame(url, viewer, { play: true })
+  assert.equal(report.play.engine, 'My engine')
+  assert.deepEqual(report.play.checks, ['handshake', 'preview', 'camera', 'crossing', 'arrival', 'return'])
 })
 
 test('a broken spawn reports the first failed step and a fix in JSON', async (t) => {
