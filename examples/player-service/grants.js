@@ -43,9 +43,9 @@ export async function grants({ route, store, client, issuer }) {
     CREATE INDEX IF NOT EXISTS tickets_grant ON tickets (subject);
   `)
   function list(player) {
-    return all('SELECT world,scopes,modified FROM grants WHERE player=? ORDER BY modified DESC', player).map(
-      (g) => ({ ...g, scopes: JSON.parse(g.scopes) }),
-    )
+    return all('SELECT world,scopes,modified FROM grants WHERE player=? ORDER BY modified DESC', player)
+      .map((g) => ({ ...g, scopes: JSON.parse(g.scopes) }))
+      .filter((g) => g.scopes.length)
   }
   route('GET', '/v1/grants', 'account', ({ owner }) => list(owner.player))
   route('PUT', '/v1/grants', 'account', ({ owner, body }) => {
@@ -62,7 +62,14 @@ export async function grants({ route, store, client, issuer }) {
       const current = one('SELECT subject FROM grants WHERE player=? AND world=?', owner.player, world)
       if (current) run('DELETE FROM tickets WHERE subject=?', current.subject)
       if (!allowed.length) {
-        run('DELETE FROM grants WHERE player=? AND world=?', owner.player, world)
+        // Keep the subject with no permissions. A player who changes their mind
+        // then gets their old stats back instead of looking like someone new.
+        run(
+          "UPDATE grants SET scopes='[]',modified=? WHERE player=? AND world=?",
+          Date.now(),
+          owner.player,
+          world,
+        )
       } else {
         run(
           `INSERT INTO grants VALUES(?,?,?,?,?)

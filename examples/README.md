@@ -23,6 +23,7 @@ Games and services built on [the Door protocol](../PROTOCOL.md). Nothing here is
 
 | Example | What it does |
 | --- | --- |
+| [accounts/](accounts/) | A game server that signs players in with Door and keeps their stats in its own database. Copy its middleware into your game. |
 | [player-service/](player-service/) | Sign-in, cloud saves, keepsakes, scores and parties. Travel and local play work without it. |
 | [workshop/](workshop/) | An editor and server that let a friend or a coding agent propose changes to a district, which you review and publish |
 
@@ -81,6 +82,7 @@ Publish each folder under `dist/sites/` on its own origin, including hidden file
 
 ```sh
 npm ci --prefix examples/player-service && npm test --prefix examples/player-service
+npm test --prefix examples/accounts
 npm ci --prefix examples/workshop && npm test --prefix examples/workshop
 ```
 
@@ -89,7 +91,7 @@ The rest drive a real browser against the running Compose stack.
 | Area | Commands |
 | --- | --- |
 | Travel between games | `npm run test:network`, `test:occlusion`, `test:links`, `test:device`, `test:coast` |
-| Player service | `npm run test:identity`, `test:login`, `test:party` |
+| Player service | `npm run test:identity`, `test:login`, `test:party`, `test:accounts` |
 | Workshop and market | `npm run test:workshop`, `test:market`, `test:creator` |
 | Developer site | `npm run test:guide` |
 | Frame rate | `npm run bench` |

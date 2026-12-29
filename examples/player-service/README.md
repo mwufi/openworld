@@ -6,7 +6,7 @@ Run `docker compose up --build --wait api` from the repository root. To run with
 
 ## For an existing game backend
 
-Keep your own users, saves and matchmaking. A player who approves your origin can give you a five-minute signed ticket. Verify it with your existing JWT library and map the pair of issuer and subject to a local user. [This example](examples/verify.js) uses `jose`.
+Keep your own users, saves and matchmaking. A player who approves your origin can give you a five-minute signed ticket. Verify it with your existing JWT library and map the pair of issuer and subject to a local user. [This example](examples/verify.js) uses `jose`. For guests, returning players and sessions as well, copy the [game accounts middleware](../accounts/).
 
 ```js
 const verify = gameVerifier('http://localhost:8084', 'http://localhost:8082')
@@ -17,7 +17,7 @@ Use a configured issuer, the exact game origin as audience, type `door+jwt`, alg
 
 To request just the ID in a live game, put `"permissions": ["identity"]` in your manifest. Ask with `await door.connect()` when the player chooses to sign in. Use `const { token } = await door.ticket()` for the credential. This permission doesn't expose a name, color, keepsake, save or score.
 
-An offline verifier will accept an unexpired ticket even after sign-out. For live checks, send the ticket to `GET /v1/player` at the trusted provider and compare the returned world and issuer to your configuration. Revoking a grant or ending a session invalidates API access immediately. Revocation leaves saves intact. Reconnecting after revocation creates a new subject.
+An offline verifier will accept an unexpired ticket even after sign-out. For live checks, send the ticket to `GET /v1/player` at the trusted provider and compare the returned world and issuer to your configuration. Revoking a grant or ending a session invalidates API access immediately. Revocation leaves saves intact. A player who approves the same game again keeps the same subject, so the game can find their old stats. Deleting the Door account removes it for good.
 
 Open Door tabs on the same browser origin use BroadcastChannel to signal account permission changes. Each tab drops the affected game’s cached access and requests fresh grants from the provider. Guest tabs use the browser’s storage events. This can’t recall data a game already received. Tabs on other devices or with cross-tab communication disabled should reload to see the latest settings.
 

@@ -228,7 +228,7 @@ When a requirement is missing, the game frame stays unloaded. Clicking the desti
 
 ## Optional player services
 
-Declare only the permissions you need. `door.connect()` opens a consent request in response to a player choice. A decline can return `null`. A successful grant is scoped to this game origin. The browser never sends an account session or wallet to a game. Use `door.ticket()` when your own server requires verified identity.
+Declare only the permissions you need. `door.connect()` opens a consent request in response to a player choice. A decline can return `null`. A successful grant is scoped to this game origin. The browser never sends an account session or wallet to a game. Use `door.ticket()` when your own server requires verified identity. The [accounts example](examples/accounts/) has the server middleware for new and returning players.
 
 | SDK | Effect |
 | --- | --- |
