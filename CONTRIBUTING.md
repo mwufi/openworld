@@ -32,10 +32,6 @@ Browser tests need Chrome or Chromium. Set `CHROMIUM_PATH` if it isn't found.
 
 Open an issue before writing much code. Include an example message or manifest, what an older viewer or game will do with it, and a check that a second implementation could run. Update [PROTOCOL.md](PROTOCOL.md), the [SDK](sdk/) and the [viewer](browser/) together.
 
-## Release the SDK
-
-Merging never publishes to npm. Maintainers follow [Releasing the SDK](docs/releasing-the-sdk.md).
-
 ## Report a bug
 
 Include the game URL or a small example, your engine and browser versions, what you expected and what happened. Remove account tokens, private invites and personal data first.

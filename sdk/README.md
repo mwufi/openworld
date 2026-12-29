@@ -2,9 +2,15 @@
 
 Connect a web game to [Door](https://github.com/mwufi/openworld), so players can walk into it from another game and back. The SDK works with any renderer and has no dependencies. It includes TypeScript types.
 
+## Install
+
+The SDK isn't on npm, so don't install it by name. Run `npm run pack:sdk` in [the checkout](https://github.com/mwufi/openworld) with Node 24, copy `dist/door.tgz` next to your game's `package.json` and run
+
 ```sh
-npm install @mwufi/door
+npm install ./door.tgz
 ```
+
+Your game then imports it as `@mwufi/door`. Keep the archive with your project and commit the lockfile. Without a package manager, copy the files instead.
 
 ## Receive players
 
@@ -92,15 +98,5 @@ Each factory returns a fresh model facing negative Z, with its pivot at floor le
 | `@mwufi/door/geometry` | Camera transforms and entrance placement |
 
 The package contains ES modules only. In a page without a bundler, copy the files or list each import in an [import map](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap), for example `"@mwufi/door": "/node_modules/@mwufi/door/index.js"`.
-
-## Install from a file
-
-To install offline or try an unreleased change, run `npm run pack:sdk` in [the checkout](https://github.com/mwufi/openworld) with Node 24. Copy `dist/door.tgz` next to your game's `package.json` and run
-
-```sh
-npm install ./door.tgz
-```
-
-Imports stay the same. Keep the archive with your project and commit the lockfile.
 
 [Doorway](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [Player services](https://github.com/mwufi/openworld/tree/main/examples/player-service) · [Workshop](https://github.com/mwufi/openworld/tree/main/examples/workshop) · [MIT](LICENSE)
