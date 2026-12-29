@@ -82,13 +82,15 @@ Open [localhost:8086](http://localhost:8086/) to play it. While the demo is runn
    requestAnimationFrame(tick)
    ```
 
+   Keep your existing loop for players who open the game directly, when `window === window.parent`. `door.visible` stays false outside a viewer.
+
 3. Check it. This walks into your local game and back in a real browser.
 
    ```sh
    npm run check:world -- http://localhost:8086/#pier --play
    ```
 
-The SDK isn't on npm yet. Run `npm run pack:sdk` and install the resulting `dist/door.tgz` in your game, or copy the files from [sdk/](sdk/). You can also [implement the messages yourself](PROTOCOL.md#implement-the-messages-yourself) without the SDK.
+The SDK isn't on npm yet. Run `npm run pack:sdk` and install the resulting `dist/door.tgz` in your game, or copy the files from [sdk/](sdk/). Without the SDK, a game needs to [send three messages and handle seven](PROTOCOL.md#what-a-game-must-implement).
 
 Working with a coding agent? Point it at [docs/llms.txt](docs/llms.txt).
 

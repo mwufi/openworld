@@ -1,0 +1,88 @@
+name: Publish the SDK
+
+# Started by hand only, never by a push or a merge. See docs/releasing-the-sdk.md.
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Test and pack the SDK without sending anything to npm
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency: publish-sdk
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CHROMIUM_PATH: /usr/bin/google-chrome
+      DRY_RUN: ${{ inputs.dry-run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check that this version can be published
+        run: |
+          fail() { echo "::error file=sdk/package.json::$1"; exit 1; }
+          # Prints 200 or 404. A registry failure must not look like a free version.
+          lookup() {
+            code="$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$1")"
+            case "$code" in
+              200|404) echo "$code" ;;
+              *) return 1 ;;
+            esac
+          }
+          name="$(node -p 'require("./sdk/package.json").name')"
+          version="$(node -p 'require("./sdk/package.json").version')"
+          private="$(node -p 'require("./sdk/package.json").private === true')"
+
+          [ "$private" = false ] || fail "Remove \"private\": true before publishing $name."
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$version is not a plain x.y.z version."
+          found="$(lookup "${name/\//%2F}/$version")" || fail "Could not ask npm about $name@$version. Try again."
+          [ "$found" = 404 ] || fail "$name@$version is already on npm. Choose a new version."
+          found="$(lookup "${name/\//%2F}")" || fail "Could not ask npm about $name. Try again."
+          if [ "$found" = 404 ] && [ "$DRY_RUN" != true ]; then
+            fail "$name is not on npm yet. The owner publishes the first version by hand: docs/releasing-the-sdk.md."
+          fi
+          echo "$name@$version is free." | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:workshop
+      - name: Install the SDK in independent TypeScript games
+        run: npm ci --prefix tests/sdk && npm run test:sdk
+      - run: npm run pack:sdk
+      - name: Show what would be published
+        run: npm stage publish ./dist/door.tgz --access public --dry-run
+
+  # Only this job can prove its identity to npm. It installs no dependencies.
+  publish:
+    if: ${{ !inputs.dry-run }}
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm run pack:sdk
+      - name: Send the package to npm for approval
+        run: |
+          npm stage publish ./dist/door.tgz --access public
+          echo "Waiting for a maintainer to approve it under Staged Packages on npmjs.com." >> "$GITHUB_STEP_SUMMARY"
