@@ -4,7 +4,7 @@
 
 ![Walking from a Godot garden into a Three.js village, then into a Canvas 2D race](.github/media/crossing.gif)
 
-[Protocol](PROTOCOL.md) · [Make a game walkable](#make-your-game-walkable) · [Examples](examples/) · [SDK](sdk/) · [Contributing](CONTRIBUTING.md)
+**[Play it in your browser](https://door-viewer.go-tools.workers.dev/)** · [Protocol](PROTOCOL.md) · [Make a game walkable](#make-your-game-walkable) · [Examples](examples/) · [SDK](sdk/) · [Contributing](CONTRIBUTING.md)
 
 ## How it works
 
@@ -18,7 +18,11 @@ The full specification is in [PROTOCOL.md](PROTOCOL.md).
 
 ## Try it
 
-You need Node 24, Python 3 and a browser with WebGL 2.
+**In your browser.** Open the [public viewer](https://door-viewer.go-tools.workers.dev/) and hold **W** to walk from a Godot garden through a Three.js village and into a Canvas 2D race. You play as a guest and nothing needs installing.
+
+To walk into your own game there, host it over HTTPS, press **L** in the viewer and paste its URL. You can also share a direct link: `https://door-viewer.go-tools.workers.dev/#visit=` followed by your game's URL-encoded address.
+
+**On your computer.** You need Node 24, Python 3 and a browser with WebGL 2.
 
 ```sh
 git clone https://github.com/mwufi/openworld.git
