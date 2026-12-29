@@ -11,10 +11,6 @@ on:
       - sdk/**
       - docs/**
       - examples/**
-      - worlds/**
-      - src/**
-      - garden/**
-      - godot/**
       - tools/**
       - package*.json
 
@@ -52,7 +48,7 @@ jobs:
       - name: Install Godot and its web export templates
         if: steps.account.outputs.ready
         run: |
-          sh tools/install-godot.sh "$RUNNER_TEMP/bin"
+          sh examples/tools/install-godot.sh "$RUNNER_TEMP/bin"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - if: steps.account.outputs.ready
         run: npm run build:garden
