@@ -1,9 +1,8 @@
 // Door sign-in for a game server. Copy this file into your game. It trades a
-// signed Door ticket for a session with your own player, then steps aside.
-import { SignJWT, createRemoteJWKSet, jwtVerify } from 'jose'
+// Door ticket for a session with your own player. Nothing to install.
+import { createHmac, timingSafeEqual } from 'node:crypto'
 
 const day = 24 * 60 * 60
-const sessionType = 'game-session+jwt'
 
 export class AccountError extends Error {
   constructor(status, message) {
@@ -22,62 +21,48 @@ export function doorAccounts({ issuer, world, secret, store, sessionSeconds = 36
   for (const value of [issuer, world])
     if (new URL(value).origin !== value) throw Error('Use an exact origin without a path or trailing slash.')
   if (typeof secret !== 'string' || secret.length < 32) throw Error('Use a secret of at least 32 characters.')
-  const signingKey = new TextEncoder().encode(secret)
-  const doorKeys = createRemoteJWKSet(new URL('/.well-known/jwks.json', issuer))
 
-  // The issuer, its keys and the audience all come from your configuration,
-  // never from the ticket.
+  // Ask the identity service who this ticket belongs to. The service checks its
+  // own signature and expiry. We check that the ticket was meant for us.
   async function verifyTicket(ticket) {
+    let response, who
     try {
-      const { payload } = await jwtVerify(ticket, doorKeys, {
-        issuer,
-        audience: world,
-        algorithms: ['ES256'],
-        typ: 'door+jwt',
-        requiredClaims: ['sub', 'iat', 'exp', 'jti', 'scope'],
-        maxTokenAge: '5m',
+      response = await fetch(issuer + '/v1/player', {
+        headers: { Authorization: 'Bearer ' + ticket },
+        redirect: 'error',
+        signal: AbortSignal.timeout(5000),
       })
-      return { issuer, subject: payload.sub }
-    } catch (error) {
-      // Tell an outage apart from a bad ticket, so a player isn't asked to sign in again.
-      const code = error.code ?? ''
-      if (/^ERR_J(WT|WS|OSE_ALG)/.test(code) || code === 'ERR_JWKS_NO_MATCHING_KEY')
-        throw new AccountError(401, 'Sign in with Door again.')
+      who = await response.json()
+    } catch {
       throw new AccountError(503, 'Can’t reach the sign-in service.')
     }
+    if (response.status >= 500 || response.status === 429)
+      throw new AccountError(503, 'The sign-in service is busy.')
+    if (!response.ok || who.issuer !== issuer || who.world !== world || typeof who.subject !== 'string')
+      throw new AccountError(401, 'Sign in with Door again.')
+    return { issuer, subject: who.subject }
   }
 
-  async function startSession(player, guest) {
-    const seconds = guest ? guestDays * day : sessionSeconds
-    const token = await new SignJWT({ guest })
-      .setProtectedHeader({ alg: 'HS256', typ: sessionType })
-      .setIssuer(world)
-      .setAudience(world)
-      .setSubject(String(player.id))
-      .setIssuedAt()
-      .setExpirationTime(Math.floor(Date.now() / 1000) + seconds)
-      .sign(signingKey)
-    return { session: token, expires: Date.now() + seconds * 1000, guest, player }
+  // Our own session is a signed note: player, guest or not, and an expiry.
+  const sign = (text) => createHmac('sha256', secret).update(text).digest()
+  function startSession(player, guest) {
+    const expires = Date.now() + (guest ? guestDays * day : sessionSeconds) * 1000
+    const note = Buffer.from(JSON.stringify({ id: player.id, guest, expires })).toString('base64url')
+    return { session: note + '.' + sign(note).toString('base64url'), expires, guest, player }
   }
 
   // Returns your player, or null when the session is missing, old or replaced.
   async function readSession(token) {
-    if (!token) return null
-    let claims
-    try {
-      ;({ payload: claims } = await jwtVerify(token, signingKey, {
-        issuer: world,
-        audience: world,
-        algorithms: ['HS256'],
-        typ: sessionType,
-        requiredClaims: ['sub', 'exp'],
-      }))
-    } catch {
-      return null
-    }
-    const player = await store.player(claims.sub)
+    const [note, signature, extra] = String(token ?? '').split('.')
+    if (!note || !signature || extra !== undefined) return null
+    const given = Buffer.from(signature, 'base64url')
+    const expected = sign(note)
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null
+    const { id, guest, expires } = JSON.parse(Buffer.from(note, 'base64url'))
+    if (expires <= Date.now()) return null
+    const player = await store.player(id)
     // Once a guest signs in, their old guest session must stop opening the account.
-    if (!player || (claims.guest && !player.guest)) return null
+    if (!player || (guest && !player.guest)) return null
     return player
   }
 
@@ -95,7 +80,7 @@ export function doorAccounts({ issuer, world, secret, store, sessionSeconds = 36
       const login = await verifyTicket(ticket)
       const current = await readSession(session)
       const { player, outcome } = await store.signIn(login, current?.guest ? current.id : null)
-      return { ...(await startSession(player, false)), outcome }
+      return { ...startSession(player, false), outcome }
     },
 
     // For a player who already signed in to your game some other way.
@@ -124,7 +109,8 @@ export function doorAccounts({ issuer, world, secret, store, sessionSeconds = 36
         const path = (req.originalUrl ?? req.url).split('?')[0]
         if (Object.hasOwn(actions, path)) {
           if (req.method !== 'POST') throw new AccountError(405, 'Use POST.')
-          if (path !== '/door/guest' && !ticket) throw new AccountError(400, 'Send a Door-Ticket header.')
+          if (path !== '/door/guest' && !/^[\w.-]+$/.test(ticket ?? ''))
+            throw new AccountError(400, 'Send a Door-Ticket header.')
           return reply(res, 200, await actions[path]())
         }
         req.player = await readSession(session)

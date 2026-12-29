@@ -376,7 +376,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
         el(
           'p',
           '',
-          'Your saves and keepsakes stay in Door. If you reconnect, this site will get a new player ID. It may keep data you already shared.',
+          'Your saves and keepsakes stay in Door. This site may keep data you already shared, and will recognize you if you allow access again.',
         ),
       )
       actions.append(

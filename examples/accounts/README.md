@@ -2,11 +2,47 @@
 
 New players get an account. Returning players get their old stats. Your game keeps its own player database, and Door only answers one question: who is this?
 
-This folder is a working game, Coin Room, with the middleware to copy.
+**Accounts are optional.** Doors work without them. Take the smallest step that gets you what you want. None of them installs a package.
+
+| You want | You add | You get |
+| --- | --- | --- |
+| Players to walk in | Nothing here | Guests. No accounts, no server. |
+| Stats without running a server | `"permissions": ["saves"]`, then [three SDK calls](#no-server) | Saves in the browser, and online for players who allow it. One account across devices. |
+| Door players in a game that already has logins | [One request](#you-already-have-accounts) on your server | A returning player's ID. You keep your users, sessions and database. |
+| Full accounts from scratch | [accounts.js](accounts.js) and your version of store.js | Guests who can upgrade, sessions, returning players and account linking |
+
+You never build sign-up forms, password resets or a password database.
+
+## No server
+
+```js
+signInButton.onclick = () => door.connect()
+const { data, version } = await door.load() // null for a new player
+await door.save({ coins: 12 }, 'main', version)
+```
+
+Without an account the same calls save in the player's browser. A guest's local save isn't copied to their account when they sign in, so load it before asking and save it again after. Players can edit their own saves. Use your own server for ranked play or anything worth cheating for.
+
+## You already have accounts
+
+Your page sends the token from `door.ticket()` to your server. This is the whole check, and any language that can make an HTTPS request can do it.
+
+```js
+const reply = await fetch(ISSUER + '/v1/player', { headers: { Authorization: 'Bearer ' + ticket } })
+const who = await reply.json()
+if (!reply.ok || who.issuer !== ISSUER || who.world !== MY_ORIGIN) throw Error('Sign in again')
+const player = await findOrCreatePlayer(who.issuer, who.subject)
+```
+
+Check `who.world`. Without it, another game could replay its players' tickets to you. Then start a session the way you already do.
+
+## Full accounts
+
+The rest of this page covers the complete version. This folder is a working game, Coin Room, with the files to copy.
 
 | File | Where it runs | What to do with it |
 | --- | --- | --- |
-| [accounts.js](accounts.js) | Your server | Copy it. This is the middleware. Its one dependency is `jose`. |
+| [accounts.js](accounts.js) | Your server | Copy it. This is the middleware. It only uses Node's built-in crypto. |
 | [store.js](store.js) | Your server | Rewrite its four functions for your database. |
 | [game/play/player.js](game/play/player.js) | Your game page | Copy it. It gets tickets and holds the session. |
 | [server.js](server.js), [game/play/main.js](game/play/main.js) | Both | Read them to see it all connected. |
@@ -36,7 +72,9 @@ sequenceDiagram
     V->>I: Request a ticket for this game's origin
     I-->>P: Signed ticket, five minutes
     P->>S: POST /door/session
-    S->>S: Check signature, find or create the player
+    S->>I: Who is this ticket for?
+    I-->>S: Player ID, and the game it was issued to
+    S->>S: Find or create the player
     S-->>P: Your session and their stats
   else Guest, or first visit
     P->>S: POST /door/guest
@@ -74,7 +112,7 @@ It adds three endpoints and sets `req.player` on every other request.
 
 Rate-limit `/door/guest` and clear out old guests, since anyone can create one.
 
-If your game already has accounts, keep your login and call `door.linkPlayer(yourPlayerId, await door.verifyTicket(ticket))` from a route your own login protects. After that, Door opens the same player.
+To connect Door to a player who is already signed in to your game, call `door.linkPlayer(yourPlayerId, await door.verifyTicket(ticket))` from a route your own login protects. After that, Door opens the same player.
 
 ## Add it to your page
 
@@ -106,8 +144,9 @@ Keep stats under your own `players.id`, never under the Door ID. One player can 
 | A guest signs in for the first time | Their guest player becomes the account. The old guest session stops working. |
 | A guest signs in to an account that already exists | The old account wins, and the guest player is left alone. Merging is your decision, because adding totals together lets people duplicate coins. |
 | The identity service is down | People keep playing. Sign-in returns 503. Returning players without a session play as guests until it's back. |
-| A player revokes your game, then approves it again | **They get a new ID, so they look like a new player.** `/door/link` reconnects them if they can still sign in to your game another way. |
-| A player loses every passkey and wallet | They can't reach their Door account. Offer a second login if stats matter. |
+| A player revokes your game while playing | The page switches to a guest right away. The old session token still expires within the hour. |
+| They approve it again later | They keep the same ID and get their old stats back. |
+| A player loses every passkey and wallet | They can't reach their Door account. If stats matter, offer a second login. `/door/link` can attach a new Door account to the same player. |
 | You move your game to another domain | Every player gets a new ID. Link accounts before you move. |
 | A player signs out of Door | Your session lasts until it expires, up to an hour. |
 
@@ -118,10 +157,11 @@ A ticket can be used more than once in its five minutes, because the viewer reus
 Start the [Compose demo](../README.md#run-everything), then from this folder
 
 ```sh
-npm ci
 npm start
 ```
 
 In [Door](http://localhost:8080/), press **L** and enter `http://localhost:8089/`. Press **E** for a coin, then **V** to sign in. Reload the page and your coins are still there.
+
+To check tickets without a request to the identity service, verify the signature yourself with a JWT library, as in [verify.js](../player-service/examples/verify.js).
 
 `npm test` checks the server against the real identity service. It needs `npm ci` in [player-service](../player-service/) first. `npm run test:accounts` from the repository root plays through the whole flow in a browser.

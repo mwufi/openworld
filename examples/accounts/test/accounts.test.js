@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { launch, permit } from '../../player-service/test/client.js'
 import { gameServer } from '../server.js'
+import { doorAccounts } from '../accounts.js'
 import { sqliteStore } from '../store.js'
 
 const world = 'https://coins.example'
@@ -83,6 +84,13 @@ test('refuses tickets for another game, altered tickets and swapped credentials'
   assert.equal((await game('/me', { method: 'GET', session: good })).status, 401)
   const { session } = await game('/door/session', { ticket: good })
   assert.equal((await game('/door/session', { ticket: session })).status, 401)
+
+  // Nobody can rewrite their own session to open another player.
+  const [note, seal] = session.split('.')
+  const edited = { ...JSON.parse(Buffer.from(note, 'base64url')), id: 'someone-else' }
+  const swapped = Buffer.from(JSON.stringify(edited)).toString('base64url') + '.' + seal
+  for (const bad of [swapped, note, note + '.', '.' + seal, session + '.x', 'x.y'])
+    assert.equal((await game('/me', { method: 'GET', session: bad })).status, 401)
 })
 
 test('an outage is reported as an outage, and existing sessions keep working', async (t) => {
@@ -94,24 +102,36 @@ test('an outage is reported as an outage, and existing sessions keep working', a
   assert.equal((await game('/coins', { session: guest.session })).coins, 1)
 })
 
-test('revoking gives a new ID, and linking it brings the old stats back', async (t) => {
+test('a player who revokes the game and comes back finds the same stats', async (t) => {
   const { door, game, user, ticket } = await setup(t)
   const first = await game('/door/session', { ticket: await ticket() })
   await game('/coins', { session: first.session })
   await permit(door, user, world, [])
-  const fresh = await ticket()
-  // Signed in to the game some other way, the player connects Door again.
-  assert.equal((await game('/door/link', { ticket: fresh, session: first.session })).linked, true)
   const back = await game('/door/session', { ticket: await ticket() })
+  assert.equal(back.outcome, 'returning')
+  assert.deepEqual(back.player, { id: first.player.id, coins: 1, guest: false })
+})
+
+test('a second Door account can be linked, but never taken from another player', async (t) => {
+  const { door, game, ticket } = await setup(t)
+  const first = await game('/door/session', { ticket: await ticket() })
+  await game('/coins', { session: first.session })
+  const pass = async (user) => (await permit(door, user, world, ['identity'])).token
+  const second = await pass(await door.login())
+  assert.equal((await game('/door/link', { ticket: second, session: first.session })).linked, true)
+  const back = await game('/door/session', { ticket: second })
   assert.deepEqual(back.player, { id: first.player.id, coins: 1, guest: false })
 
-  // Without that link, the new ID is a new player.
-  await permit(door, user, world, [])
-  const lost = await game('/door/session', { ticket: await ticket() })
-  assert.equal(lost.outcome, 'new')
-  assert.equal(lost.player.coins, 0)
-  // An ID that already has a player can't be moved to another.
-  assert.equal((await game('/door/link', { ticket: await ticket(), session: first.session })).status, 409)
+  const taken = await pass(await door.login())
+  await game('/door/session', { ticket: taken })
+  assert.equal((await game('/door/link', { ticket: taken, session: first.session })).status, 409)
   const guest = await game('/door/guest')
-  assert.equal((await game('/door/link', { ticket: await ticket(), session: guest.session })).status, 401)
+  assert.equal((await game('/door/link', { ticket: taken, session: guest.session })).status, 401)
+})
+
+test('an expired session is refused', async (t) => {
+  const store = sqliteStore()
+  t.after(store.close)
+  const door = doorAccounts({ issuer: world, world, secret, store, guestDays: 0 })
+  assert.equal(await door.readSession((await door.playAsGuest()).session), null)
 })

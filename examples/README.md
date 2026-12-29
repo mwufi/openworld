@@ -82,7 +82,7 @@ Publish each folder under `dist/sites/` on its own origin, including hidden file
 
 ```sh
 npm ci --prefix examples/player-service && npm test --prefix examples/player-service
-npm ci --prefix examples/accounts && npm test --prefix examples/accounts
+npm test --prefix examples/accounts
 npm ci --prefix examples/workshop && npm test --prefix examples/workshop
 ```
 

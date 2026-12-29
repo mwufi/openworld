@@ -59,8 +59,16 @@ export function doorPlayer(door, onChange) {
   door.on('enter', () => resume().catch(() => onChange(null)))
   // Permission can also arrive from the viewer's own menu, or right after the
   // player creates an account.
-  door.on('player', () => {
-    if (current?.guest) change(useTicket).catch(() => {})
+  door.on('player', async () => {
+    if (current?.guest) return change(useTicket).catch(() => {})
+    if (!current) return
+    try {
+      await door.ticket()
+    } catch (error) {
+      // Only a revoked permission ends the session. An outage shouldn't.
+      if (error.message.startsWith('Sign in and grant permission') && current && !current.guest)
+        change(useGuest).catch(() => onChange(null))
+    }
   })
   door.on('leave', () => {
     visit++

@@ -79,5 +79,17 @@ test('stats follow a player from guest to account to a later visit', { timeout: 
   await page.reload()
   await hud('3 coins · Signed in')
   assert.equal(await dialog.isVisible(), false)
+
+  // Revoking drops to a guest at once. Approving again finds the old stats.
+  await page.locator('#passport').click()
+  await dialog.locator('.playing').click()
+  await click('Revoke access')
+  await click('Revoke access')
+  await hud('0 coins · Guest')
+  await page.locator('#passport').click()
+  await dialog.locator('.playing').click()
+  await dialog.getByRole('checkbox').check()
+  await click('Save permissions')
+  await hud('3 coins · Signed in')
   assert.deepEqual(errors, [])
 })
