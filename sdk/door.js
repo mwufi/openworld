@@ -188,7 +188,7 @@ export function createDoor() {
       if (!task) return
       pending.delete(m.id)
       clearTimeout(task.timeout)
-      if (m.error) task.reject(new Error(m.error))
+      if (m.error) task.reject(Object.assign(new Error(m.error), m.code && { code: m.code }))
       else task.resolve(m.value)
     } else if (m.type === 'input' && !waiting) {
       const { forward, side, lift, yaw, pitch, fov } = m

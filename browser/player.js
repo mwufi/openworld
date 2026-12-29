@@ -31,6 +31,9 @@ export function item(input, world) {
     verified: false,
   }
 }
+// Games act on the code. The message is for people and can change.
+export const coded = (code, message) => Object.assign(Error(message), { code })
+
 export class Player {
   constructor() {
     this.listeners = new Set()
@@ -122,7 +125,8 @@ export class Player {
     if (method === 'connect') return this.authorize(peer)
     const world = peer.origin
     if (method === 'inventory') {
-      if (!this.permitted(world).includes('inventory')) throw Error('Inventory permission required.')
+      if (!this.permitted(world).includes('inventory'))
+        throw coded('permission', 'Inventory permission required.')
       return this.bag
     }
     if (method === 'collect') {
@@ -141,7 +145,8 @@ export class Player {
         name = slot(args.slot)
       const current = Object.hasOwn(data, name) ? data[name] : { version: 0, data: null }
       if (method === 'load') return current
-      if (args.version !== undefined && current.version !== args.version) throw Error('A newer save exists.')
+      if (args.version !== undefined && current.version !== args.version)
+        throw coded('conflict', 'A newer save exists.')
       if (!Object.hasOwn(data, name) && Object.keys(data).length >= 32) throw Error('No save slots left.')
       if (args.data !== null && (!args.data || typeof args.data !== 'object' || Array.isArray(args.data)))
         throw Error('Save an object or null.')
@@ -160,6 +165,6 @@ export class Player {
       }
       return best ? [{ mine: true, score: best, name: 'You' }] : []
     }
-    throw Error('Sign in and grant permission to use this service.')
+    throw coded('permission', 'Sign in and grant permission to use this service.')
   }
 }

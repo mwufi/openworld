@@ -86,6 +86,11 @@ test('the SDK cancels outstanding operations on handoff and clears the old ident
   assert.deepEqual(args.data, { level: 2 })
   send('response', 1, { id, value: { version: 1 } })
   assert.deepEqual(await save, { version: 1 })
+  for (const code of ['permission', undefined]) {
+    const refused = api.ticket()
+    send('response', 1, { id: messages.at(-1).id, error: 'Not now.', code })
+    await assert.rejects(refused, (error) => error.message === 'Not now.' && error.code === code)
+  }
   const ticket = api.ticket()
   send('suspend', 2, {})
   await assert.rejects(ticket, /Visit ended/)

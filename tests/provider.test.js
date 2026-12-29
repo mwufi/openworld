@@ -143,3 +143,24 @@ test('an older account refresh cannot reinstate a revoked grant', async () => {
   await loading
   assert.deepEqual(p.permitted(world), [])
 })
+
+test('service failures tell a game whether to ask, wait or reload', async (t) => {
+  const p = new Provider(issuer)
+  const real = globalThis.fetch
+  t.after(() => (globalThis.fetch = real))
+  for (const [status, code] of [
+    [401, 'permission'],
+    [403, 'permission'],
+    [409, 'conflict'],
+    [429, 'offline'],
+    [503, 'offline'],
+    [400, undefined],
+  ]) {
+    globalThis.fetch = async () => new Response('{"error":"No."}', { status })
+    await assert.rejects(p.send('/v1/save'), (e) => e.code === code && e.status === status)
+  }
+  globalThis.fetch = async () => {
+    throw new TypeError('Failed to fetch')
+  }
+  await assert.rejects(p.send('/v1/save'), { code: 'offline' })
+})

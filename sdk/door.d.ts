@@ -2,8 +2,7 @@ import type { Pose, Threshold } from './geometry.js'
 
 export type Permission = 'identity' | 'profile' | 'saves' | 'souvenirs' | 'inventory' | 'scores'
 export type DoorSpec = Partial<Threshold> & { id: string; name?: string } & (
-    | { mode?: 'live'; href?: string }
-    | { mode: 'link'; href: string }
+    { mode?: 'live'; href?: string } | { mode: 'link'; href: string }
   )
 
 export interface Manifest {
@@ -32,6 +31,11 @@ export interface Ready {
 export interface Profile {
   name: string
   color: string
+}
+/** Rejections from player services. Older viewers leave out the code. */
+export interface ServiceError extends Error {
+  /** Ask the player, try again later, or reload the save. */
+  code?: 'permission' | 'offline' | 'conflict'
 }
 export interface Ticket {
   token: string
