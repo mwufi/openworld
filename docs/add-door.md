@@ -296,7 +296,8 @@ function openDoorView(sky) {
 // upright facing +Z, turned by yaw. With flat, it lies on the ground.
 function put(element, { x = 0, y = 0, z = 0, yaw = 0, flat = false, pixelsPerMeter = PX }) {
   doorWorld.append(element)
-  element.style.cssText += ';position:absolute;left:0;top:0;margin:0;width:max-content;max-width:none'
+  element.style.cssText += ';position:absolute;left:0;top:0;margin:0;max-width:none'
+  element.style.width ||= 'max-content'
   element.style.transform =
     `translate(-50%, -50%) translate3d(${x * PX}px, ${-y * PX}px, ${z * PX}px) ` +
     `rotateY(${yaw}rad) ${flat ? 'rotateX(90deg)' : ''} scale(${PX / pixelsPerMeter})`
@@ -312,7 +313,7 @@ function drawCamera(pose) {
 }
 ```
 
-Give anything else you `put` an explicit size, for example a `div` with a `width`, `height` and `background` set inside it for each side of the door frame. `doorView` covers your page, so add your HUD to it with `doorView.append(hud)`. CSS has no near clipping distance, so put the door at the edge of the world with nothing beyond it.
+You can `put` any element. For each side of the door frame, use a `div` with its own `width`, `height` and `background` style, where 100 CSS pixels are a meter. A picture works the same way. `doorView` covers your page, so add your HUD to it with `doorView.append(hud)`. CSS has no near clipping distance, so put the door at the edge of the world with nothing beyond it.
 
 **Top-down game.** Lay the canvas on the ground and let the visitor be your hero, walking on it. For a 640 × 480 canvas at 32 pixels per meter:
 
