@@ -228,7 +228,10 @@ export class Navigation {
       const value = await this.player.request(peer, method, args)
       reply({ value })
     } catch (error) {
-      reply({ error: error.message || 'Service unavailable.' })
+      reply({
+        error: error.message || 'Service unavailable.',
+        ...(typeof error.code === 'string' ? { code: error.code } : {}),
+      })
     }
   }
   failed(peer, reason) {

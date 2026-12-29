@@ -66,7 +66,7 @@ export function doorPlayer(door, onChange) {
       await door.ticket()
     } catch (error) {
       // Only a revoked permission ends the session. An outage shouldn't.
-      if (error.message.startsWith('Sign in and grant permission') && current && !current.guest)
+      if (error.code === 'permission' && current && !current.guest)
         change(useGuest).catch(() => onChange(null))
     }
   })

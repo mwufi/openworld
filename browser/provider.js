@@ -1,4 +1,5 @@
 import { address } from './manifest.js'
+import { coded } from './player.js'
 
 // Only the top-level Door client calls these methods. Nothing on a game port
 // can supply a provider, a route, an account token or a wallet method.
@@ -60,6 +61,13 @@ export function walletMessage({ message, address: owner }, { host, issuer, accou
   return '0x' + Array.from(new TextEncoder().encode(message), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+// Tell a game whether asking the player, retrying or reloading could help.
+export function failureCode(status) {
+  if (status === 401 || status === 403) return 'permission'
+  if (status === 409) return 'conflict'
+  if (status === 429 || status >= 500) return 'offline'
+}
+
 export class Provider {
   constructor(issuer) {
     this.issuer = issuerOrigin(issuer)
@@ -83,15 +91,18 @@ export class Provider {
         signal: AbortSignal.timeout(7000),
       })
     } catch {
-      throw Error('Can’t reach ' + this.issuer + '. You can still play as a guest.')
+      throw coded('offline', 'Can’t reach ' + this.issuer + '. You can still play as a guest.')
     }
     let data
     try {
       data = await response.json()
     } catch {
-      throw Error('The player service sent an unreadable response.')
+      throw coded('offline', 'The player service sent an unreadable response.')
     }
-    if (!response.ok) throw Object.assign(Error(data.error || 'Request failed.'), { status: response.status })
+    if (!response.ok)
+      throw Object.assign(coded(failureCode(response.status), data.error || 'Request failed.'), {
+        status: response.status,
+      })
     return data
   }
   async discover() {
