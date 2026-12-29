@@ -150,7 +150,7 @@ async function trip({ home, game, id }) {
             at(Math.abs(last.x)) +
             ' m to the side of its center (at most 1.6), with their eye ' +
             at(last.y) +
-            ' m above its floor (0.3 to 3.1).'
+            ' m above its floor (0.3 to 4.7).'
           )
         })
         picture('2-inside').then(() => {

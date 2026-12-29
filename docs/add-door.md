@@ -42,7 +42,7 @@ In Door mode:
 - **Cut the opening out of the wall and its collider.** Put the door at the middle of the wall's thickness. The player's eye must be able to move at least 1 m past the door, so let them stand there even if there is no floor.
 - **Keep them in line with the opening while they are past it.** Limit their sideways distance from the middle of the door to 1.4 m, instead of pushing them back into the map. The same goes for a map edge that is only a limit on coordinates.
 - **Draw a frame around it** so players can find it. Keep the frame outside the 3.6 × 4.9 m opening. It can be solid. Make it about 0.2 m deep, because a deep frame or wall shows at the edge when someone looks in at an angle. If it has to be deeper, put the door near the side players walk on, or skip drawing the frame while nobody is playing.
-- **Leave the opening empty.** The viewer covers it with the other game. It also covers anything of yours that stands in front of the opening, so choose a spot with a clear view. To let your own objects pass in front, see [Go further](#go-further).
+- **Leave the opening empty.** The viewer covers it with the other game. It also covers anything of yours that stands in front of the opening, so choose a spot with a clear view. To let your own objects pass in front, [cut a hole for it](#let-your-objects-pass-in-front).
 
 ## 2. Publish door.json
 
@@ -189,7 +189,7 @@ player.x += (input.side * cos - input.forward * sin) * speed * dt
 player.z += (-input.side * sin - input.forward * cos) * speed * dt
 ```
 
-You don't detect doors. When the eye position you return passes through one, the viewer hands over to the next game. If that game isn't ready, the viewer calls `place` just in front of the door. A jump of more than 2.5 m in one frame counts as a teleport, so respawning is safe. A fast vehicle can cover that much between frames and miss the door, so slow it down nearby. A player whose eye is more than 3.1 m above the door's floor passes through without leaving.
+You don't detect doors. When the eye position you return passes through one, the viewer hands over to the next game. If that game isn't ready, the viewer calls `place` just in front of the door and holds them there like a wall until it opens or they step away. A jump of more than 2.5 m in one frame counts as a teleport, so respawning is safe. A fast vehicle can cover that much between frames and miss the door, so slow it down nearby. The player's eye must be under the arch, at most 4.7 m above the door's floor.
 
 ### Draw the camera
 
@@ -204,10 +204,35 @@ At `yaw` 0 and `pitch` 0 the camera looks towards −Z. Positive `yaw` turns lef
 | 2D canvas | See [2D games](#2d-games) |
 | Your own renderer | See [Your own 3D renderer](#your-own-3d-renderer) |
 
+### Let your objects pass in front
+
+Skip this if nothing of yours ever stands between the player and the door. Normally the viewer lays the other game over yours, so it covers a tree or a held weapon in front of the opening. To avoid that, make your opening transparent. The viewer then puts the other game behind your canvas.
+
+1. Return `composite: 'cutout'` from `start`, next to your labels.
+2. Create your renderer with a transparent canvas, and don't give the page a background. Keep your sky opaque.
+3. Fill the opening with a shape that erases what is behind it. Show it only when `draw` gets `active` as true.
+
+In Three.js, create the renderer with `alpha: true` and add this shape:
+
+```js
+const arch = new THREE.Shape([new THREE.Vector2(-1.8, 0), new THREE.Vector2(1.8, 0)])
+arch.absarc(0, 3.1, 1.8, 0, Math.PI)
+const hole = new THREE.Mesh(
+  new THREE.ShapeGeometry(arch, 24),
+  new THREE.MeshBasicMaterial({ color: 0, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide, fog: false }),
+)
+hole.renderOrder = -1
+hole.position.set(0, 0, 0) // x, y and z of your door in door.json
+hole.rotation.y = 0 // its yaw
+scene.add(hole)
+```
+
+Then set `hole.visible = active` in `draw`. The opening is dark until the other game has loaded. For other engines, see [the protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md#stop-scenery-showing-through-doors).
+
 ## 4. Know what differs in Door mode
 
 - **You get no keyboard, mouse, touch or pointer lock events.** Everything arrives in `input`. Remove anything that waits for a click. If your game listens for `keydown`, you can send it a `KeyboardEvent` of your own.
-- **Players arrive with their eyes at 1.6 m.** If your player is taller or shorter, change the height gradually as they walk. They can leave at any height up to 3 m.
+- **Players arrive with their eyes at 1.6 m.** If your player is taller or shorter, change the height gradually as they walk. They can leave at any height that fits under the arch.
 - **`alert`, `confirm`, `prompt`, popups and downloads are blocked.** Sound may be blocked too, so never wait for audio to start.
 - **`localStorage` is separate** from the one on your own page and starts empty. Check that your game starts without a save.
 - **Keep drawing.** The viewer closes a game that sends no frame for 20 seconds. The code above sends one per animation frame.
@@ -391,7 +416,7 @@ The pasted code handles these for you. You need them only to debug or to write y
 
 None of this is needed.
 
-- [Protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md): every message and field, and how to let your own objects pass in front of a doorway.
+- [Protocol](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md): every message and field.
 - [Accounts](https://github.com/mwufi/openworld/tree/main/examples/accounts): recognize a returning player, with or without your own login.
 - [Saves, scores and names](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md#optional-player-services) that follow the player.
 - [SDK](https://github.com/mwufi/openworld/tree/main/sdk): the same thing as a typed module, if you'd rather import it.

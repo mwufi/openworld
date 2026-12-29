@@ -37,8 +37,7 @@ A game played through Door gets its input from the viewer, so some controls chan
 
 The other rough edges we found:
 
-- The other game is painted over anything in front of the doorway unless you add a [cutout](../PROTOCOL.md#stop-scenery-showing-through-doors).
-- Holding **W** against a door that isn't open nudges the player back and forth by about half a meter.
+- The other game is painted over anything in front of the doorway unless you [cut a hole for it](add-door.md#let-your-objects-pass-in-front).
 - A key pressed and released within one frame can be missed.
 - Speed doesn't carry through a door, so a driver arrives standing still.
 

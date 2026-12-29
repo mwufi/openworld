@@ -1,5 +1,5 @@
 import { address, discover, root } from './manifest.js'
-import { arrive, atExit, clamp, entrance, local, through, validPose, world, wrap } from '../sdk/geometry.js'
+import { arrive, atExit, clamp, entrance, local, spring, through, validPose, world, wrap } from '../sdk/geometry.js'
 import { aperture, nearPlane, portalViews } from './projection.js'
 import { Peer } from './peer.js'
 import { deviceCheck, Unsupported } from './device.js'
@@ -47,9 +47,26 @@ export function walkedThrough(gates, from, to) {
     const t = a.z / (a.z - b.z)
     const x = a.x + (b.x - a.x) * t,
       y = a.y + (b.y - a.y) * t
-    if (Math.abs(x) > 1.6 || y < 0.3 || y > 3.1) continue
+    // The eye has to fit under the curve of the arch, 0.2 m inside its edge.
+    if (Math.abs(x) > 1.6 || y < 0.3 || y > spring + Math.sqrt(1.6 * 1.6 - x * x)) continue
     return { gate, pose: { ...to, ...world({ x, y, z: Math.max(b.z, -0.65) }, gate) } }
   }
+}
+
+// A closed door should feel like a wall. Remove the part of the player's
+// movement that pushes into it and let them slide along it or back away.
+export function againstDoor(input, yaw, gate) {
+  const angle = yaw - gate.yaw,
+    c = Math.cos(angle),
+    s = Math.sin(angle)
+  const push = input.forward * c + input.side * s
+  if (push <= 0) return input
+  const forward = input.forward - push * c,
+    side = input.side - push * s
+  // Many games turn any input into full speed, so don't drift sideways when
+  // the player is walking almost straight at the door.
+  if (Math.hypot(forward, side) < 0.3) return { ...input, forward: 0, side: 0 }
+  return { ...input, forward, side }
 }
 
 export class Navigation {
@@ -175,6 +192,7 @@ export class Navigation {
     for (const other of this.peers.values()) if (other !== peer) other.suspend()
     this.current = peer
     this.previous = null
+    this.held = null
     this.advancing = false
     this.pose = { ...pose, fov: this.fov }
     this.href = href
@@ -213,7 +231,7 @@ export class Navigation {
       // Stand the player back in front of a door that isn't open. A new visit
       // makes the game discard any frame it sent from the wrong side.
       this.previous = null
-      Object.assign(this.pose, world({ ...local(walk.pose, walk.gate), z: 0.45 }, walk.gate))
+      this.hold(walk.gate, walk.pose)
       this.enter(peer)
       return
     }
@@ -255,8 +273,24 @@ export class Navigation {
     if (valid && this.leave(gate, pose)) return
     // A stale or refused crossing leaves us on this side without starting
     // another visit.
-    if (valid) Object.assign(this.pose, world({ ...local(pose, gate), z: 0.45 }, gate))
+    if (valid) this.hold(gate, pose)
     peer.send({ type: 'stay', pose: this.pose })
+  }
+  // Stand the player in front of a door that didn't let them through, and
+  // stop them walking into it until it opens or they step away.
+  hold(gate, pose) {
+    Object.assign(this.pose, world({ ...local(pose, gate), z: 0.25 }, gate))
+    this.held = gate.id
+  }
+  resist(controls) {
+    const gate = this.gates.find((d) => d.id === this.held)
+    const p = gate && local(this.pose, gate)
+    const open = gate?.peer?.painted && gate.peer.phase === 'preview'
+    if (!gate || open || p.z <= 0 || p.z > 0.6 || Math.abs(p.x) > 1.8) {
+      this.held = null
+      return controls
+    }
+    return againstDoor(controls, this.pose.yaw, gate)
   }
   // Hand over to the world behind a gate. Returns false if it isn't ready.
   leave(gate, pose) {
@@ -387,7 +421,7 @@ export class Navigation {
       this.moving = !paused && now - this.lastMotion < 3000
       this.current.send({
         type: 'input',
-        ...controls,
+        ...this.resist(controls),
         yaw,
         pitch,
         fov,
