@@ -13,7 +13,7 @@ Try [the pier entrance](http://localhost:8086/#pier) and [the exit](http://local
 
 If you selected preview files in the guide, include the `preview/` folder when publishing. You can also [record the game](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md#record-a-preview) from a Door checkout and include the resulting `clip/` folder. Serve preview media with anonymous CORS.
 
-For your own domain, replace the local browser URL in `play/main.js` and any local game URL in `.well-known/door.json`. Publish `index.html`, `play/`, `sdk/` and the hidden `.well-known/` folder. Serve the manifest with anonymous CORS and allow the intended viewer to frame the runtime. In an Open World checkout, run `npm run check:world -- https://your-domain.example/#pier`, then open the printed URL to test an actual crossing.
+On your own domain, **Open in Door** uses the [public viewer](https://door-viewer.go-tools.workers.dev/). To use another viewer, change its URL in `play/main.js`. Replace any local game URL in `.well-known/door.json`. Publish `index.html`, `play/`, `sdk/` and the hidden `.well-known/` folder. Serve the manifest with anonymous CORS and allow the intended viewer to frame the runtime. In an Open World checkout, run `npm run check:world -- https://your-domain.example/#pier`, then open the printed URL to test an actual crossing.
 
 Keep `Door-LICENSE.txt` with the published game. Door’s SDK and starter code use MIT. Your own game, uploads and previews keep their own terms.
 
