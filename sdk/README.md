@@ -1,16 +1,37 @@
 # Door SDK
 
-Give a player a link to another game, connect a game to a Door browser or load a district a friend designed. You can do each separately. The JavaScript modules include TypeScript declarations. There’s no required renderer, account or provider.
-
-## Install from a file
-
-Use a copy of `door.tgz` from your own build or a host you trust. Save it next to your game's `package.json` and run this command.
+Connect a web game to [Door](https://github.com/mwufi/openworld), so players can walk into it from another game and back. The SDK works with any renderer and has no dependencies. It includes TypeScript types.
 
 ```sh
-npm install ./door.tgz
+npm install @mwufi/door
 ```
 
-Keep the archive with your project and commit the lockfile. The package name `@mwufi/door` below resolves to that local archive. Door doesn’t publish it to a public registry. To build your own copy, run `npm run pack:sdk` in [the checkout](https://github.com/mwufi/openworld) with Node 24 and copy `dist/door.tgz`. Packaging works offline without installing the full demo.
+## Receive players
+
+Publish a [`door.json` manifest](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md#host-a-world), then connect your camera and input loop. Supply `movePlayer` and `drawWorld` from your game.
+
+```js
+import { createDoor } from '@mwufi/door'
+
+if (window === window.parent) {
+  startNormalGame() // Opened directly, outside Door.
+} else {
+  const door = createDoor()
+  door.ready({ engine: 'My engine' })
+
+  function tick() {
+    requestAnimationFrame(tick)
+    if (!door.visible) return
+    const pose = { ...door.pose }
+    if (door.active && !door.paused) movePlayer(pose, door.axes)
+    drawWorld(pose)
+    door.present(pose)
+  }
+  requestAnimationFrame(tick)
+}
+```
+
+Call `createDoor()` in the browser before the page finishes loading. It needs `window`, so don't call it during server rendering. Your game still decides who can fly, what collides and where visitors may go.
 
 ## Link two games
 
@@ -33,6 +54,7 @@ For a Three.js game, reuse your own `three` installation. TypeScript projects sh
 import { Vector3 } from 'three'
 import { linkZone } from '@mwufi/door/three'
 
+const play = document.querySelector('#play')
 const zone = linkZone(mesh, 'https://friend.example/', { reach: 2 })
 const position = new Vector3()
 play.href = zone.href
@@ -41,7 +63,7 @@ function update() {
 }
 ```
 
-Call `update()` in your render loop. To walk through without leaving the current viewer, host a [Doorway manifest and game frame](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) and use `import { createDoor } from '@mwufi/door'`. The SDK supplies input and camera state. Your game still decides who can fly, what collides and where visitors may go.
+Call `update()` in your render loop.
 
 ## Load a shared district
 
@@ -68,5 +90,17 @@ Each factory returns a fresh model facing negative Z, with its pivot at floor le
 | `@mwufi/door/three` | Interaction zones and placement of local Three.js models |
 | `@mwufi/door/arch` | A depth-tested cutout for a live portal |
 | `@mwufi/door/geometry` | Camera transforms and entrance placement |
+
+The package contains ES modules only. In a page without a bundler, copy the files or list each import in an [import map](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap), for example `"@mwufi/door": "/node_modules/@mwufi/door/index.js"`.
+
+## Install from a file
+
+To install offline or try an unreleased change, run `npm run pack:sdk` in [the checkout](https://github.com/mwufi/openworld) with Node 24. Copy `dist/door.tgz` next to your game's `package.json` and run
+
+```sh
+npm install ./door.tgz
+```
+
+Imports stay the same. Keep the archive with your project and commit the lockfile.
 
 [Doorway](https://github.com/mwufi/openworld/blob/main/PROTOCOL.md) · [Player services](https://github.com/mwufi/openworld/tree/main/examples/player-service) · [Workshop](https://github.com/mwufi/openworld/tree/main/examples/workshop) · [MIT](LICENSE)

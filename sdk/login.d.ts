@@ -5,6 +5,7 @@ export interface SignIn {
   ticket: string
 }
 
+/** Needs a browser, so don't call it during server rendering. */
 export function signInWithDoor(issuer: string): {
   begin(): Promise<void>
   finish(): Promise<SignIn | null>
