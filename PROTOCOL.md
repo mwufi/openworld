@@ -8,14 +8,53 @@ Use the smallest integration that fits.
 | --- | --- |
 | Link to a game that already supports Door | Add its URL to your game’s doors. No changes on the other end. |
 | Link to ordinary HTML | Use `mode: "link"`. The player confirms before opening a new tab. |
-| Let someone walk into your game | Publish a manifest and connect your camera and input loop. |
+| Let someone walk into your game | Implement [a manifest and ten messages](#what-a-game-must-implement). The SDK handles the messages for you. |
 | Sign in players on an existing website | Use [Sign in with Door](examples/player-service/README.md#sign-in-from-an-existing-website). You can skip the manifest, frames and rendering protocol. |
 
 **Status.** The [reference viewer](browser/), the [SDK](sdk/) and the [example games](examples/) implement version 2, identified on the wire as `doorway/2`. No outside team has implemented it yet, so expect some rough edges and [tell us](https://github.com/mwufi/openworld/issues/new) where the spec is unclear.
 
-**The protocol.** [Host a world](#host-a-world) · [Connect an engine](#connect-an-engine) · [Align the cameras](#align-the-cameras) · [Stop scenery showing through doors](#stop-scenery-showing-through-doors) · [Implement the messages yourself](#implement-the-messages-yourself) · [Tell a visitor what the game needs](#tell-a-visitor-what-the-game-needs)
+**The protocol.** [What a game must implement](#what-a-game-must-implement) · [How the other game appears](#how-the-other-game-appears-in-your-doorway) · [Host a world](#host-a-world) · [Connect an engine](#connect-an-engine) · [Align the cameras](#align-the-cameras) · [Stop scenery showing through doors](#stop-scenery-showing-through-doors) · [Implement the messages yourself](#implement-the-messages-yourself) · [Tell a visitor what the game needs](#tell-a-visitor-what-the-game-needs)
 
 **Beyond the protocol.** [Optional player services](#optional-player-services) · [Try a fourth game](#try-a-fourth-game) · [Test a local game](#test-a-local-game) · [Record a preview](#record-a-preview)
+
+## What a game must implement
+
+A game is Door-compatible when it does these three things.
+
+1. **Publish a manifest.** Serve [`.well-known/door.json`](#host-a-world) with a name, a runtime page and at least one door.
+2. **Handle ten messages.** Your runtime page sends three and handles seven, listed below.
+3. **Draw from the camera it is given.** Use the [shared units and axes](#align-the-cameras) so both games line up at the doorway.
+
+| | Your game sends | Your game handles |
+| --- | --- | --- |
+| **Let players walk in** | `ready`, `frame` | `connect`, `preview`, `activate`, `input`, `suspend` |
+| **Let players walk out** | `cross` | `doors`, `stay` |
+
+Everything else in this document is optional. A game that skips the second row still accepts visitors, but they can't walk back out.
+
+There are two ways to do it.
+
+- **Use the SDK.** [Its adapter](#connect-an-engine) handles all ten messages. You call `ready` once and `present` every frame.
+- **Write it yourself.** [Implement the messages yourself](#implement-the-messages-yourself) gives the exact fields and a complete example in about 70 lines, with no dependencies.
+
+Either way, `npm run check:world -- URL --play` [walks into your local game and back out](#test-a-local-game) to confirm it works.
+
+## How the other game appears in your doorway
+
+Your game never draws the other game. You don't need its engine, its assets or any of its code.
+
+The Door viewer is a web page that loads both games in the player's browser, each in its own iframe. The other game runs its own web build and draws itself. On every frame the viewer works out what the player would see through the door, sends that camera to the other game in a `preview` message, and shows the result in your doorway.
+
+| Mode | What the viewer does | What your game does |
+| --- | --- | --- |
+| Default | Lays the other game over yours, clipped to the arch | Draw a door frame around the opening |
+| [Cutout](#stop-scenery-showing-through-doors) | Puts the other game behind yours | Make the opening transparent, so your own objects can pass in front of it |
+
+The same applies in reverse. When another game has a door to yours, you receive `preview`, draw from that camera and answer with `frame`.
+
+- **You can't read the picture.** The protocol doesn't share pixels, so you can't use the live view as a texture, reflect it or apply effects to it.
+- **It needs a viewer.** When your game runs on its own page there is no live view. Show a closed door or an ordinary link there.
+- **Both games must run in a browser.** Unity, Unreal and Godot games need a web build. A native game can only link out.
 
 ## Host a world
 
@@ -101,24 +140,156 @@ The reference browser considers nearby doors within 28 m, shows at most two dist
 
 ## Implement the messages yourself
 
-On iframe load the browser sends `{ type: 'connect', protocol: 'doorway/2' }` via `postMessage` to the declared runtime origin. Verify the parent window and origin. The SDK compares the origin with the origin-only referrer. Use `event.ports[0]` for all further messages. The browser uses a sandbox with scripts and the game’s own origin enabled. It forwards controls and keeps the frame inert.
+You don't need this section if you use the SDK. The browser here means the Door viewer, which loads your runtime page in an iframe.
 
-| Direction | Message | Meaning |
+### The order of events
+
+1. Your page loads. The browser sends `connect` with a private message port. You answer with `ready`.
+2. A player nears a door that leads to you. The browser sends `preview` with a camera pose, repeatedly. You draw that view and answer with `frame`. Your first `frame` opens the door.
+3. The player walks in. The browser sends `activate`, then a stream of `input`. You move the player, draw, and send `frame`.
+4. The player walks out through one of your doors. You send `cross`. The browser answers with `suspend` if the crossing succeeded, or `stay` if it didn't.
+
+A player who opens your URL directly goes from step 1 to step 3 with no preview. After a `suspend`, expect another `preview` or `activate` at any time.
+
+### Messages you handle
+
+`connect` arrives as a `message` event on `window`. Check that it came from the parent window and that its origin matches `document.referrer`. Keep `event.ports[0]`. Every later message, in both directions, uses that port.
+
+| Message | Fields | What to do |
 | --- | --- | --- |
-| Game → browser | `ready` | Include `protocol`, `engine` and optional capabilities above. Send `error` for startup failure. |
-| Browser → game | `preview` | Draw `pose` with optional `bounds`. While `paused`, reuse a still view and keep sending frames. No movement or player access. |
-| Browser → game | `activate` | Start at `pose` with `doors`, optional `reset`, `player` and `bag`. |
-| Browser → game | `input` | Read axes, yaw, pitch, FOV, `action`, `inspect`, `paused` and `occluded`. |
-| Browser → game | `doors` | Replace local geometry, traversable IDs in `open` and visible cutout IDs in `views`. |
-| Game → browser | `frame` | Return `pose`, boolean `active` and optional `stats` and `action` label. First preview frame opens the door. |
-| Game → browser | `cross` | Send `door` and `pose` once. Wait for `stay` with corrected pose, or a new visit. |
-| Browser → game | `suspend` | Stop drawing, clear controls and forget player information. |
-| Game → browser | `register` or `remove` | Supply a `door` definition or its `id`, respectively. |
+| `connect` | `protocol` | Check that `protocol` is `doorway/2`. Keep the port and send `ready` when you can draw. |
+| `preview` | `visit`, `pose`, `bounds`, `paused` | Draw the world from exactly `pose` and send `frame` with `active: false`. Don't move anything or show private UI. You can ignore `bounds` and `paused`. |
+| `activate` | `visit`, `pose`, `doors` | The player is now in your game. Place them at `pose` and start simulating. Treat every door as closed until a `doors` message says otherwise. |
+| `input` | `visit`, `forward`, `side`, `lift`, `yaw`, `pitch`, `fov`, `action`, `inspect`, `paused`, `occluded` | Copy `yaw`, `pitch` and `fov` to your camera. Move the player by the three axes, each from −1 to 1. Don't move while `paused`. |
+| `doors` | `visit`, `doors`, `open`, `views` | Replace your list of doors. `open` holds the IDs a player can walk through now. Block the others like a wall. `views` only matters for [cutouts](#stop-scenery-showing-through-doors). |
+| `stay` | `visit`, `pose` | Your `cross` was refused. Put the player at `pose` and continue. |
+| `suspend` | `visit` | The player left or looked away. Stop drawing, clear held input and forget player information. |
+
+- **Controls only arrive through `input`.** The browser keeps your iframe inert, so your page gets no keyboard, mouse or touch events.
+- **`action` is true in a single `input` message** per press of **E**. If you read input once per frame, remember it until you use it. You can ignore `action`, `inspect` and `occluded` if your game has no use for them.
+- **`doors` entries** have the form `{ id, x, y, z, yaw }`. They don't reveal where a door leads.
+- **Ignore message types and fields you don't recognize.**
+
+### Messages you send
+
+```js
+{ type: 'ready', protocol: 'doorway/2', engine: 'My engine' }
+{ type: 'frame', visit, active: true, pose: { x, y, z, yaw, pitch, fov } }
+{ type: 'cross', visit, door: 'pier', pose: { x, y, z, yaw, pitch, fov } }
+```
+
+| Message | When to send it |
+| --- | --- |
+| `ready` | Once, as your first message on the port and within 60 seconds. `engine` is required, up to 40 characters. |
+| `frame` | After every drawing, in both preview and active play. Set `active` to false in a preview and true after `activate`. `pose` is the camera you drew. |
+| `cross` | Once, when the player steps through an open door. [Align the cameras](#align-the-cameras) gives the exact threshold. Then stop sending frames until `stay` or a new visit. |
+
+- **Echo `visit`.** The browser puts an integer `visit` in every message on the port. Copy the latest one into each `frame` and `cross`. The browser drops messages from an older visit.
+- **Keep frames coming.** The reference browser closes a visible game after 20 seconds without a valid `frame`, even while paused.
+- **Send valid poses.** Use finite numbers, pitch within ±π/2, FOV from 20 to 135 and a position less than 10,000 m from the origin. An invalid `frame` is ignored.
+
+### A complete example
+
+This is a whole Door-compatible game loop. Supply your own `movePlayer`, which must also stop the player at closed doors, and `drawWorld`. Our tests run this exact code.
+
+```js
+const protocol = 'doorway/2'
+let port
+let visit = 0
+let mode = 'idle' // 'idle', 'preview' or 'active'
+let pose
+let input = null
+let doors = []
+let open = new Set()
+let crossing = false
+
+window.addEventListener('message', (event) => {
+  if (port || event.source !== window.parent) return
+  if (event.data?.type !== 'connect' || event.data.protocol !== protocol) return
+  if (!document.referrer || new URL(document.referrer).origin !== event.origin) return
+  port = event.ports[0]
+  port.onmessage = ({ data }) => receive(data)
+  port.postMessage({ type: 'ready', protocol, engine: 'My engine' })
+})
+
+function receive(m) {
+  if (m.visit < visit) return
+  visit = m.visit
+  if (m.type === 'preview') {
+    mode = 'preview'
+    pose = m.pose
+  } else if (m.type === 'activate') {
+    mode = 'active'
+    pose = m.pose
+    doors = m.doors
+    open = new Set()
+    input = null
+    crossing = false
+  } else if (m.type === 'input' && mode === 'active' && !crossing) {
+    input = m
+    Object.assign(pose, { yaw: m.yaw, pitch: m.pitch, fov: m.fov })
+  } else if (m.type === 'doors') {
+    doors = m.doors
+    open = new Set(m.open)
+  } else if (m.type === 'stay') {
+    pose = m.pose
+    input = null
+    crossing = false
+  } else if (m.type === 'suspend') {
+    mode = 'idle'
+    input = null
+    crossing = false
+  }
+}
+
+function atThreshold(p, d) {
+  const x = p.x - d.x
+  const z = p.z - d.z
+  const side = x * Math.cos(d.yaw) - z * Math.sin(d.yaw)
+  const depth = x * Math.sin(d.yaw) + z * Math.cos(d.yaw)
+  return depth <= 0 && depth >= -0.65 && Math.abs(side) <= 1.6 && Math.abs(p.y - d.y - 1.6) <= 0.1
+}
+
+let last = performance.now()
+function tick(now) {
+  requestAnimationFrame(tick)
+  const dt = Math.min(0.1, (now - last) / 1000)
+  last = now
+  if (mode === 'idle' || crossing) return
+  const active = mode === 'active'
+  if (active && input && !input.paused) movePlayer(pose, input, dt)
+  drawWorld(pose)
+  const exit = active && doors.find((d) => open.has(d.id) && atThreshold(pose, d))
+  if (exit) {
+    crossing = true
+    port.postMessage({ type: 'cross', visit, door: exit.id, pose })
+  } else {
+    port.postMessage({ type: 'frame', visit, active, pose })
+  }
+}
+requestAnimationFrame(tick)
+```
+
+### Optional messages
+
+Add these only if you want the feature. The SDK supports all of them.
+
+| Direction | Message | Use |
+| --- | --- | --- |
+| Game → browser | `error` | Report that your game couldn't start. It has no other fields. |
+| Game → browser | `register` | Add or replace a door while running. Supply `door` with the same fields as the manifest. |
+| Game → browser | `remove` | Remove a door. Supply its `id`. |
 | Browser → game | `player` | Replace `player` and `bag` after a permission, profile or inventory change. |
-| Game → browser | `request` | Supply integer `id`, `method` and `args` while active. |
+| Game → browser | `request` | Call a [player service](#optional-player-services). Supply `visit`, an integer `id`, `method` and `args` while active. |
 | Browser → game | `response` | Match `id` and read either `value` or `error`. |
 
-Echo the browser’s integer `visit` in frames, crossings and requests. A later visit invalidates previous input and pending requests. The reference client waits up to 60 seconds for startup and 20 seconds between frames while visible. Send finite values, pitch within ±π/2, FOV from 20 to 135 and positions less than 10,000 m from the origin. See [Peer](browser/peer.js), [Navigation](browser/navigation.js) and the [geometry helpers](sdk/geometry.js).
+Some required messages carry optional fields too.
+
+- `ready` accepts `action`, `movement`, `flight`, `inspect`, `hint` and `composite`, described in [Connect an engine](#connect-an-engine) and [Stop scenery showing through doors](#stop-scenery-showing-through-doors). `action` and `inspect` allow 40 characters, `movement` 14 and `hint` 90. An invalid label stops the game from loading.
+- `frame` accepts `stats`, a short text for the frame-rate display, and `action`, which changes the **E** label.
+- `activate` can include `reset`, `player` and `bag`. When `reset` is true, restart the player's local progress.
+
+The reference code is in [Peer](browser/peer.js), [Navigation](browser/navigation.js) and the [geometry helpers](sdk/geometry.js).
 
 ## Tell a visitor what the game needs
 
