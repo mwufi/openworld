@@ -12,7 +12,7 @@ Door lets a player walk from one web game into another. Keep your engine, hostin
 
 | Goal | Start here |
 | --- | --- |
-| Add Door to an existing JavaScript or TypeScript game | [Download the SDK](http://localhost:8087/sdk/door.tgz) from your local stack. Run `npm install ./door.tgz` in the game and follow the [examples](../sdk/). |
+| Add Door to an existing JavaScript or TypeScript game | Run `npm install @mwufi/door` in the game and follow the [examples](../sdk/). |
 | Let a friend or agent build a district | Open [Workshop](http://localhost:8087/). Download a Three.js kit or Unreal rows. [Invite a builder](../examples/workshop/) and review one proposed change. |
 | Show a preview on unsupported devices | Declare [requirements and preview media](../PROTOCOL.md). Try the [Night Market](http://localhost:8088/p/market/) sample. |
 | Link from a Door game | Add `{ "id": "race", "href": "http://localhost:8083/#start" }` to its doors. Draw an arch at that position. |

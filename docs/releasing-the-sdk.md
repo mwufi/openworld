@@ -33,8 +33,6 @@ Trusted publishing can only be set up for a package that already exists, so the 
 
 npm asks for your second factor and then publishes. The package appears at [npmjs.com/package/@mwufi/door](https://www.npmjs.com/package/@mwufi/door). This first version has no [provenance](https://docs.npmjs.com/generating-provenance-statements/) record, because it was not built on GitHub. Later versions get one automatically.
 
-Then update the places that say the SDK isn't on npm yet: [README.md](../README.md), [docs/README.md](README.md), [docs/llms.txt](llms.txt) and [docs/start/index.html](start/index.html).
-
 ### 3. Protect the GitHub environment
 
 In the GitHub repository, open **Settings → Environments → New environment** and name it `npm`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the branch `main`. This stops a copy of the workflow on another branch from reaching npm. GitHub explains [environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) in more detail.

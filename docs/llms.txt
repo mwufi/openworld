@@ -4,7 +4,7 @@
 
 ## Choose an integration
 
-- For an existing JS or TypeScript game, build a vendored SDK with npm run pack:sdk in a trusted checkout. Copy dist/door.tgz next to the game's package.json and run npm install ./door.tgz there. Import from '@mwufi/door' or '@mwufi/door/three'. Keep the archive, lockfile and MIT notice. The package is not on npm yet, so do not install it by name. Workshop also serves the archive at /sdk/door.tgz.
+- For an existing JS or TypeScript game, run npm install @mwufi/door and commit the lockfile. Import from '@mwufi/door' or '@mwufi/door/three'. To work offline, run npm run pack:sdk in a trusted checkout and install dist/door.tgz instead. Workshop also serves the archive at /sdk/door.tgz.
 
 - A standalone game can use an ordinary URL on a button or trigger. sdk/links.js exports doorURL(gameURL, viewerOrigin?) for a direct link or a link through a chosen Door viewer. Pass a public entrance. Viewer links, bookmarks and Copy link drop query parameters. Use a player click and target="_blank" rel="noopener noreferrer" for a new tab.
 - To link an existing Door game to a compatible destination, add a manifest exit or call door.addDoor({ id: 'race', href: 'http://localhost:8083/#start' }). Draw its entrance and let the player reach it.

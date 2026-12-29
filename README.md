@@ -90,7 +90,7 @@ Open [localhost:8086](http://localhost:8086/) to play it. While the demo is runn
    npm run check:world -- http://localhost:8086/#pier --play
    ```
 
-The SDK isn't on npm yet. Run `npm run pack:sdk` and install the resulting `dist/door.tgz` in your game, or copy the files from [sdk/](sdk/). Without the SDK, a game needs to [send three messages and handle seven](PROTOCOL.md#what-a-game-must-implement).
+Install the SDK with `npm install @mwufi/door`, or copy the files from [sdk/](sdk/). Without the SDK, a game needs to [send three messages and handle seven](PROTOCOL.md#what-a-game-must-implement).
 
 Working with a coding agent? Point it at [docs/llms.txt](docs/llms.txt).
 
