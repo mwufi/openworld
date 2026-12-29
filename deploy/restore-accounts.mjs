@@ -60,15 +60,25 @@ async function ask(body = {}) {
     await pause(2000)
   }
 }
+// Some Cloudflare locations learn about a new address or key before others.
+// Wait until it answers several times in a row.
+async function settle() {
+  for (let i = 0; i < 6; i++) {
+    await ask()
+    await pause(1000)
+  }
+}
 async function rewind(target) {
-  await ask()
+  await settle()
   // Send the restore once. Repeating it would replace the undo point.
   const response = await fetch(origin + '/admin/restore', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify(target),
   })
-  const reply = await response.json()
+  const reply = await response.json().catch(() => {
+    throw Error('Unclear reply (' + response.status + '). Run --count to see whether the restore happened.')
+  })
   if (!response.ok) throw Error(reply.error)
   console.log('To undo: node deploy/restore-accounts.mjs --undo ' + reply.undo)
   await pause(5000)
@@ -83,12 +93,17 @@ if (drill) {
   const dir = 'dist/cloudflare/drill'
   mkdirSync(dir, { recursive: true })
   writeFileSync(dir + '/wrangler.json', JSON.stringify(playersConfig({ name, client, issuer: origin })))
-  const post = async (path, body) => {
+  const post = async (path, body, left = 15) => {
     const response = await fetch(origin + path, {
       method: 'POST',
       headers: { Origin: client, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
+    // The new address can still show Cloudflare's placeholder page in places.
+    if (left && !response.headers.get('Content-Type')?.includes('json')) {
+      await pause(2000)
+      return post(path, body, left - 1)
+    }
     const reply = await response.json()
     if (!response.ok) throw Error(reply.error)
     return reply
@@ -106,7 +121,7 @@ if (drill) {
   try {
     run(['deploy', '--config', dir + '/wrangler.json'])
     unlock()
-    await ask()
+    await settle()
     const early = account()
     const id = await signIn(early)
     await pause(15000)
