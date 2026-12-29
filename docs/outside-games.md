@@ -35,10 +35,11 @@ A game played through Door gets its input from the viewer, so some controls chan
 | 2048 | The whole game, with **V** and **W A S D** | Arrow keys and swipes |
 | Racing game | Walking, getting in and out, driving | Its own chase camera, minimap, leaderboard and horn |
 
+Since these trials, games can [ask for more controls](add-door.md#ask-for-more-controls): mouse look, click and hold, a cursor, arrow keys and more buttons. We haven't gone back and added them to these four.
+
 The other rough edges we found:
 
 - The other game is painted over anything in front of the doorway unless you [cut a hole for it](add-door.md#let-your-objects-pass-in-front).
-- A key pressed and released within one frame can be missed.
 - Speed doesn't carry through a door, so a driver arrives standing still.
 
 ## What we didn't test

@@ -53,3 +53,18 @@ export function arrive(pose, from, to) {
 export function entrance(door, fov) {
   return { ...world({ x: 0, y: eye, z: 1.1 }, door), yaw: wrap(door.yaw + Math.PI), pitch: 0, fov }
 }
+// The world direction under a screen point, with x and y from 0 to 1.
+export function aim(pose, aspect, x, y) {
+  const t = Math.tan((pose.fov * Math.PI) / 360)
+  const r = (2 * x - 1) * t * aspect,
+    u = (1 - 2 * y) * t
+  const length = Math.hypot(r, u, 1),
+    c = Math.cos(pose.pitch),
+    s = Math.sin(pose.pitch)
+  const flat = c - u * s
+  return {
+    x: (r * Math.cos(pose.yaw) - flat * Math.sin(pose.yaw)) / length,
+    y: (s + u * c) / length,
+    z: (-r * Math.sin(pose.yaw) - flat * Math.cos(pose.yaw)) / length,
+  }
+}

@@ -10,13 +10,17 @@ export function createDoor() {
     visit = 0,
     seq = 0,
     waiting = false,
-    before = null
+    before = null,
+    request = null
   let doors = [],
     open = new Set(),
     views = new Set()
   const pending = new Map(),
     listeners = new Map(),
-    dynamic = new Map()
+    dynamic = new Map(),
+    presses = new Set()
+  let down = new Set(),
+    counts = {}
   const door = {
     active: false,
     paused: false,
@@ -27,6 +31,8 @@ export function createDoor() {
     axes: still(),
     action: false,
     inspect: false,
+    controls: null,
+    pointer: null,
     player: null,
     bag: [],
     ready(info) {
@@ -45,6 +51,17 @@ export function createDoor() {
     // Only cut a transparent opening when the browser has one underneath.
     hasView(id) {
       return views.has(id)
+    },
+    // Named actions from ready({ controls }). An older viewer never sends any.
+    held(id) {
+      return down.has(id)
+    },
+    pressed(id) {
+      return presses.delete(id)
+    },
+    // Lasts for this visit. The next one starts from ready() again.
+    setControls(controls) {
+      if (door.active) request = controls
     },
     on(event, fn) {
       if (!listeners.has(event)) listeners.set(event, new Set())
@@ -91,8 +108,18 @@ export function createDoor() {
       before = { x: pose.x, y: pose.y, z: pose.z }
       const frame = { type: 'frame', visit, pose, stats: String(stats).slice(0, 96), active: door.active }
       if (door.active && typeof action === 'string') frame.action = action
+      if (door.active && request) {
+        frame.controls = request
+        request = null
+      }
       send(frame)
     },
+  }
+  function clear() {
+    request = door.controls = door.pointer = null
+    down = new Set()
+    counts = {}
+    presses.clear()
   }
   function emit(event, value) {
     for (const fn of listeners.get(event) || []) fn(value)
@@ -127,6 +154,7 @@ export function createDoor() {
       visit = m.visit
       waiting = false
       before = null
+      clear()
       open.clear()
       views.clear()
       door.axes = still()
@@ -208,6 +236,13 @@ export function createDoor() {
       door.paused = m.paused === true
       door.occluded = m.occluded === true
       if (m.action) door.action = true
+      door.controls = m.controls ?? null
+      door.pointer = m.pointer ?? null
+      down = new Set(m.held)
+      for (const id in m.presses) if (m.presses[id] > (counts[id] || 0)) presses.add(id)
+      Object.assign(counts, m.presses)
+      // Don't fire an action the game has just put away.
+      for (const id of presses) if (!m.controls?.actions.includes(id)) presses.delete(id)
     }
   }
   function handshake(e) {

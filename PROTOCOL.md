@@ -13,7 +13,7 @@ Use the smallest integration that fits.
 
 **Status.** The [reference viewer](browser/), the [SDK](sdk/) and the [example games](examples/) implement version 2, identified on the wire as `doorway/2`. No outside team has implemented it yet, so expect some rough edges and [tell us](https://github.com/mwufi/openworld/issues/new) where the spec is unclear.
 
-**The protocol.** [What a game must implement](#what-a-game-must-implement) · [How the other game appears](#how-the-other-game-appears-in-your-doorway) · [Host a world](#host-a-world) · [Connect an engine](#connect-an-engine) · [Align the cameras](#align-the-cameras) · [Stop scenery showing through doors](#stop-scenery-showing-through-doors) · [Implement the messages yourself](#implement-the-messages-yourself) · [Tell a visitor what the game needs](#tell-a-visitor-what-the-game-needs)
+**The protocol.** [What a game must implement](#what-a-game-must-implement) · [How the other game appears](#how-the-other-game-appears-in-your-doorway) · [Host a world](#host-a-world) · [Connect an engine](#connect-an-engine) · [Ask for more controls](#ask-for-more-controls) · [Align the cameras](#align-the-cameras) · [Stop scenery showing through doors](#stop-scenery-showing-through-doors) · [Implement the messages yourself](#implement-the-messages-yourself) · [Tell a visitor what the game needs](#tell-a-visitor-what-the-game-needs)
 
 **Beyond the protocol.** [Optional player services](#optional-player-services) · [Try a fourth game](#try-a-fourth-game) · [Test a local game](#test-a-local-game) · [Record a preview](#record-a-preview)
 
@@ -116,6 +116,63 @@ An active game can change the **E** label by passing a third argument to `presen
 
 Use `door.addDoor({ id: 'west', x: -6, yaw: Math.PI / 2, href: 'https://other.example/' })` to add or replace an exit at runtime. Remove it with `door.removeDoor('west')`. The game draws the frame and decides when its player can reach the exit.
 
+## Ask for more controls
+
+By default a game gets movement, look direction, **E** and **V**, and the player drags to look. That's enough for walking around. A shooter needs the mouse to look and fire, a strategy game needs to know where the cursor is, and a puzzle game may need the arrow keys. Those games can ask for more by adding `controls` to `ready`.
+
+```js
+door.ready({
+  controls: {
+    pointer: 'lock',
+    actions: [
+      { id: 'fire', label: 'Fire', bind: 'primary' },
+      { id: 'reload', label: 'Reload', bind: 'KeyR' },
+    ],
+  },
+})
+
+// In the game loop
+if (door.held('fire')) shoot()
+if (door.pressed('reload')) reload()
+```
+
+The browser picks the physical input, shows each action as a labelled button, which is how touch players use them, and reports the named actions. A game never sees raw keystrokes. [Cork Range](examples/range/) uses all of this.
+
+| `pointer` | Mouse | Touch |
+| --- | --- | --- |
+| `drag` | Drag to look. The default. | Drag to look. |
+| `lock` | Click once to capture the mouse, then move to look. **Esc** lets go. The capturing click isn't reported. | Drag to look. |
+| `cursor` | The cursor's position goes to the game. Drag with the right button to look, unless the game binds `secondary`. | One finger points and is also `primary`. A second finger drags to look. |
+
+Ask for up to eight `actions`. Each has a unique `id` that matches the pattern for door IDs, a `label` of up to 18 characters and its own `bind`:
+
+- `primary` or `secondary`, the mouse buttons
+- `KeyC`, `KeyE`, `KeyF`, `KeyG`, `KeyQ`, `KeyR`, `KeyX`, `KeyZ`, or `Digit1` to `Digit9`
+- `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` or `Space`, which then stop moving or turning the player
+
+A bound **F** or **R** replaces the browser's full screen or restart shortcut during the visit. The browser's other shortcuts stay reserved. It leaves out an action it can't support and keeps the rest, and an unknown `pointer` becomes `drag`. Once it grants any action, `action` stays false, so a game can keep using **E** as its fallback in older browsers. Bind `KeyE` to keep it here too.
+
+### Fields
+
+These are all optional, and a game that doesn't ask never receives them. Previews don't either.
+
+| Message | Field | Meaning |
+| --- | --- | --- |
+| `ready` | `controls` | What the game wants, as above |
+| `frame` | `controls` | Replaces the request until the visit ends, for example to open a map that needs a cursor. Repeating the same request does nothing. |
+| `input` | `controls` | What the browser granted, such as `{ pointer: 'lock', actions: ['fire', 'reload'] }` |
+| `input` | `held` | The IDs that are down now, such as `['fire']` |
+| `input` | `presses` | How often each action was pressed during this visit, such as `{ fire: 12, reload: 1 }` |
+| `input` | `pointer` | `{ x, y, locked }`, or `null` in `drag` mode or when the cursor is elsewhere. `x` and `y` run from 0 to 1 from the top left. In `lock` mode they are 0.5, and `locked` says whether the mouse is captured. |
+
+- **Compare counts to notice a press.** A count higher than the last one you saw is a new press. Counts restart from 0 with every `activate`. A click shorter than a frame still raises the count, though it may never appear in `held`. Presses while `paused` don't count.
+- **Holding ends at a door.** Held actions also end when the player opens a menu or leaves the window, and when the game changes its request. A new press is needed after that, so a trigger held through a door never fires in the next game.
+- **Expect older browsers.** They ignore the request and send none of these fields.
+
+In the SDK, `door.controls` is what was granted and stays null in an older browser. `door.held(id)` and `door.pressed(id)` read an action, and `pressed` is true once for each press. `door.pointer` is the cursor and `door.setControls(controls)` replaces the request. `aim(pose, aspect, x, y)` in `geometry.js` gives the world direction under a screen point.
+
+A game can't turn the camera or change its field of view, because the view through a door has to match. Draw recoil or a scope yourself. The mouse wheel and gamepads aren't supported yet.
+
 ## Align the cameras
 
 A pose is `{ x, y, z, yaw, pitch, fov }`. Positions are in meters. Y points up. At zero rotation the camera looks along negative Z. Apply yaw around Y then pitch around local X in radians. Match the viewport aspect ratio and the vertical FOV in degrees.
@@ -200,10 +257,11 @@ Add these only if you want the feature. The SDK supports all of them.
 
 Required messages carry optional fields too.
 
-- `ready` accepts `engine`, `action`, `movement`, `flight`, `inspect`, `hint` and `composite`, described in [Connect an engine](#connect-an-engine) and [Stop scenery showing through doors](#stop-scenery-showing-through-doors). `engine`, `action` and `inspect` allow 40 characters, `movement` 14 and `hint` 90. An invalid label stops the game from loading.
+- `ready` accepts `engine`, `action`, `movement`, `flight`, `inspect`, `hint`, `composite` and `controls`, described in [Connect an engine](#connect-an-engine), [Ask for more controls](#ask-for-more-controls) and [Stop scenery showing through doors](#stop-scenery-showing-through-doors). `engine`, `action` and `inspect` allow 40 characters, `movement` 14 and `hint` 90. An invalid label stops the game from loading.
 - `preview` includes `bounds`, the part of the view that shows, and `paused`, when you can reuse a still view.
 - `activate` includes `doors`, `player` and `bag`, and sometimes `reset`. When `reset` is true, restart the player's local progress.
 - `input` includes `inspect`, toggled by **V**, and `occluded`, when a doorway fills the screen.
+- `input` also carries `controls`, `held`, `presses` and `pointer` for a game that [asked for more controls](#ask-for-more-controls), which can ask again with `controls` in a `frame`.
 - `frame` accepts `stats`, a short text for the frame-rate display, and `action`, which changes the **E** label. It also accepts `active`. If present, it must match the visit: false in a preview and true in play.
 
 The reference code is in [Peer](browser/peer.js), [Navigation](browser/navigation.js) and the [geometry helpers](sdk/geometry.js).

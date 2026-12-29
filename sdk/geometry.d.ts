@@ -28,3 +28,10 @@ export function fits(point: Pick<Point, 'x' | 'y'>): boolean
 export function atExit(pose: Pose, door: Threshold): boolean
 export function arrive(pose: Pose, from: Threshold, to: Threshold): Pose
 export function entrance(door: Threshold, fov: number): Pose
+/** The world direction under a screen point. Supply x and y from 0 to 1. */
+export function aim(
+  pose: Pose,
+  aspect: number,
+  x: number,
+  y: number,
+): { x: number; y: number; z: number }

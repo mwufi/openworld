@@ -8,6 +8,7 @@ import { keepsakes } from './keepsakes.js'
 import { partyUI } from './party.js'
 import { passportUI } from './passport.js'
 import { controls } from './controls.js'
+import { keyName } from './actions.js'
 import { $, el, button, icon, symbols } from './icons.js'
 
 if (window !== window.top) throw Error('Open the browser directly.')
@@ -52,6 +53,9 @@ function externalLink(href) {
   link.onclick = close
   return link
 }
+// The single E action is the fallback for a game that names its own.
+const named = (peer) => peer?.controls?.actions || []
+const actionLabel = (peer) => (named(peer).length ? '' : peer.action)
 const ui = {
   unsupported(href, error) {
     $('loading').hidden = true
@@ -115,8 +119,9 @@ const ui = {
     $('movement').textContent = peer.movement
     $('back').disabled = nav.index <= 0
     $('forward').disabled = nav.index >= nav.maxIndex
-    $('action').hidden = !peer.action
-    $('action').lastElementChild.textContent = peer.action
+    const label = actionLabel(peer)
+    $('action').hidden = !label
+    $('action').lastElementChild.textContent = label
     $('inspect').hidden = !peer.inspect
     $('inspect').title = peer.inspect + ' (V)'
     document.body.classList.toggle('flying', peer.flight)
@@ -152,9 +157,10 @@ const ui = {
         document.createTextNode(text),
       )
     }
-    if ($('action').lastElementChild.textContent !== peer.action) {
-      $('action').hidden = !peer.action
-      $('action').lastElementChild.textContent = peer.action
+    const label = actionLabel(peer)
+    if ($('action').lastElementChild.textContent !== label) {
+      $('action').hidden = !label
+      $('action').lastElementChild.textContent = label
     }
     if ($('stats').textContent !== peer.stats) $('stats').textContent = peer.stats
     if ($('inspect').getAttribute('aria-pressed') !== String(nav.inspect))
@@ -300,18 +306,23 @@ const passport = passportUI({ player, nav, settings, show, close, message, notif
 function help() {
   show('How to travel')
   const grid = el('div', 'dl')
+  const actions = named(nav.current)
+  const taken = new Set(actions.map((a) => keyName(a.bind)))
+  const mode = nav.current?.controls?.pointer
   for (const [key, hint] of [
     ['W A S D', 'Move or steer'],
-    ['Drag', 'Look around'],
+    [{ lock: 'Mouse', cursor: 'Right drag' }[mode] || 'Drag', 'Look around'],
+    ...actions.map((a) => [keyName(a.bind), a.label]),
     ['T', 'Turn around'],
     ['Space / Shift', 'Rise or descend in Sky Garden'],
-    ['E', nav.current?.action || 'Use this game’s action'],
+    ...(actions.length ? [] : [['E', nav.current?.action || 'Use this game’s action']]),
     ['V', nav.current?.inspect || 'Inspect'],
     ['L / Esc', 'Explore worlds and bookmarks'],
     ['I', 'Toggle frame rate'],
     ['B / P', 'Open keepsakes or profile'],
     ...(party.open ? [['M', 'Travel together']] : []),
-    ['R / F', 'Restart here or toggle full screen'],
+    ...(!taken.has('R') ? [['R', 'Restart here']] : []),
+    ...(!taken.has('F') ? [['F', 'Toggle full screen']] : []),
   ]) {
     grid.append(el('kbd', '', key), el('span', '', hint))
   }
@@ -383,7 +394,7 @@ function trigger(id) {
   if (!peer) return
   if (id === 'share') return share()
   if (id === 'favorite') player.bookmark(peer, nav.href)
-  if (id === 'action') nav.action = true
+  if (id === 'action' && !named(peer).length) nav.action = true
   if (id === 'turn') {
     nav.pose.yaw += Math.PI
     nav.pose.pitch = 0

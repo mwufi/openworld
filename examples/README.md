@@ -18,6 +18,7 @@ Games and services built on [the Door protocol](../PROTOCOL.md). Nothing here is
 | [rally/](rally/) · Neon Rally | Canvas 2D | A 2D game behind a 3D doorway, plus [sign-in on an ordinary page](rally/club/) |
 | [2048/](2048/) · 2048 | Plain web page | An existing game by someone else, made walkable without changing its files |
 | [market/](market/) · Night Market | Three.js | A city block that players can rearrange |
+| [range/](range/) · Cork Range | Canvas 2D | A shooting gallery for the [mouse and action controls](../PROTOCOL.md#ask-for-more-controls). Run it with `npm run example:range`. |
 | [two-worlds/](two-worlds/) | Three.js and Godot | The original demo and its older v1 protocol |
 
 ## Optional services

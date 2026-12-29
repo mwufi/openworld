@@ -189,7 +189,72 @@ player.x += (input.side * cos - input.forward * sin) * speed * dt
 player.z += (-input.side * sin - input.forward * cos) * speed * dt
 ```
 
+If your game needs mouse look, a cursor or more than one button, see [Ask for more controls](#ask-for-more-controls).
+
 You don't detect doors. When the eye position you return passes through one, the viewer hands over to the next game. If that game isn't ready, the viewer calls `place` just in front of the door and holds them there like a wall until it opens or they step away. A jump of more than 2.5 m in one frame counts as a teleport, so respawning is safe. A fast vehicle can cover that much between frames and miss the door, so slow it down nearby. The player's eye must be under the arch, at most 4.7 m above the door's floor.
+
+### Ask for more controls
+
+Skip this if moving, looking and **E** are enough. Otherwise list what your player can do in the object you return from `start`, next to your labels:
+
+```js
+async start() {
+  // As before, then
+  return {
+    action: 'Fire', // For older viewers, which only have E
+    controls: {
+      pointer: 'lock',
+      actions: [
+        { id: 'fire', label: 'Fire', bind: 'primary' },
+        { id: 'reload', label: 'Reload', bind: 'KeyR' },
+      ],
+    },
+  }
+}
+```
+
+| `pointer` | How the player looks |
+| --- | --- |
+| `drag` | By dragging, as usual |
+| `lock` | By moving the mouse, after one click that isn't reported to you. **Esc** lets go of the mouse and its buttons, without pausing. Aim at the middle of the screen, and draw your own crosshair. |
+| `cursor` | By dragging with the right button, so the mouse can point at things |
+
+List up to eight `actions`. Each has an `id`, a `label` of at most 18 characters and its own `bind`, which is one of:
+
+- `primary` or `secondary`, the mouse buttons
+- `KeyC`, `KeyE`, `KeyF`, `KeyG`, `KeyQ`, `KeyR`, `KeyX`, `KeyZ`, or `Digit1` to `Digit9`
+- `Space`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`, which then stop moving the player
+
+**W A S D** always move. For sprint or crouch, Shift is `input.lift` below 0. The viewer shows each action as a button, so they work on a phone too.
+
+In `move`, `input` then also has:
+
+| Field | Meaning |
+| --- | --- |
+| `input.held` | The `id`s that are down now, such as `['fire']` |
+| `input.presses` | How often each was pressed since the last `place`, such as `{ fire: 12, reload: 1 }`. Presses while a menu is open don't count. |
+| `input.pointer` | With `cursor`, `{ x, y }` from 0 to 1 from the top left, or `null` while the mouse is elsewhere |
+| `input.controls` | What this viewer allowed, such as `{ pointer: 'lock', actions: ['fire', 'reload'] }`. It leaves out anything it can't do. An older viewer sends none of these four fields. |
+
+```js
+let seen = {} // In your place function, set seen = {}
+
+// How many times an action was pressed since the last step. Call it once for each action.
+function pressed(input, id) {
+  const count = input.presses?.[id] ?? 0
+  const fresh = count - (seen[id] ?? 0)
+  seen[id] = count
+  return fresh
+}
+
+// In move
+const old = !input.controls?.actions.includes('fire') // Then use E
+const fire = old ? input.action : pressed(input, 'fire') > 0 // One shot per click
+const spray = fire || input.held?.includes('fire') // Keeps firing. A quick click may never show up in held.
+if (pressed(input, 'reload') || (old && ammo === 0)) reload()
+```
+
+Once the viewer allows any of your actions, it hides the `action` label and `input.action` stays false. Bind `KeyE` if you still want **E**. **V** works as before. The viewer sets `fov`, so a scope can't zoom the camera.
 
 ### Draw the camera
 
@@ -284,7 +349,7 @@ It must print `handshake → preview → camera → crossing → arrival → ret
 | `arrival` | `place` put the player somewhere else, or they fell or were pushed by collision |
 | `return` | Something blocks the way out, such as a collider in the doorway, or movement goes the wrong way. The error says how close the player got. |
 
-**Then look at the two pictures.** The check can't judge them. `1-through-the-door.png` must show your world through the other game's archway, and not a wall. `2-inside.png` must show the view from just inside your door, the right way up and at a sensible scale. The same things should appear in both, on the same sides. Neither shows the frame around your door, because the camera faces into your game.
+**Then look at the two pictures.** The check can't judge them. `1-through-the-door.png` must show your world through the other game's archway, and not a wall. `2-inside.png` must show the view from just inside your door, the right way up and at a sensible scale. The same things should appear in both, on the same sides. The first may show the inner edge of your own door frame.
 
 The check only walks straight in and out. Look over the rest yourself: jumping, the action key, and walking sideways into the wall beside the door.
 
