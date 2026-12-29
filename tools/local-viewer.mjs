@@ -110,7 +110,7 @@ export async function withLocalViewer(info, { software, assets, client, partner 
         ' ' +
         url.origin +
         url.pathname +
-        '. The check allows only reads from the game, without redirects. Serve that file with the game, or use --assets for a second local origin.'
+        ', a write, redirect or unapproved origin. Serve assets locally and use --assets for a second local origin.'
       stopped.resolve()
       return route.abort('blockedbyclient')
     })

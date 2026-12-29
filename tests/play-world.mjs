@@ -98,7 +98,7 @@ test('a blocked way out says where the player stopped, and a blocked file is nam
   })
   await writeFile(main, source + "\nfetch('https://cdn.example/draco.wasm?key=secret').catch(() => {})\n")
   await assert.rejects(inspectGame(url, viewer, { play: true }), (e) => {
-    assert.match(e.message, /GET https:\/\/cdn\.example\/draco\.wasm\./)
+    assert.match(e.message, /GET https:\/\/cdn\.example\/draco\.wasm,/)
     assert.doesNotMatch(e.message, /secret/)
     return true
   })
