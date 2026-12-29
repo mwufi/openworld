@@ -8,7 +8,7 @@ Use the smallest integration that fits.
 | --- | --- |
 | Link to a game that already supports Door | Add its URL to your game’s doors. No changes on the other end. |
 | Link to ordinary HTML | Use `mode: "link"`. The player confirms before opening a new tab. |
-| Let someone walk into your game | [Add a manifest and about 45 lines of code](docs/add-door.md). Nothing to install. |
+| Let someone walk into your game | [Add a manifest and about 50 lines of code](docs/add-door.md). Nothing to install. |
 | Sign in players on an existing website | Use [Sign in with Door](examples/player-service/README.md#sign-in-from-an-existing-website). You can skip the manifest, frames and rendering protocol. |
 
 **Status.** The [reference viewer](browser/), the [SDK](sdk/) and the [example games](examples/) implement version 2, identified on the wire as `doorway/2`. No outside team has implemented it yet, so expect some rough edges and [tell us](https://github.com/mwufi/openworld/issues/new) where the spec is unclear.
@@ -33,7 +33,7 @@ Everything else in this document is optional. The browser turns the camera, noti
 
 There are two ways to do it.
 
-- **Paste about 45 lines.** [Add Door to your game](docs/add-door.md) is a complete guide on one page, with nothing to install. Start here, or hand it to your coding agent.
+- **Paste about 50 lines.** [Add Door to your game](docs/add-door.md) is a complete guide on one page, with nothing to install. Start here, or hand it to your coding agent.
 - **Import the SDK.** [Its adapter](#connect-an-engine) handles the messages and adds saves, scores, cutouts and TypeScript types.
 
 Either way, `npm run check:world -- URL --play` [walks into your local game and back out](#test-a-local-game) to confirm it works.
@@ -132,7 +132,7 @@ The default mode clips the preview to an arch above the game. It works for a cle
 
 1. Keep the runtime page transparent and draw an opaque world. When `door.hasView(id)` is true, make the opening transparent in your own renderer. The browser puts the destination behind your frame. An open link, a loading scene or an exit behind you can have no view. Never make a hole just because `open` is true.
 2. In 3D, test the opening against local depth. Draw nearer geometry normally. In 2D, cut the opening out of the background before drawing foreground sprites. Keep held objects and controls above it. See [Three.js](examples/coast/src/opening.js), [Godot](examples/garden/godot/opening.gdshader) and [Canvas 2D](examples/rally/site/road.js).
-3. In the destination preview the camera starts outside the entrance. Clip away geometry between that virtual eye and the threshold. Otherwise a building behind the entrance can fill the view. Keep drawing the scene beyond it.
+3. In the destination preview the camera starts outside the entrance. Clip away geometry between that virtual eye and the threshold. Otherwise a building behind the entrance can fill the view. Setting your near clipping distance to `pose.near` does this. It is the depth of the nearest corner of the opening. Keep drawing the scene beyond it.
 4. `door.bounds` optionally gives normalized preview bounds `[left, top, right, bottom]` for culling. Keep the same camera projection. `door.occluded` indicates that a painted opening fills the screen. In cutout mode you may hide the underlying scene if no foreground geometry is needed. Keep the HUD and simulation alive. Continue sending frames even when reusing a cached drawing.
 
 The reference browser considers nearby doors within 28 m, shows at most two distinct previews, and keeps up to four games resident when idle worlds are available to evict. It doesn’t exchange video, colors, depth buffers or engine objects.
@@ -157,7 +157,7 @@ A player who opens your URL directly goes from step 1 to step 3 with no preview.
 | Message | Fields | What to do |
 | --- | --- | --- |
 | `connect` | `protocol` | Check that `protocol` is `doorway/2`. Keep the port and send `ready` when you can draw. |
-| `preview` | `visit`, `pose` | Draw the world from exactly `pose` and send `frame`. Don't move anything or show private UI. |
+| `preview` | `visit`, `pose` | Draw the world from exactly `pose` and send `frame`. Use `pose.near` as your near clipping distance, so the wall your door is in doesn't block the view. Don't move anything or show private UI. |
 | `activate` | `visit`, `pose` | The player is in your game. Place them at `pose` and simulate from there. This can arrive again while they are already in your game. |
 | `input` | `visit`, `forward`, `side`, `lift`, `yaw`, `pitch`, `fov`, `action`, `paused` | Copy `yaw`, `pitch` and `fov` to your camera. Move the player by the three axes, each from −1 to 1. Don't move while `paused`. |
 | `suspend` | `visit` | The player left or looked away. Stop drawing, clear held input and forget player information. |
@@ -262,6 +262,7 @@ The default check reads the manifest, runtime headers and preview files. Only `-
 | Option | Use |
 | --- | --- |
 | `--json` | Run `node tools/check-world.mjs URL --play --json` for a single JSON result. An error gives `step`, `error`, completed `checks` and a nonzero exit status. |
+| `--shots FOLDER` | Save a picture of your game seen through the door and one from just inside it. |
 | `--software` | Try a software renderer in local or CI Chromium. Games declaring `gpu` still need a hardware worker. |
 | `--assets http://localhost:8087` | Allow reads from another trusted loopback origin, for example the Workshop supplying Night Market. Repeat for other local asset servers. |
 

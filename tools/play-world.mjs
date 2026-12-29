@@ -1,9 +1,11 @@
 // Run the reference navigation and the Pier starter in a fresh local browser.
 // Only the chosen game and its explicit asset origins reach the network.
 import { starterFiles, starterManifest } from './create-world.mjs'
+import { mkdir } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { local, withLocalViewer } from './local-viewer.mjs'
 
-export async function playWorld(info, value, client, { software, assets } = {}) {
+export async function playWorld(info, value, client, { software, assets, shots } = {}) {
   const game = local(value)
   const viewer = local(client).origin
   const id = game.hash.slice(1) || info.entrance
@@ -14,9 +16,18 @@ export async function playWorld(info, value, client, { software, assets } = {}) 
   pier.doors[1].href = info.canonical + '#' + id
   partner['.well-known/door.json'] = JSON.stringify(pier)
   return withLocalViewer(info, { client: viewer, partner, software, assets }, async (page, other) => {
+    const saved = []
+    if (shots) {
+      await mkdir(resolve(shots), { recursive: true })
+      await page.exposeFunction('saveShot', async (name) => {
+        const path = join(resolve(shots), name + '.png')
+        await page.screenshot({ path })
+        saved.push(path)
+      })
+    }
     const result = await page.evaluate(trip, { home: other + '/', game: info.canonical, id })
     if (result.error) throw Object.assign(Error(result.error), { step: result.step, checks: result.checks })
-    return result
+    return shots ? { ...result, shots: saved } : result
   })
 }
 
@@ -30,6 +41,8 @@ async function trip({ home, game, id }) {
   player.authorize = async () => null
   const done = Promise.withResolvers()
   const checks = []
+  // Stand still for each picture, then carry on.
+  const picture = async (name) => window.saveShot?.(name).catch(() => {})
   let step,
     timer,
     engine,
@@ -109,8 +122,10 @@ async function trip({ home, game, id }) {
           turn = 0.08
         } else {
           next('crossing', 'Keep reporting preview frames as the player approaches the doorway.')
-          turn = -0.08
-          forward = 1
+          picture('1-through-the-door').then(() => {
+            turn = -0.08
+            forward = 1
+          })
         }
       } else if (peer.canonical === game && peer.phase === 'active' && step === 'arrival') {
         const gate = this.gates.find((d) => d.returning && d.id === id)
@@ -124,8 +139,10 @@ async function trip({ home, game, id }) {
             id +
             '. Check collisions, movement, door.open and cross at the threshold.',
         )
-        turn = wrap(gate.yaw - this.pose.yaw)
-        forward = 1
+        picture('2-inside').then(() => {
+          turn = wrap(gate.yaw - this.pose.yaw)
+          forward = 1
+        })
       }
     }
   }

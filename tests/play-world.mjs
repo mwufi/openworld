@@ -36,22 +36,25 @@ test('the code in docs/add-door.md works as pasted, without the SDK', async (t) 
   const { game, url, viewer } = await project(t)
   const guide = await readFile(new URL('../docs/add-door.md', import.meta.url), 'utf8')
   const code = guide.match(/## 3\. Add the code\n[^]*?```js\n([^]*?)```/)[1]
-  const moving = guide.match(/\*\*Moving\.\*\*[^]*?```js\n([^]*?)```/)[1]
+  const moving = guide.match(/### Move the player\n[^]*?```js\n([^]*?)```/)[1]
   await rm(join(game, 'sdk'), { recursive: true })
   await writeFile(
     join(game, 'play/main.js'),
     `import { draw } from './draw.js'
 ${code}
 const player = { x: 0, y: 1.6, z: 0 }
-function enterDoorMode() {}
-function placePlayer({ x, y, z }) { Object.assign(player, { x, y, z }) }
-function movePlayer(input, dt) {
-  ${moving.replace(/^const speed.*$/m, 'const speed = 4')}
-  // Taller than the arrival height, as many games are.
-  player.y = 1.8
-  return player
-}
-function drawWorld(pose) { draw(pose, false) }
+const speed = 4
+connectDoor({
+  start() {},
+  place({ x, y, z }) { Object.assign(player, { x, y, z }) },
+  move(input, dt) {
+    ${moving}
+    // Taller than the arrival height, as many games are.
+    player.y = 1.8
+    return player
+  },
+  draw(pose) { draw(pose, false) },
+})
 `,
   )
   const report = await inspectGame(url, viewer, { play: true })

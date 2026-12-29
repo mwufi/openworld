@@ -1,6 +1,6 @@
 import { address, discover, root } from './manifest.js'
 import { arrive, atExit, clamp, entrance, local, through, validPose, world, wrap } from '../sdk/geometry.js'
-import { aperture, portalViews } from './projection.js'
+import { aperture, nearPlane, portalViews } from './projection.js'
 import { Peer } from './peer.js'
 import { deviceCheck, Unsupported } from './device.js'
 
@@ -339,7 +339,8 @@ export class Navigation {
         aperture(eye, d, aspect, ahead)
         crop = ahead.length ? ahead : null
       }
-      p.preview(through(eye, d, d.target), crop, paused)
+      const camera = through(eye, d, d.target)
+      p.preview({ ...camera, near: nearPlane(camera, d.target) }, crop, paused)
       if (p.painted) open.push(d.id)
       // Keep the active game in front if it can render a transparent
       // opening with its own depth buffer. The browser still has to

@@ -46,7 +46,7 @@ node ../pier/serve.mjs
 
 Open [localhost:8086](http://localhost:8086/) to play it. While the demo is running, choose **Open in Door** to walk from it into the race.
 
-**Or connect a game you already have.** [Add Door to your game](docs/add-door.md) is one page with nothing to install: a JSON file and about 45 lines to paste. You can hand it straight to a coding agent. The steps below use the SDK instead.
+**Or connect a game you already have.** [Add Door to your game](docs/add-door.md) is one page with nothing to install: a JSON file and about 50 lines to paste. You can hand it straight to a coding agent. The steps below use the SDK instead.
 
 Your game needs to run in a browser. Unity, Unreal and other native games need a web build to be walkable, but they can still link out to other games.
 

@@ -4,7 +4,7 @@
 
 ## Add Door to an existing game
 
-Read https://raw.githubusercontent.com/mwufi/openworld/main/docs/add-door.md and follow it from top to bottom. That one page is self-contained: one JSON file, about 45 lines to paste, no dependency to install, and a check that walks into the game and back out. You don't need the rest of this file for that job.
+Read https://raw.githubusercontent.com/mwufi/openworld/main/docs/add-door.md and follow it from top to bottom. That one page is self-contained: one JSON file, about 50 lines to paste, no dependency to install, and a check that walks into the game and back out. You don't need the rest of this file for that job.
 
 ## Choose an integration
 

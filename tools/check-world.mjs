@@ -58,7 +58,7 @@ export async function checkWorld(value, client, request = fetch) {
   return { info, visit: doorURL(here.href, viewer) }
 }
 
-const usage = 'npm run check:world -- URL [--json] [--play [--software] [--assets LOCAL_ORIGIN]]'
+const usage = 'npm run check:world -- URL [--json] [--play [--software] [--assets LOCAL_ORIGIN] [--shots FOLDER]]'
 
 // Strip launch parameters even when reporting a plain HTML exit.
 function display(href) {
@@ -73,7 +73,8 @@ export async function inspectGame(value, client, options = {}) {
     const { local } = await import('./local-viewer.mjs')
     local(value)
     local(client)
-  } else if (options.assets || options.software) throw Error('Use --assets and --software only with --play.')
+  } else if (options.assets || options.software || options.shots)
+    throw Error('Use --assets, --software and --shots only with --play.')
   const { info, visit } = await checkWorld(value, client)
   const report = {
     ok: true,
@@ -108,6 +109,7 @@ function show(report) {
   if (play) {
     console.log(play.engine + ' · entered #' + play.entrance + ' and walked back to Pier')
     console.log(play.checks.join(' → '))
+    for (const path of play.shots || []) console.log('Saved', path)
   }
   console.log('Visit in Door at', visit)
 }
@@ -121,6 +123,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         play: { type: 'boolean' },
         software: { type: 'boolean' },
         assets: { type: 'string', multiple: true },
+        shots: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     })

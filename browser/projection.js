@@ -1,4 +1,4 @@
-import { clamp, local, spring, width, world } from '../sdk/geometry.js'
+import { clamp, height, local, spring, width, world } from '../sdk/geometry.js'
 
 const contour = [[width / 2, 0]]
 for (let i = 0; i <= 48; i++) {
@@ -23,6 +23,16 @@ export function project(pose, aspect) {
     const z = sy * dx + cy * dz
     return { x: ((cy * dx - sy * dz) * f) / aspect, y: (dy * cp + z * sp) * f, w: sp * dy - cp * z }
   }
+}
+// A preview camera stands outside the entrance, often behind a wall. The
+// nearest corner of the opening is a safe near plane. Anything closer can
+// block the view but can never be seen through the door.
+export function nearPlane(pose, door) {
+  const map = project(pose, 1)
+  const depths = [-1, 1].flatMap((side) =>
+    [0, height].map((y) => map(world({ x: (side * width) / 2, y, z: 0 }, door)).w),
+  )
+  return Math.max(0.05, Math.min(...depths))
 }
 export function aperture(pose, door, aspect, bounds) {
   const depth = local(pose, door).z
