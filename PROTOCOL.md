@@ -9,34 +9,13 @@ Use the smallest integration that fits.
 | Link to a game that already supports Door | Add its URL to your game’s doors. No changes on the other end. |
 | Link to ordinary HTML | Use `mode: "link"`. The player confirms before opening a new tab. |
 | Let someone walk into your game | Publish a manifest and connect your camera and input loop. |
-| Sign in players on an existing website | Use [Sign in with Door](api/README.md#sign-in-from-an-existing-website). You can skip the manifest, frames and rendering protocol. |
+| Sign in players on an existing website | Use [Sign in with Door](examples/player-service/README.md#sign-in-from-an-existing-website). You can skip the manifest, frames and rendering protocol. |
 
-## Try a fourth game
+**Status.** The [reference viewer](browser/), the [SDK](sdk/) and the [example games](examples/) implement version 2, identified on the wire as `doorway/2`. No outside team has implemented it yet, so expect some rough edges and [tell us](https://github.com/mwufi/openworld/issues/new) where the spec is unclear.
 
-Start the [Compose demo](README.md#run-door-with-orbstack). Run `npm run example` with Node 24. In [Door](http://localhost:8080/), press **L**, enter `http://localhost:8085/` and press **Enter**. Walk forward to see the ordinary link. Press **T** and walk into Neon Rally. Turn around again to return to the test track. Rally has no hardcoded link to this example.
+**The protocol.** [Host a world](#host-a-world) · [Connect an engine](#connect-an-engine) · [Align the cameras](#align-the-cameras) · [Stop scenery showing through doors](#stop-scenery-showing-through-doors) · [Implement the messages yourself](#implement-the-messages-yourself) · [Tell a visitor what the game needs](#tell-a-visitor-what-the-game-needs)
 
-See the [example manifest](examples/hello/.well-known/door.json), [game loop](examples/hello/play/index.html) and [simple projection](examples/hello/play/draw.js). To check a deployment, run `npm run check:world -- https://play.example/game/#pier`. The checker validates discovery, the entrance and common embedding headers. Open the URL it prints to test the live handshake.
-
-To start from a project you can edit, follow [Make your own game](docs/#make-your-own-game). The [starter](examples/starter/play/main.js) runs on its own and connects to Door when embedded. Its two entrances match the local guide’s manifest builder.
-
-## Test a local game
-
-Run your trusted game on localhost. In a Door checkout with Node 24 and Chrome or Chromium installed, run these commands. Substitute your own game URL and entrance. The viewer and the second game run in memory, so you can test without Compose or an account.
-
-```sh
-npm ci
-npm run check:world -- http://localhost:8086/#pier --play
-```
-
-The default check reads the manifest, runtime headers and preview files. Only `--play` runs your game code. It opens a fresh guest profile, starts the Pier example on a separate origin, checks two reported preview poses, walks into your entrance, turns around and walks back. It declines sharing requests and skips other destinations. This checks the messages and movement. Look at the game yourself for depth, clipping and frame rate.
-
-| Option | Use |
-| --- | --- |
-| `--json` | Run `node tools/check-world.mjs URL --play --json` for a single JSON result. An error gives `step`, `error`, completed `checks` and a nonzero exit status. |
-| `--software` | Try a software renderer in local or CI Chromium. Games declaring `gpu` still need a hardware worker. |
-| `--assets http://localhost:8087` | Allow reads from another trusted loopback origin, for example the Workshop supplying Night Market. Repeat for other local asset servers. |
-
-Use `CHROMIUM_PATH` to select an executable and `BROWSER_ORIGIN` to test the embedding policy for a local viewer origin. It defaults to `http://localhost:8080`. The playtest blocks redirects, WebSockets, writes and other network origins. Use an isolated worker and a build you trust. A game with a custom movement system or one-way entrance may need a manual test.
+**Beyond the protocol.** [Optional player services](#optional-player-services) · [Try a fourth game](#try-a-fourth-game) · [Test a local game](#test-a-local-game) · [Record a preview](#record-a-preview)
 
 ## Host a world
 
@@ -61,42 +40,6 @@ At `https://play.example/game/`, serve `/game/.well-known/door.json` with anonym
 - A directory URL needs a trailing slash. Door also accepts the discovery URL or a direct JSON URL. Relative paths resolve against the game URL. The runtime must share its origin. Up to 32 doors may have distinct IDs that match `[a-zA-Z][a-zA-Z0-9_-]{0,47}`. An optional `name` labels a door. A world can include a six-digit hex `color` and an optional `permissions` list.
 - Serve games and the browser on separate HTTPS origins. Loopback HTTP works locally. Allow the intended browsers in the runtime’s `frame-ancestors` policy. Serve WASM as `application/wasm`. The manifest needs CORS, the framed runtime needs permission to be embedded. The [reference configuration](tools/site.conf) keeps the top-level viewer and sign-in page out of frames.
 - A game may ship a guest viewer on its own site. Keep account login on a trusted, separate browser origin. Treat games on the same origin as a single security principal, even under different paths.
-
-## Tell a visitor what the game needs
-
-These optional manifest fields let the viewer check a device before it loads a game. Only declare requirements that would actually prevent play.
-
-```json
-{
-  "requires": ["webgl2", "gpu"],
-  "preview": { "poster": "./preview/cover.webp", "video": "./preview/tour.mp4" }
-}
-```
-
-- `webgl2` allows both software and accelerated WebGL 2. `wasm` checks for WebAssembly. `webgpu` needs an available adapter.
-- Add `gpu` when software rendering is impractical. The reference client asks WebGL 2 to reject a major performance caveat. With `webgpu` it requires an adapter explicitly reported as non-fallback. This is a browser hint. It can't guarantee frame rate or verify a physical graphics card. Keep device checks and recovery inside your engine too.
-- All listed features are required. An empty or absent list works as before. This viewer treats unknown names as unavailable. Older clients may ignore the extension. The viewer sends no hardware details to a game.
-- Host a poster, a video or both on the **game origin** with anonymous CORS, the correct content type, and no redirects. The viewer accepts PNG, JPEG, WebP and AVIF up to 2 MiB and MP4 or WebM up to 8 MiB. Use short silent clips. The client asks before fetching a video. `npm run check:world -- URL` also reads the media to check its actual byte size. Test playback on your target devices.
-
-When a requirement is missing, the game frame stays unloaded. Clicking the destination or walking up to that door offers the preview and a way back. Live views in supported games still use the destination's own renderer.
-
-## Record a preview
-
-You can record a real game from a trusted local build on your computer or on an isolated build server. Start the [Pier game](docs/#make-your-own-game) on port 8086. In a second terminal, from the Door checkout with Node 24, Chrome or Chromium and FFmpeg with libx264 installed, run
-
-```sh
-npm ci
-npm run record:preview -- http://localhost:8086/ ../pier/clip --attach
-npm run check:world -- http://localhost:8086/
-```
-
-The recorder creates a **new** folder with a JPEG, a four-second silent MP4 and a JSON fragment. Publish the folder beside the game's `.well-known` directory. `--attach` replaces just the manifest’s `preview` value after checking that the local file describes the running game. Omit it to review and merge `preview.json` yourself. Use a fresh folder name for each recording and configure anonymous CORS there.
-
-The camera pans from `start`. Include an entrance like `#pier` to look into the game from there. Door uses the same preview messages as a live doorway. It waits for the game to report each camera pose, never activates a player and never loads the linked destination. Keep personal information out of the scene and inspect the clip before sharing.
-
-- Set `CHROMIUM_PATH` if the executable isn't found. The test viewer uses `http://127.0.0.1:9997`, or port 9998 if 9997 is the game's origin. Allow it to frame your local runtime.
-- Supply only trusted loopback builds. Serve dependencies locally without redirects. Use `--assets http://localhost:8087` to permit a second local source, for example when recording `http://localhost:8088/p/market/`. Browser request filtering is no substitute for isolating the worker. Keep it away from secrets and untrusted submissions.
-- Use `--software` for software WebGL on a CPU worker. A game declaring `gpu` needs a machine and browser with acceleration. Workshop's [shared renderer](workshop/HOSTING.md#storage-and-rendering) accepts validated district data only.
 
 ## Connect an engine
 
@@ -150,7 +93,7 @@ Each door’s position is its floor center. Its local positive Z faces into the 
 The default mode clips the preview to an arch above the game. It works for a clear sightline. If your player can hold an object up, approach from behind a tree, or open a HUD over the doorway, opt into `door.ready({ composite: 'cutout' })`.
 
 1. Keep the runtime page transparent and draw an opaque world. When `door.hasView(id)` is true, make the opening transparent in your own renderer. The browser puts the destination behind your frame. An open link, a loading scene or an exit behind you can have no view. Never make a hole just because `open` is true.
-2. In 3D, test the opening against local depth. Draw nearer geometry normally. In 2D, cut the opening out of the background before drawing foreground sprites. Keep held objects and controls above it. See [Three.js](src/opening.js), [Godot](godot/opening.gdshader) and [Canvas 2D](worlds/rally/road.js).
+2. In 3D, test the opening against local depth. Draw nearer geometry normally. In 2D, cut the opening out of the background before drawing foreground sprites. Keep held objects and controls above it. See [Three.js](examples/coast/src/opening.js), [Godot](examples/garden/godot/opening.gdshader) and [Canvas 2D](examples/rally/site/road.js).
 3. In the destination preview the camera starts outside the entrance. Clip away geometry between that virtual eye and the threshold. Otherwise a building behind the entrance can fill the view. Keep drawing the scene beyond it.
 4. `door.bounds` optionally gives normalized preview bounds `[left, top, right, bottom]` for culling. Keep the same camera projection. `door.occluded` indicates that a painted opening fills the screen. In cutout mode you may hide the underlying scene if no foreground geometry is needed. Keep the HUD and simulation alive. Continue sending frames even when reusing a cached drawing.
 
@@ -177,6 +120,24 @@ On iframe load the browser sends `{ type: 'connect', protocol: 'doorway/2' }` vi
 
 Echo the browser’s integer `visit` in frames, crossings and requests. A later visit invalidates previous input and pending requests. The reference client waits up to 60 seconds for startup and 20 seconds between frames while visible. Send finite values, pitch within ±π/2, FOV from 20 to 135 and positions less than 10,000 m from the origin. See [Peer](browser/peer.js), [Navigation](browser/navigation.js) and the [geometry helpers](sdk/geometry.js).
 
+## Tell a visitor what the game needs
+
+These optional manifest fields let the viewer check a device before it loads a game. Only declare requirements that would actually prevent play.
+
+```json
+{
+  "requires": ["webgl2", "gpu"],
+  "preview": { "poster": "./preview/cover.webp", "video": "./preview/tour.mp4" }
+}
+```
+
+- `webgl2` allows both software and accelerated WebGL 2. `wasm` checks for WebAssembly. `webgpu` needs an available adapter.
+- Add `gpu` when software rendering is impractical. The reference client asks WebGL 2 to reject a major performance caveat. With `webgpu` it requires an adapter explicitly reported as non-fallback. This is a browser hint. It can't guarantee frame rate or verify a physical graphics card. Keep device checks and recovery inside your engine too.
+- All listed features are required. An empty or absent list works as before. This viewer treats unknown names as unavailable. Older clients may ignore the extension. The viewer sends no hardware details to a game.
+- Host a poster, a video or both on the **game origin** with anonymous CORS, the correct content type, and no redirects. The viewer accepts PNG, JPEG, WebP and AVIF up to 2 MiB and MP4 or WebM up to 8 MiB. Use short silent clips. The client asks before fetching a video. `npm run check:world -- URL` also reads the media to check its actual byte size. Test playback on your target devices.
+
+When a requirement is missing, the game frame stays unloaded. Clicking the destination or walking up to that door offers the preview and a way back. Live views in supported games still use the destination's own renderer.
+
 ## Optional player services
 
 Declare only the permissions you need. `door.connect()` opens a consent request in response to a player choice. A decline can return `null`. A successful grant is scoped to this game origin. The browser never sends an account session or wallet to a game. Use `door.ticket()` when your own server requires verified identity.
@@ -189,4 +150,49 @@ Declare only the permissions you need. `door.connect()` opens a consent request 
 | `door.bag`, `door.inventory()` | A game can see its own local finds. The `inventory` grant reveals items and issuing origins across games. |
 | `door.submit(score, board)`, `door.scores(board)` | Local personal best, or the game’s leaderboard with `scores`. |
 
-The [identity guide](api/README.md) covers game-specific IDs, signed tickets, provider discovery, login, revocation, API calls and parties. A guest never needs the service. See [Doorway v1](docs/doorway-1.md) for the older two-site protocol.
+The [identity guide](examples/player-service/README.md) covers game-specific IDs, signed tickets, provider discovery, login, revocation, API calls and parties. A guest never needs the service. See [Doorway v1](docs/doorway-1.md) for the older two-site protocol.
+
+## Try a fourth game
+
+Start the [Compose demo](examples/README.md#run-everything). Run `npm run example` with Node 24. In [Door](http://localhost:8080/), press **L**, enter `http://localhost:8085/` and press **Enter**. Walk forward to see the ordinary link. Press **T** and walk into Neon Rally. Turn around again to return to the test track. Rally has no hardcoded link to this example.
+
+See the [example manifest](examples/hello/.well-known/door.json), [game loop](examples/hello/play/index.html) and [simple projection](examples/hello/play/draw.js). To check a deployment, run `npm run check:world -- https://play.example/game/#pier`. The checker validates discovery, the entrance and common embedding headers. Open the URL it prints to test the live handshake.
+
+To start from a project you can edit, follow [Make your own game](docs/#make-your-own-game). The [starter](examples/starter/play/main.js) runs on its own and connects to Door when embedded. Its two entrances match the local guide’s manifest builder.
+
+## Test a local game
+
+Run your trusted game on localhost. In a Door checkout with Node 24 and Chrome or Chromium installed, run these commands. Substitute your own game URL and entrance. The viewer and the second game run in memory, so you can test without Compose or an account.
+
+```sh
+npm ci
+npm run check:world -- http://localhost:8086/#pier --play
+```
+
+The default check reads the manifest, runtime headers and preview files. Only `--play` runs your game code. It opens a fresh guest profile, starts the Pier example on a separate origin, checks two reported preview poses, walks into your entrance, turns around and walks back. It declines sharing requests and skips other destinations. This checks the messages and movement. Look at the game yourself for depth, clipping and frame rate.
+
+| Option | Use |
+| --- | --- |
+| `--json` | Run `node tools/check-world.mjs URL --play --json` for a single JSON result. An error gives `step`, `error`, completed `checks` and a nonzero exit status. |
+| `--software` | Try a software renderer in local or CI Chromium. Games declaring `gpu` still need a hardware worker. |
+| `--assets http://localhost:8087` | Allow reads from another trusted loopback origin, for example the Workshop supplying Night Market. Repeat for other local asset servers. |
+
+Use `CHROMIUM_PATH` to select an executable and `BROWSER_ORIGIN` to test the embedding policy for a local viewer origin. It defaults to `http://localhost:8080`. The playtest blocks redirects, WebSockets, writes and other network origins. Use an isolated worker and a build you trust. A game with a custom movement system or one-way entrance may need a manual test.
+
+## Record a preview
+
+You can record a real game from a trusted local build on your computer or on an isolated build server. Start the [Pier game](docs/#make-your-own-game) on port 8086. In a second terminal, from the Door checkout with Node 24, Chrome or Chromium and FFmpeg with libx264 installed, run
+
+```sh
+npm ci
+npm run record:preview -- http://localhost:8086/ ../pier/clip --attach
+npm run check:world -- http://localhost:8086/
+```
+
+The recorder creates a **new** folder with a JPEG, a four-second silent MP4 and a JSON fragment. Publish the folder beside the game's `.well-known` directory. `--attach` replaces just the manifest’s `preview` value after checking that the local file describes the running game. Omit it to review and merge `preview.json` yourself. Use a fresh folder name for each recording and configure anonymous CORS there.
+
+The camera pans from `start`. Include an entrance like `#pier` to look into the game from there. Door uses the same preview messages as a live doorway. It waits for the game to report each camera pose, never activates a player and never loads the linked destination. Keep personal information out of the scene and inspect the clip before sharing.
+
+- Set `CHROMIUM_PATH` if the executable isn't found. The test viewer uses `http://127.0.0.1:9997`, or port 9998 if 9997 is the game's origin. Allow it to frame your local runtime.
+- Supply only trusted loopback builds. Serve dependencies locally without redirects. Use `--assets http://localhost:8087` to permit a second local source, for example when recording `http://localhost:8088/p/market/`. Browser request filtering is no substitute for isolating the worker. Keep it away from secrets and untrusted submissions.
+- Use `--software` for software WebGL on a CPU worker. A game declaring `gpu` needs a machine and browser with acceleration. Workshop's [shared renderer](examples/workshop/HOSTING.md#storage-and-rendering) accepts validated district data only.

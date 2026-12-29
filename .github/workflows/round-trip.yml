@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
     paths-ignore: ['**.md', 'previews/**']
+  pull_request:
+    paths-ignore: ['**.md', 'previews/**']
 
 permissions:
   contents: read
@@ -27,23 +29,23 @@ jobs:
       - name: Check a separate game's preview, entry and return
         run: npm run test:world
       - name: Check the optional player service
-        run: npm ci --prefix api && npm test --prefix api
+        run: npm ci --prefix examples/player-service && npm test --prefix examples/player-service
       - name: Check the publishing service, agent commands and video renderer
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           npm run test:record
-          npm ci --prefix workshop
-          npm test --prefix workshop
+          npm ci --prefix examples/workshop
+          npm test --prefix examples/workshop
           npm run build:workshop -- --editor
-          node tools/pack-creator.mjs
-          DOOR_TEST_FILES=1 node --test tests/creator-kit.mjs
+          node examples/tools/pack-creator.mjs
+          DOOR_TEST_FILES=1 node --test examples/tests/creator-kit.mjs
           npm run test:creator
       - name: Install the SDK and game kit in independent TypeScript games
         run: npm ci --prefix tests/sdk && npm run test:sdk
       - name: Install Godot and its web export templates
         run: |
-          sh tools/install-godot.sh "$RUNNER_TEMP/bin"
+          sh examples/tools/install-godot.sh "$RUNNER_TEMP/bin"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: npm run bundle
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

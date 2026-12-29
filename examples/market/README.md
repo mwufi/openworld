@@ -2,14 +2,14 @@
 
 One game owns a kit of pieces. A player or agent proposes a layout using only IDs in that kit. The files work without a server, game account or shared renderer. The [Roblox study](../../docs/platform.md) explains why this boundary is useful.
 
-With [Docker Compose](../../README.md#run-door-with-orbstack) running, open [Workshop](http://localhost:8087/) to edit or [Night Market](http://localhost:8088/p/market/) to play. Use **Use in a game → Download game kit** for a ready-made integration. See the [Workshop guide](../../workshop/) for versioning and invites. The steps below show how to use just the parts you need.
+With [Docker Compose](../README.md#run-everything) running, open [Workshop](http://localhost:8087/) to edit or [Night Market](http://localhost:8088/p/market/) to play. Use **Use in a game → Download game kit** for a ready-made integration. See the [Workshop guide](../workshop/) for versioning and invites. The steps below show how to use just the parts you need.
 
 ## Try a change
 
 From the repository root, with Node 24, run
 
 ```sh
-node tools/check-plot.mjs examples/market/kit.json examples/market/layout.json
+node examples/tools/check-plot.mjs examples/market/kit.json examples/market/layout.json
 ```
 
 The sample costs 18 of 25 points. The path runs from the station at (3, 5) to the door at (3, 0). Copy [layout.json](layout.json), move a tree and run the checker with the new file. A failed check writes a JSON error to stderr and exits with code 1. An input or file error exits with code 2. Each input file is capped at 256 KiB.
@@ -63,7 +63,7 @@ play.hidden = !exit.near(playerPosition)
 ## Prepare rows for Unreal
 
 ```sh
-node tools/check-plot.mjs examples/market/kit.json examples/market/layout.json --unreal > Market.json
+node examples/tools/check-plot.mjs examples/market/kit.json examples/market/layout.json --unreal > Market.json
 ```
 
 Use the output only on success. Import the JSON as a Data Table. Use a row struct with `Piece` (Name), `X`, `Y`, `Z` and `Yaw` (numbers). `Name` is the row key. In Blueprint, iterate rows, look up `Piece` in your own map of allowed Actor classes and apply the row transform relative to the market anchor. Author the Actors facing positive X. Skip the whole update if any class is missing. This export prepares data only. Check the table and collision in your own project before shipping.

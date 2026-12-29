@@ -85,7 +85,7 @@ for (const id of targets) {
           '\n' +
           read('node_modules/' + name + '/LICENSE' + (name === '@simplewebauthn/browser' ? '.md' : '')),
       )
-      .concat('Door SDK only\n' + read('sdk/LICENSE'))
+      .concat('Door\n' + read('sdk/LICENSE'))
       .join('\n\n'),
   )
   cpSync('sdk', dir + '/sdk', { recursive: true })
@@ -95,7 +95,7 @@ for (const id of targets) {
     continue
   }
   mkdirSync(dir + '/.well-known', { recursive: true })
-  const manifest = JSON.parse(read('worlds/' + id + '/door.json'))
+  const manifest = JSON.parse(read('examples/' + id + '/site/door.json'))
   for (const d of manifest.doors) {
     if (!d.href) continue
     const link = new URL(d.href)
@@ -107,17 +107,17 @@ for (const id of targets) {
   if (manifest.preview) {
     mkdirSync(dir + '/preview')
     copyFileSync('docs/assets/' + (id === 'garden' ? 'sky' : 'azure') + '.webp', dir + '/preview/cover.webp')
-    if (manifest.preview.video) copyFileSync('worlds/' + id + '/tour.mp4', dir + '/preview/tour.mp4')
+    if (manifest.preview.video) copyFileSync('examples/' + id + '/site/tour.mp4', dir + '/preview/tour.mp4')
   }
   if (api && id === 'rally') {
-    cpSync('examples/club', dir + '/club', { recursive: true })
+    cpSync('examples/rally/club', dir + '/club', { recursive: true })
     copyFileSync('browser/art/rally.svg', dir + '/club/rally.svg')
   }
   const play = dir + '/play'
-  if (id === 'coast') await bundle('worlds/coast', play)
+  if (id === 'coast') await bundle('examples/coast/site', play)
   else {
     mkdirSync(play, { recursive: true })
-    cpSync('worlds/' + id, play, { recursive: true, filter: (p) => !p.endsWith('door.json') })
+    cpSync('examples/' + id + '/site', play, { recursive: true, filter: (p) => !p.endsWith('door.json') })
     if (id === 'rally') save(play + '/rewards.json', { starIssuer: new URL(sites.garden).origin })
     if (id === 'garden') {
       const files = [

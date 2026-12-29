@@ -1,13 +1,13 @@
 node_modules/
-godot/.godot/
+examples/garden/godot/.godot/
 dist/
 *.tmp
 
-api/data/
+examples/player-service/data/
 
 previews/
 
-workshop/data/
+examples/workshop/data/
 *.sqlite
 *.sqlite-*
 *.sqlite.*

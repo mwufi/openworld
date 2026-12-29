@@ -166,7 +166,7 @@ test(
     await page.locator('#devices summary').click()
     await page.getByRole('checkbox', { name: 'WebGL 2' }).check()
     await page.locator('#poster').setInputFiles('docs/assets/azure.webp')
-    await page.locator('#video').setInputFiles('worlds/coast/tour.mp4')
+    await page.locator('#video').setInputFiles('examples/coast/site/tour.mp4')
     const pending = page.waitForEvent('download')
     await page.locator('#starter').click()
     const zip = await pending
@@ -175,7 +175,7 @@ test(
     const expected = starterFiles(new URL(client).origin)
     expected['.well-known/door.json'] = (await page.locator('#manifest-code').textContent()) + '\n'
     expected['preview/cover.webp'] = await readFile('docs/assets/azure.webp')
-    expected['preview/tour.mp4'] = await readFile('worlds/coast/tour.mp4')
+    expected['preview/tour.mp4'] = await readFile('examples/coast/site/tour.mp4')
     assert.deepEqual(Object.keys(files).sort(), Object.keys(expected).sort())
     const dir = await mkdtemp(join(tmpdir(), 'guide-game-'))
     t.after(() => rm(dir, { recursive: true, force: true }))

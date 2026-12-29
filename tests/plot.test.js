@@ -71,7 +71,7 @@ test('accept only declared data, target, budget and base version', () => {
 })
 test('local agent commands emit readable JSON and keep failed rows out of the Unreal import', () => {
   const call = (...args) =>
-    spawnSync(process.execPath, ['tools/check-plot.mjs', 'examples/market/kit.json', ...args], {
+    spawnSync(process.execPath, ['examples/tools/check-plot.mjs', 'examples/market/kit.json', ...args], {
       encoding: 'utf8',
     })
   const ue = call('examples/market/layout.json', '--unreal')

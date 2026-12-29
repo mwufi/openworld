@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { account } from '../api/test/client.js'
-import { gameVerifier } from '../api/examples/verify.js'
+import { account } from '../examples/player-service/test/client.js'
+import { gameVerifier } from '../examples/player-service/examples/verify.js'
 import { launch, visit, api, capture, games, client } from './web.mjs'
 
 test(

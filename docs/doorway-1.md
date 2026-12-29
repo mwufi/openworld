@@ -10,7 +10,7 @@ Static hosting works. Allow the coast in your CSP `frame-ancestors` policy and a
 
 ## Connect and render
 
-Copy [doorway.js](../garden/doorway.js) into your game and load it as a classic script. Call `joinDoorway()` before the page finishes loading. Supply your own `resetWorld`, `step` and `render` functions.
+Copy [doorway.js](../examples/garden/web/doorway.js) into your game and load it as a classic script. Call `joinDoorway()` before the page finishes loading. Supply your own `resetWorld`, `step` and `render` functions.
 
 ```js
 const game = joinDoorway()
@@ -25,7 +25,7 @@ function draw(dt) {
 }
 ```
 
-Call `draw` every frame, even during previews. Use your own clock. Read `game.axes.forward`, `side` and `lift` in the range −1 to 1. Positive means forward, right and up. **E** sets `game.action` once. **V** toggles `game.inspect`. Set `flight` to true for touch flight controls. For standalone play, add local input when `!game.embedded`. See [the Godot bridge](../garden/game.js) and [its movement code](../godot/main.gd).
+Call `draw` every frame, even during previews. Use your own clock. Read `game.axes.forward`, `side` and `lift` in the range −1 to 1. Positive means forward, right and up. **E** sets `game.action` once. **V** toggles `game.inspect`. Set `flight` to true for touch flight controls. For standalone play, add local input when `!game.embedded`. See [the Godot bridge](../examples/garden/web/game.js) and [its movement code](../examples/garden/godot/main.gd).
 
 ## Align the arch
 

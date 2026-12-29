@@ -40,7 +40,7 @@ services:
       - "127.0.0.1:${RALLY_PORT:-8083}:80"
 
   api:
-    build: ./api
+    build: ./examples/player-service
     environment:
       DOOR_ISSUER: "http://localhost:${API_PORT:-8084}"
       DOOR_CLIENT: "http://localhost:${BROWSER_PORT:-8080}"
