@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Coin Room</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #132545;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #hud {
+      position: fixed;
+      left: 50%;
+      bottom: 22%;
+      transform: translateX(-50%);
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: #132545dd;
+      color: white;
+      font: 600 16px system-ui;
+    }
+  </style>
+  <canvas></canvas>
+  <div id="hud" hidden></div>
+  <script type="module" src="./main.js"></script>
+</html>

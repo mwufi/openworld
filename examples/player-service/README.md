@@ -6,7 +6,7 @@ Run `docker compose up --build --wait api` from the repository root. To run with
 
 ## For an existing game backend
 
-Keep your own users, saves and matchmaking. A player who approves your origin can give you a five-minute signed ticket. Verify it with your existing JWT library and map the pair of issuer and subject to a local user. [This example](examples/verify.js) uses `jose`.
+Keep your own users, saves and matchmaking. A player who approves your origin can give you a five-minute signed ticket. Verify it with your existing JWT library and map the pair of issuer and subject to a local user. [This example](examples/verify.js) uses `jose`. For guests, returning players and sessions as well, copy the [game accounts middleware](../accounts/).
 
 ```js
 const verify = gameVerifier('http://localhost:8084', 'http://localhost:8082')

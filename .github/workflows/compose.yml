@@ -111,10 +111,12 @@ jobs:
         run: |
           npm ci
           npm ci --prefix examples/player-service
+          npm ci --prefix examples/accounts
           node examples/tools/check-workshop.mjs http://localhost:8087/v1/projects/market examples/market/kit.json --media
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:guide
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:identity
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:login
+          CHROMIUM_PATH=/usr/bin/google-chrome npm run test:accounts
           CHROMIUM_PATH=/usr/bin/google-chrome npm run test:party
       - name: Edit a district online and offline, publish and walk into Rally
         if: runner.arch == 'X64'

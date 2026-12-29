@@ -14,6 +14,8 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     content = $('content'),
     actions = $('panelActions')
   let busy = false
+  // Signing in reloads the game. Remember who asked, so the player can finish.
+  let asking = null
   function screen(title, back) {
     show(title, back)
     panel.dataset.view = 'player'
@@ -330,6 +332,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
           actions.append(
             button('Sign in to Door', () => {
               reply?.(null)
+              if (reply) asking = game.origin
               signin()
             }),
           )
@@ -427,6 +430,7 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
       el('p', '', 'Choose a sign-in method for your Door account. Your guest saves stay in this browser.'),
       button(methods.passkey, auth('passkey')),
       button(methods.wallet, wallet, 'subtle'),
+      button('Create account', () => edit(true), 'subtle'),
       providerLink(signin),
     )
   }
@@ -518,7 +522,15 @@ export function passportUI({ player, nav, settings, show, close, row, message, n
     return !busy
   }
   return {
-    open: () => available() && passport(),
+    open: () => {
+      asking = null
+      if (available()) passport()
+    },
+    arrived(peer) {
+      const waiting = asking === peer.origin && player.identity
+      asking = null
+      if (waiting) permissions(peer, null, close)
+    },
     review: (peer, back) => available() && permissions(peer, null, back),
   }
 }

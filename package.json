@@ -28,6 +28,7 @@
     "test:network": "node --test tests/network.mjs",
     "test:identity": "node --test tests/identity.mjs",
     "test:login": "node --test tests/login.mjs",
+    "test:accounts": "node --test examples/tests/accounts.mjs",
     "test:party": "node --test tests/party.mjs",
     "example": "node tools/example.mjs",
     "create:world": "node tools/create-world.mjs",
