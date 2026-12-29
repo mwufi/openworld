@@ -35,6 +35,23 @@ export function previewEye(pose, previous, gate, steps) {
   return { ...pose, ...world(point, gate) }
 }
 
+// A game only has to report where its player is. Find the door they walked
+// through since the last frame, and where on the threshold they crossed it.
+// A longer step is a teleport or a respawn, not a walk.
+export function walkedThrough(gates, from, to) {
+  if (Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) > 2.5) return
+  for (const gate of gates) {
+    const a = local(from, gate),
+      b = local(to, gate)
+    if (a.z <= 0 || b.z > 0) continue
+    const t = a.z / (a.z - b.z)
+    const x = a.x + (b.x - a.x) * t,
+      y = a.y + (b.y - a.y) * t
+    if (Math.abs(x) > 1.6 || y < 0.3 || y > 3.1) continue
+    return { gate, pose: { ...to, ...world({ x, y, z: Math.max(b.z, -0.65) }, gate) } }
+  }
+}
+
 export class Navigation {
   constructor({ stage, settings, player, controls, ui }) {
     Object.assign(this, { stage, settings, player, controls, ui })
@@ -164,7 +181,6 @@ export class Navigation {
     this.trail = trail
     this.gates = resolvedDoors(peer.doors, trail)
     this.occluded = false
-    this.announced = '|'
     if (!replace) {
       this.maxIndex = ++this.index
       history.pushState(null, '', this.hash())
@@ -172,10 +188,16 @@ export class Navigation {
     this.snapshot()
     this.stamp = performance.now()
     peer.lastUse = this.stamp
-    peer.activate(this.pose, { ...this.player.view(peer), doors: geometryOf(this.gates), reset })
+    this.enter(peer, reset)
     this.player.visit(peer, href)
     this.ui.arrival(peer, walking)
     this.trim()
+  }
+  // Start a visit at the current pose. The game treats every door as closed
+  // until the next doors message.
+  enter(peer, reset = false) {
+    this.announced = '|'
+    peer.activate(this.pose, { ...this.player.view(peer), doors: geometryOf(this.gates), reset })
   }
   changed(peer) {
     if (peer !== this.current) return
@@ -185,6 +207,16 @@ export class Navigation {
   present(peer, pose) {
     if (peer !== this.current) return
     this.previous = { ...this.pose }
+    const walk = walkedThrough(this.gates, this.pose, pose)
+    if (walk) {
+      if (this.leave(walk.gate, walk.pose)) return
+      // Stand the player back in front of a door that isn't open. A new visit
+      // makes the game discard any frame it sent from the wrong side.
+      this.previous = null
+      Object.assign(this.pose, world({ ...local(walk.pose, walk.gate), z: 0.45 }, walk.gate))
+      this.enter(peer)
+      return
+    }
     Object.assign(this.pose, { x: pose.x, y: pose.y, z: pose.z })
   }
   async request(peer, { method, visit, id, args }) {
@@ -216,26 +248,28 @@ export class Navigation {
     if (peer !== this.current) return
     const gate = this.gates.find((d) => d.id === door)
     const valid =
-      gate &&
-      atExit(pose, gate) &&
-      this.moving &&
-      !this.busy &&
-      !this.ui.paused() &&
-      Math.hypot(pose.x - this.pose.x, pose.z - this.pose.z) <= 2.5
-    if (!valid || !gate.peer?.painted || gate.peer.phase !== 'preview') {
-      // A plain link needs a real click. A stale crossing also leaves us on
-      // this side. Neither case should reset the game or start another visit.
-      if (valid) Object.assign(this.pose, world({ ...local(pose, gate), z: 0.45 }, gate))
-      peer.send({ type: 'stay', pose: this.pose })
-      if (valid && gate.mode === 'link') this.ui.external(gate)
-      if (valid && gate.unsupported) this.ui.unsupported(gate.href, gate.unsupported)
-      return
+      gate && atExit(pose, gate) && Math.hypot(pose.x - this.pose.x, pose.z - this.pose.z) <= 2.5
+    if (valid && this.leave(gate, pose)) return
+    // A stale or refused crossing leaves us on this side without starting
+    // another visit.
+    if (valid) Object.assign(this.pose, world({ ...local(pose, gate), z: 0.45 }, gate))
+    peer.send({ type: 'stay', pose: this.pose })
+  }
+  // Hand over to the world behind a gate. Returns false if it isn't ready.
+  leave(gate, pose) {
+    if (!this.moving || this.busy || this.ui.paused()) return false
+    if (!gate.peer?.painted || gate.peer.phase !== 'preview') {
+      // A plain link needs a real click.
+      if (gate.mode === 'link') this.ui.external(gate)
+      if (gate.unsupported) this.ui.unsupported(gate.href, gate.unsupported)
+      return false
     }
     const next = gate.peer
     const landing = arrive(pose, gate, gate.target)
-    const trail = onward(this.trail, gate, peer.canonical, gate.target)
+    const trail = onward(this.trail, gate, this.current.canonical, gate.target)
     this.snapshot()
     this.activate(next, landing, { href: next.canonical + '#' + gate.target.id, trail, walking: true })
+    return true
   }
   async prepare(gate) {
     gate.pending = true

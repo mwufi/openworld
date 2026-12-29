@@ -40,7 +40,7 @@ function preview(raw, base) {
 export function parseManifest(raw, base) {
   if (raw?.protocol !== protocol) throw Error('This page does not speak Doorway v2.')
   const canonical = root(base)
-  const runtime = address(raw.runtime, canonical)
+  const runtime = address(raw.runtime ?? './', canonical)
   if (runtime.origin !== new URL(canonical).origin) throw Error('The game must run on its own origin.')
   const doors = (raw.doors ?? []).map((d) => portal(d, canonical))
   if (doors.length > maxDoors || new Set(doors.map((d) => d.id)).size !== doors.length)

@@ -42,6 +42,7 @@ test('world URLs, runtime origins, entrances and spawn positions are validated',
   const m = parseManifest(raw, site)
   assert.equal(m.runtime, site + 'run/')
   assert.equal(m.entrance, 'deck')
+  assert.equal(parseManifest({ ...raw, runtime: undefined }, site).runtime, site)
   for (const change of [
     { runtime: 'https://fake.example/secret' },
     { runtime: 'javascript:alert(1)' },

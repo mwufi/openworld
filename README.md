@@ -46,7 +46,9 @@ node ../pier/serve.mjs
 
 Open [localhost:8086](http://localhost:8086/) to play it. While the demo is running, choose **Open in Door** to walk from it into the race.
 
-**Or connect a game you already have.** It needs to run in a browser. Unity, Unreal and other native games need a web build to be walkable, but they can still link out to other games.
+**Or connect a game you already have.** [Add Door to your game](docs/add-door.md) is one page with nothing to install: a JSON file and about 45 lines to paste. You can hand it straight to a coding agent. The steps below use the SDK instead.
+
+Your game needs to run in a browser. Unity, Unreal and other native games need a web build to be walkable, but they can still link out to other games.
 
 1. Serve `.well-known/door.json` next to your game, with CORS open to any origin.
 
@@ -90,9 +92,9 @@ Open [localhost:8086](http://localhost:8086/) to play it. While the demo is runn
    npm run check:world -- http://localhost:8086/#pier --play
    ```
 
-The SDK isn't on npm yet. Run `npm run pack:sdk` and install the resulting `dist/door.tgz` in your game, or copy the files from [sdk/](sdk/). Without the SDK, a game needs to [send three messages and handle seven](PROTOCOL.md#what-a-game-must-implement).
+The SDK isn't on npm yet. Run `npm run pack:sdk` and install the resulting `dist/door.tgz` in your game, or copy the files from [sdk/](sdk/).
 
-Working with a coding agent? Point it at [docs/llms.txt](docs/llms.txt).
+Working with a coding agent? Point it at [docs/add-door.md](docs/add-door.md) to add Door to a game, or [docs/llms.txt](docs/llms.txt) for everything else.
 
 ## What's in this repo
 

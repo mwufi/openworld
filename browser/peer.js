@@ -82,7 +82,7 @@ export class Peer {
     if (this.phase === 'loading') {
       if (m.type !== 'ready' || m.protocol !== protocol) return this.fail('Expected Doorway v2.')
       try {
-        this.engine = short(m.engine)
+        this.engine = m.engine === undefined ? 'Web' : short(m.engine)
         this.movement = m.movement ? short(m.movement, 14) : 'Walk'
         this.defaultAction = this.action = m.action ? short(m.action) : ''
         this.inspect = m.inspect ? short(m.inspect) : ''
@@ -112,11 +112,14 @@ export class Peer {
       return
     }
     if (m.visit !== this.visit || !['active', 'preview'].includes(this.phase)) return
-    if (m.type === 'frame' && validPose(m.pose) && m.active === (this.phase === 'active')) {
+    const active = this.phase === 'active'
+    // The visit already says which kind of frame this is. An explicit flag
+    // has to agree with it.
+    if (m.type === 'frame' && validPose(m.pose) && (m.active ?? active) === active) {
       this.lastSeen = performance.now()
       this.painted = true
       this.stats = typeof m.stats === 'string' ? m.stats.slice(0, 96) : ''
-      if (m.active) {
+      if (active) {
         this.action = this.defaultAction
         if (m.action) {
           try {
@@ -127,7 +130,7 @@ export class Peer {
         }
       }
       this.browser.present(this, m.pose)
-    } else if (this.phase === 'active') {
+    } else if (active) {
       if (m.type === 'cross') this.browser.cross(this, m)
       if (m.type === 'request' && Number.isSafeInteger(m.id)) this.browser.request(this, m)
     }
